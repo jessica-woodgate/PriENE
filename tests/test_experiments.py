@@ -41,7 +41,7 @@ def test_the_plan_has_a_training_run_per_society_and_seed_and_a_test_run_per_tra
         # each test run loads its own training run's checkpoints, and is seeded from the test seed
         (trained,) = [t for t in train if (t.society, t.seed) == (run.society, run.seed)]
         assert run.train_folder == trained.folder and flag(run.command, "--checkpoint") == trained.folder
-        assert flag(run.command, "--test-seed") == "1000" and flag(run.command, "--seed") == str(run.seed)
+        assert flag(run.command, "--test-seed") == "4000" and flag(run.command, "--seed") == str(run.seed)
         assert run.folder.endswith(f"/train_seed_{run.seed}/{run.society}")
     conditions = {r.condition for r in test}
     assert conditions == {"colours_4agents_10days", "allotment_seasons_throwbetween_len25_2groups_4agents_10days"}

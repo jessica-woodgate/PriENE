@@ -1,0 +1,25 @@
+# Harvest sweep pilot (docs/harvest_sweep.md, stage 3): step A end to end on 3 configurations x 2 seeds, to check the tooling before step A1.
+# c00 is today's values (step A's reference); c01 and c02 reach the exploration floor at episode 1000, so their runs are short, and c02
+# tries gamma 0.9 with a high learning rate. Its runs are in runs/sweeps/harvest/pilot_A/, apart from A1's.
+#   python -m src.sweep.harvest run configs/sweeps/harvest_pilot_A.yaml --max-workers 6
+#   python -m src.sweep.harvest summarise configs/sweeps/harvest_pilot_A.yaml
+name: harvest
+step: pilot_A
+output_root: runs
+base_config: configs/training/suggested_s1_penalty10.yaml
+societies: [baseline]
+society_mix: homogeneous
+seeds: [201, 202]
+train: {scenario: basic, seasons: n, days: 200, num_agents: 4}
+convergence_max_episodes: 10000
+checkpoint_every: 10
+num_threads: 1
+search:
+  method: list
+  include_base: true
+configurations:
+  - {learning_rate: 1.31e-4, gamma: 0.95, exploration_episodes: 1000, target_update_interval: 50, max_experiences: 25000}
+  - {learning_rate: 1.27e-3, gamma: 0.9, exploration_episodes: 1000, target_update_interval: 250, max_experiences: 25000}
+validation: {test_seed: 3000, episodes: 500}
+early_stopping: {after_floor: 500, window: 200, max_deceased: 2.5, min_mean_reward: -8.3}
+selection: {rule: step_a, reference: c00}

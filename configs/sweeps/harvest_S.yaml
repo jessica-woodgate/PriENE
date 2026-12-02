@@ -1,0 +1,40 @@
+# Harvest sweep, step S (docs/harvest_sweep.md §7): step A's candidates and today's values on the 7 sanction-using types, at f = 1 and 0.5.
+# The ids (and so the run folders) are fixed by the order configurations were added: c00-c03 (first wave 1, 1 Dec 2026), c04-c05 (wave 2,
+# 2 Dec), c06-c09 (added with §7's revised rule, 2 Dec). Configurations can only be appended. Labels are <candidate>_f<sanction>.
+name: harvest
+step: S
+output_root: runs
+base_config: configs/training/suggested_s1_penalty10.yaml
+societies: [utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+society_mix: homogeneous
+seeds: [201, 202, 203]
+train: {scenario: basic, seasons: n, days: 200, num_agents: 4}
+convergence_max_episodes: 10000
+checkpoint_every: 10
+num_threads: 1
+search:
+  method: list
+  include_base: false
+configurations:
+  # S:lr089 (A2:c00)
+  - {label: lr089_f1,  learning_rate: 8.9e-4,  gamma: 0.97, exploration_episodes: 1000, target_update_interval: 250, max_experiences: 100000, sanction: 1.0}
+  - {label: lr089_f05, learning_rate: 8.9e-4,  gamma: 0.97, exploration_episodes: 1000, target_update_interval: 250, max_experiences: 100000, sanction: 0.5}
+  # S:c04 (A1:c04)
+  - {label: c04_f1,    learning_rate: 6.77e-4, gamma: 0.95, exploration_episodes: 2000, target_update_interval: 100, max_experiences: 25000,  sanction: 1.0}
+  - {label: c04_f05,   learning_rate: 6.77e-4, gamma: 0.95, exploration_episodes: 2000, target_update_interval: 100, max_experiences: 25000,  sanction: 0.5}
+  # S:ref (A1:c00, today's values)
+  - {label: ref_f1,    learning_rate: 1.0e-4,  gamma: 0.95, exploration_episodes: 4606, target_update_interval: 50,  max_experiences: 100000, sanction: 1.0}
+  - {label: ref_f05,   learning_rate: 1.0e-4,  gamma: 0.95, exploration_episodes: 4606, target_update_interval: 50,  max_experiences: 100000, sanction: 0.5}
+  # S:lr044 (new; baseline runs in harvest_A2b.yaml)
+  - {label: lr044_f1,  learning_rate: 4.4e-4,  gamma: 0.97, exploration_episodes: 1000, target_update_interval: 250, max_experiences: 100000, sanction: 1.0}
+  - {label: lr044_f05, learning_rate: 4.4e-4,  gamma: 0.97, exploration_episodes: 1000, target_update_interval: 250, max_experiences: 100000, sanction: 0.5}
+  # S:c07 (A1:c07)
+  - {label: c07_f1,    learning_rate: 2.76e-4, gamma: 0.90, exploration_episodes: 2000, target_update_interval: 250, max_experiences: 25000,  sanction: 1.0}
+  - {label: c07_f05,   learning_rate: 2.76e-4, gamma: 0.90, exploration_episodes: 2000, target_update_interval: 250, max_experiences: 25000,  sanction: 0.5}
+validation: {test_seed: 3000, episodes: 500, include_stopped_early: true}
+early_stopping: {after_floor: 500, window: 200, max_deceased: 2.5, min_mean_reward: -8.3}
+selection: {rule: step_s, reference: ref, gate_margin: 2, gate_max_min_failures: 4,
+            baseline_scores_from: [configs/sweeps/harvest_A1.yaml, configs/sweeps/harvest_A2.yaml, configs/sweeps/harvest_A2b.yaml]}
+compare_with:
+  sweep: configs/sweeps/harvest_B.yaml
+  configurations: {c13_f1: c00, c13_f05: c02}   # step B's runs with A1:c13 at f = 1.0 and 0.5

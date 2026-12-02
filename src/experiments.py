@@ -25,7 +25,7 @@ An experiment file:
     num_threads: 1                    # TensorFlow threads for each run
     train:                            # one or more training conditions
       - {scenario: basic, seasons: n, days: 200, num_agents: 4}
-    test_seed: 1000
+    test_seed: 4000                   # default 4000 (the reward trials used 1000, the hyperparameter sweep's validation 3000)
     test_episodes: 1000
     norms: y                          # write norms in test runs
     norms_module: rule_based
@@ -53,7 +53,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
 DEFAULTS = {"seeds": [1, 2, 3, 4, 5], "societies": AGENT_TYPES, "society_mix": "homogeneous", "training_config": None, "checkpoint_every": 10,
-            "num_threads": 1, "test_seed": 1000, "test_episodes": 1000, "norms": "y", "norms_module": "rule_based", "tests": [],
+            #test seed 4000: the final experiments' test episodes, which nothing was tuned on (the reward trials were tested at 1000, the
+            #hyperparameter sweep validated at 3000; docs/harvest_sweep.md)
+            "num_threads": 1, "test_seed": 4000, "test_episodes": 1000, "norms": "y", "norms_module": "rule_based", "tests": [],
             "until_converged": False, "convergence_max_episodes": CONVERGENCE_MAX_EPISODES}
 CONDITION_DEFAULTS = {"seasons": "n", "season_length": 25, "groups": 2, "layout": "split"}
 

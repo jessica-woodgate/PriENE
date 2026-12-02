@@ -13,8 +13,8 @@ parameters, and the answers given to run.py's prompts, come from SCENARIO_ANSWER
     epsilon_floor_fraction: 0.7        # epsilon reaches its minimum at this fraction of the run (null: keep the config's decay)
     base_config: null                  # training config the sweep starts from (default: the scenario's, configs/training/)
     search:
-      method: random                   # random, grid or list
-      configurations: 12               # random: how many (including the base configuration, if include_base)
+      method: random                   # random, grid, list or latin_hypercube
+      configurations: 12               # random and latin_hypercube: how many (including the base configuration, if include_base)
       sampling_seed: 0
       include_base: true               # configuration c00: the base config unchanged
     parameters:                        # random and grid: each parameter's values
@@ -143,6 +143,29 @@ def _sample(rule, rng):
         return _significant(rng.uniform(low, high))
     raise SweepError(f"unknown way of choosing values: {rule} (use a list, {{log_uniform: [low, high]}} or {{uniform: [low, high]}})")
 
+def _stratum_value(rule, stratum, strata, rng):
+    """
+    The value of a Latin hypercube's stratum (0 to strata - 1) of a parameter: a list's values spread evenly over the strata (each used
+    strata/len times, give or take one); a range cut into equal strata (on a log scale for log_uniform), the value drawn inside its stratum
+    """
+    if isinstance(rule, list):
+        return rule[int((stratum + 0.5) * len(rule) / strata)]
+    if isinstance(rule, dict) and set(rule) in ({"log_uniform"}, {"uniform"}):
+        (kind, (low, high)), = rule.items()
+        if kind == "log_uniform":
+            low, high = math.log(low), math.log(high)
+        position = low + (stratum + rng.uniform()) / strata * (high - low)
+        return _significant(math.exp(position) if kind == "log_uniform" else position)
+    raise SweepError(f"unknown way of choosing values: {rule} (use a list, {{log_uniform: [low, high]}} or {{uniform: [low, high]}})")
+
+def latin_hypercube(parameters, count, rng):
+    """
+    count configurations as a Latin hypercube: each parameter's range cut into count strata, each stratum used once, the strata of the
+    parameters paired at random (docs/harvest_sweep.md §2.1)
+    """
+    strata = {name: rng.permutation(count) for name in parameters}
+    return [{name: _stratum_value(rule, int(strata[name][i]), count, rng) for name, rule in parameters.items()} for i in range(count)]
+
 def _expand(search, parameters, configurations):
     method = search.get("method", "list")
     include_base = search.get("include_base", True)
@@ -166,8 +189,15 @@ def _expand(search, parameters, configurations):
             values = {name: _sample(rule, rng) for name, rule in parameters.items()}
             if values not in chosen:
                 chosen.append(values)
+    elif method == "latin_hypercube":
+        #configurations counts the base configuration too, if include_base
+        sampled = latin_hypercube(parameters, search["configurations"] - len(chosen), np.random.default_rng(search.get("sampling_seed", 0)))
+        for values in sampled:
+            if values in chosen:
+                raise SweepError(f"the Latin hypercube drew {values} twice: use another sampling_seed, or fewer configurations")
+            chosen.append(values)
     else:
-        raise SweepError(f"unknown search method {method} (random, grid or list)")
+        raise SweepError(f"unknown search method {method} (random, grid, list or latin_hypercube)")
     return [{"id": f"c{i:02d}", "values": values} for i, values in enumerate(chosen)]
 
 def load(path):
