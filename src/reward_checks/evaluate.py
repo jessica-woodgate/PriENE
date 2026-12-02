@@ -327,6 +327,20 @@ def report(results, all_checks, gamma, days, reward_functions):
     return "\n".join(lines) + "\n"
 
 
+#a report's hand-written sections (e.g. reward_checks.md's Appendix C), from the first heading starting with this to the end
+APPENDIX_HEADING = "## Appendix"
+
+
+def kept_appendices(report_path):
+    """The hand-written appendices at the end of an existing report, which rewriting the report keeps ("" if there are none)"""
+    if not os.path.exists(report_path):
+        return ""
+    with open(report_path) as file:
+        text = file.read()
+    start = text.find("\n" + APPENDIX_HEADING)
+    return "" if start < 0 else text[start:]
+
+
 def evaluate(reward_paths, log_paths, out=OUT, report_path=os.path.join(REPO, "docs", "reward_checks.md"), days=200, log=print, sanctions=None):
     """
     sanctions -- a sanction sweep: every reward function at each of these sanctions (with_sanctions), reported by sweep_report
@@ -355,9 +369,10 @@ def evaluate(reward_paths, log_paths, out=OUT, report_path=os.path.join(REPO, "d
         sweep = sanction_sweep(all_checks, reward_functions, base_names)
         sweep.to_csv(os.path.join(out, "sweep.csv"), index=False)
     if report_path:
+        appendices = kept_appendices(report_path)
         with open(report_path, "w") as file:
-            file.write(sweep_report(all_checks, sweep, gamma, days, sanctions, base_names) if sanctions
-                       else report(results, all_checks, gamma, days, reward_functions))
+            file.write((sweep_report(all_checks, sweep, gamma, days, sanctions, base_names) if sanctions
+                        else report(results, all_checks, gamma, days, reward_functions)) + appendices)
     failed = all_checks[all_checks["passed"] == False]  # noqa: E712
     log(f"{len(all_checks)} checks: {int((all_checks['passed'] == True).sum())} passed, {len(failed)} failed")  # noqa: E712
     return results, all_checks

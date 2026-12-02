@@ -299,3 +299,12 @@ def test_a_reward_file_must_give_every_outcome(tmp_path):
     path.write_text(yaml.safe_dump({"rewards": {"eat": 1}}))
     with pytest.raises(rw.RewardFileError, match="doesn't give"):
         rw.load(str(path))
+
+def test_rewriting_the_report_keeps_its_hand_written_appendices(tmp_path):
+    from src.reward_checks.evaluate import kept_appendices
+    report = tmp_path / "report.md"
+    assert kept_appendices(str(report)) == ""
+    report.write_text("# Reward checks\n\n## Set-ups\n\ngenerated\n")
+    assert kept_appendices(str(report)) == ""
+    report.write_text("# Reward checks\n\ngenerated\n\n## Appendix C: method\n\nwritten by hand\n")
+    assert kept_appendices(str(report)) == "\n## Appendix C: method\n\nwritten by hand\n"

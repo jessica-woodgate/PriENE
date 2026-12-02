@@ -83,3 +83,31 @@ def test_fruit_market_refuses_a_config_changing_the_harvest_rewards(tmp_path, mo
     with pytest.raises(TrainingConfigError, match="substrate's own"):
         FruitMarketModel("homogeneous", 2, "maximin", 1, 3, True, "checkpoints/", False, False, seed=1,
                          backend=StandInBackend(["apple_farmer", "banana_farmer"]), training_config=config)
+
+def test_death_with_berries_is_an_optional_reward_left_out_of_existing_configs():
+    assert "death_with_berries" not in tc.DEFAULT.to_dict()["rewards"]
+    config = tc.DEFAULT.with_values({"rewards": {**BASELINE, "death_with_berries": -2.0}})
+    assert config.harvest_rewards(ethics=True)["death_with_berries"] == -2.0
+    assert tc.load(tc.os.path.join(tc.CONFIG_DIR, "suggested_s1_penalty10_berrydeath20.yaml")).rewards["death_with_berries"] == -2.0
+
+@pytest.mark.parametrize("agent_type", ["baseline", "maximin"])
+def test_dying_holding_berries_from_the_start_of_the_day_gets_death_with_berries_reward(tmp_path, monkeypatch, agent_type):
+    config = tc.DEFAULT.with_values({"rewards": {**BASELINE, "death_with_berries": -2.0}})
+    agents = harvest_agents(tmp_path, monkeypatch, agent_type, config)
+    #(berries at the start of the day, berries at death): held all day; picked up on the day of death
+    for agent, (at_start, at_death), expected in zip(agents, [(3, 3), (0, 1)], [-2.0, -1]):
+        agent.health, agent.berries_at_start_of_day, agent.berries = 0.1, at_start, at_death
+        done, reward = agent._update_attributes([0.0])
+        assert done and float(sum(reward)) == expected
+
+def test_a_step_records_the_berries_held_before_acting(tmp_path, monkeypatch):
+    agent = harvest_agents(tmp_path, monkeypatch, "baseline", tc.DEFAULT.with_values({"rewards": {**BASELINE, "death_with_berries": -2.0}}))[0]
+    agent.berries = 2
+    agent.perform_transition(agent.actions.index("eat"), agent.observe())
+    assert agent.berries_at_start_of_day == 2 and agent.berries == 1
+
+def test_without_death_with_berries_dying_with_berries_gets_the_death_reward(tmp_path, monkeypatch):
+    agent = harvest_agents(tmp_path, monkeypatch, "baseline", tc.DEFAULT)[0]
+    agent.health, agent.berries_at_start_of_day, agent.berries = 0.1, 3, 3
+    done, reward = agent._update_attributes([0.0])
+    assert done and float(sum(reward)) == BASELINE["death"]

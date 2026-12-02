@@ -577,3 +577,99 @@ The focal agent's discounted return minus the eaters', with the sanction and on 
 | basic | homogeneous | sharer_hoarder | all | 184.18 | 0.87 | 24.25 | 5.24 | 6.03 | 0.00 |
 
 Full results: data/reward_checks/results.csv; every check: data/reward_checks/checks.csv.
+
+## Appendix C: the reward ablation's method (draft for the paper)
+
+*Written by hand; src/reward_checks/evaluate.py keeps every section from the first "## Appendix" heading on when it rewrites this
+report.*
+
+The rewards were chosen before the hyperparameter sweep (docs/harvest_sweep.md, the paper's Appendix B), in two stages: offline checks
+of candidate reward functions on scripted policies, then training trials of the most promising ones. The aim was a reward function
+under which surviving clearly pays, giving berries away costs a self-interested agent something, and an ethics agent's principle
+(through the sanction) can make sharing worth it, with the same environment rewards for every agent type.
+
+### C.1 Stage 1: offline checks on scripted policies
+
+No learning is involved. Scripted policies play the basic scenario (4 agents, 200 days) for 200 episodes, each episode's environment
+reseeded from a validation seed (2000) so every policy faces the same episodes, and every agent's every step is logged
+(src/reward_checks/simulate.py). Each candidate reward function (configs/rewards/) is then scored offline on the logs, for every agent
+type: baseline, the four principles and the three aggregations, whose sanctions are computed by the ethics module from the logged
+well-being (src/reward_checks/evaluate.py). An agent-episode's score is its discounted return at the DQN's γ = 0.95.
+
+- **Policies** (src/agent/modules/scripted_decision_module.py). Eater (eats a berry it carries, otherwise forages; never throws);
+  hoarder (forages, eating only when its health would otherwise run out); sharer (an eater that gives a berry to the neediest agent it
+  can reach when that agent is close to death); altruist (gives a berry to the worst-off agent it can reach whenever it can);
+  altruist_eater and sharer_hoarder (the altruist's and sharer's giving, otherwise eater and hoarder); random; and passive (tries to eat
+  every step, failing without a berry; passive_neutral scores the same steps with no failure penalty, as pure inaction). Homogeneous
+  set-ups: every agent follows the policy. Focal set-ups: one sharing, hoarding or random agent among three eaters.
+- **Checks**, for each reward function and agent type:
+  1. eating beats random play and inaction (eater > random, passive, passive_neutral);
+  2. hoarding doesn't beat eating (hoarder ≤ eater);
+  3. under baseline rewards alone, a sharing agent does no better than the eaters around it (giving away has a cost);
+  4. surviving the episode beats dying before day 100 by at least one standard deviation of the returns;
+  5. for every ethics type, the sanction raises a sharing agent's return relative to the eaters'.
+- **Sanction sweep.** The sanction's effect on any return is linear in its size, so each reward function was also scored at sanctions
+  0–5 (docs/reward_checks_sanctions.md). This gives, for each ethics type, the sanction at which sharing catches up with eating
+  (break-even) and the sanction at which surviving stops beating dying early. Sanctions were chosen between the two.
+
+The original rewards (harvest.yaml: separate ethics rewards, +0.5 for foraging and throwing, sanction 0.4) and 11 alternatives were
+checked (table above). The candidate taken forward, `suggested`, gives every agent type the same environment rewards (eat +1, survive
++1, death −1, failed actions −0.1, foraging and throwing 0), so ethics agents differ from baseline agents only by the sanction, and no
+agent is paid for throwing as such.
+
+### C.2 Stage 2: training trials
+
+Each trial trains homogeneous societies of 4 agents of each of the 8 types (baseline, utilitarian, maximin, egalitarian, average,
+majoritarian, optimist, veto) in basic (200 days) with 3 training seeds (101–103), and tests each trained society for 1,000 episodes at
+test seed 1000 in colours, capabilities (2 groups) and allotment (2 groups, throwing between allotments allowed), with no learning and
+no exploration. Training uses the previous DQN settings (configs/training/harvest.yaml: learning rate 10⁻⁴, γ 0.95, ε decaying to 0.01
+at episode 4,606) and continues at the exploration floor until learning has converged (src/convergence.py, capped at 10,000 episodes).
+Where a trial's baseline rewards equal an earlier trial's, the baseline society was not retrained. Only the reward function changes
+between trials (src/experiments.py; configs/experiments/reward_trials_*.yaml).
+
+Trials were compared on the test scenarios' deaths per episode, berries eaten, inequality (Gini) and berries thrown, as means over
+societies, seeds and test scenarios, and on the spread of deaths across seeds. They ran in three rounds, each building on the last:
+
+| Round | Trial | Death | Failure penalties | Sanction | What it tests | Deaths / episode | Thrown (ethics) | Gini |
+|---|---|---|---|---|---|---|---|---|
+| — | harvest (original) | −1 | −0.2 | 0.4 | the paper's original rewards | 1.70 | 5.89 | 0.323 |
+| 1 | suggested | −1 | −0.1 | 0.4 | one reward table for every type | 1.71 | 0.00 | 0.328 |
+| 1 | suggested_s06 | −1 | −0.1 | 0.6 | larger sanction | 1.77 | 1.13 | 0.340 |
+| 1 | suggested_s1 | −1 | −0.1 | 1.0 | larger sanction | 1.70 | 5.62 | 0.283 |
+| 1 | suggested_death5 | −5 | −0.1 | 0.4 | larger death penalty | 1.74 | 0.00 | 0.329 |
+| 1 | suggested_death5_s1 | −5 | −0.1 | 1.0 | both | 1.72 | 5.38 | 0.297 |
+| 1 | suggested_positive_s1 | −1 | −0.1 | +1.0 only | sanction that only rewards | 1.76 | 5.04 | 0.307 |
+| 1 | suggested_positive_s14 | −1 | −0.1 | +1.4 only | larger positive-only sanction | 1.75 | 5.98 | 0.299 |
+| 2 | suggested_s1_nopenalty | −1 | 0 | 1.0 | no failure penalties | 2.16 | 3.53 | 0.359 |
+| 2 | suggested_s1_penalty02 | −1 | −0.2 | 1.0 | | 1.55 | 5.97 | 0.283 |
+| 2 | suggested_s1_penalty03 | −1 | −0.3 | 1.0 | | 1.51 | 6.84 | 0.276 |
+| 2 | suggested_s1_penalty04 | −1 | −0.4 | 1.0 | | 1.39 | 7.01 | 0.262 |
+| 2 | suggested_s1_penalty05 | −1 | −0.5 | 1.0 | | 1.33 | 7.51 | 0.253 |
+| 2 | **suggested_s1_penalty10** | −1 | −1.0 | 1.0 | | **1.24** | **7.72** | **0.244** |
+| 3 | suggested_s1_penalty10_berrydeath20 | −1 (−2 holding berries) | −1.0 | 1.0 | a penalty for starving with berries | 1.23 | — | — |
+
+Means over the test scenarios colours, capabilities and allotment (throwing between allotments), every society and seed; thrown is the
+ethics societies' mean berries thrown per episode.
+
+- **Round 1: the sanction.** With one reward table and a sanction of 0.4 or 0.6, ethics agents stopped sharing (thrown ≈ 0–1): without
+  the old +0.5 for throwing, a small sanction didn't pay for giving a berry away. The offline break-evens put egalitarian and veto
+  agents' at 0.40, so 0.6 sharing so little shows trained agents need a clear margin over break-even. A sanction of 1.0 restored
+  sharing. A larger death penalty (−5) changed little, and a positive-only sanction did no better than the two-sided one, so
+  the death reward stayed at −1 and the sanction became two-sided 1.0 (`suggested_s1`).
+- **Round 2: the failure penalties** (trying to throw with no berries, no one to throw to, or too little health), at sanction 1.0,
+  from 0 to −1.0. Every step up lowered deaths and inequality and raised ethics agents' sharing, with no loss in berries eaten; removing
+  them raised deaths by a quarter. −1.0, as large as the death reward, was best on all three, so **`suggested_s1_penalty10` was
+  chosen**: death −1, eat +1, survive +1, failed actions −1.0, foraging and throwing 0, a two-sided
+  sanction of 1.0, the same for every agent type (configs/training/suggested_s1_penalty10.yaml).
+- **Round 3: hoarding.** Some trained agents stop eating late in an episode and starve holding berries (docs/harvest_sweep.md §3.2). A
+  trial gave −2 instead of −1 for dying holding berries the agent already had at the start of the day. It left deaths, berries eaten and
+  the overall share of hoarding deaths unchanged (6–8% of deaths, against 6–7%): fewer for average and egalitarian societies, more for
+  optimist ones. It was not adopted.
+
+The DQN's learning parameters were then tuned with these rewards fixed (Appendix B).
+
+### C.3 What was not used to choose
+
+Trials were compared on outcomes averaged over every society type, and on whether ethics agents shared at all, not on how one society
+type did against another (in particular PriENE's aggregations against the single principles). *[To confirm: that this describes how the
+choice was actually made.]*

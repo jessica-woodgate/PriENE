@@ -97,7 +97,9 @@ def run_rows(folder, record, trained_with, status):
               "ethics_rewards": json.dumps(training_config.get("ethics_rewards", {}), sort_keys=True), "status": status,
               **learning(folder), "run_folder": os.path.relpath(folder, REPO)}
     rows = []
-    for root, _, files in os.walk(folder):
+    for root, folders, files in os.walk(folder):
+        #a restarted test run's earlier outputs, moved aside into data/incomplete_<time>/ (run.py): a stopped attempt's, not the run's
+        folders[:] = [f for f in folders if not (os.path.basename(root) == "data" and f.startswith("incomplete_"))]
         for name in sorted(files):
             if name.startswith("."):
                 #hidden files the system adds (e.g. Finder's .DS_Store), not the run's

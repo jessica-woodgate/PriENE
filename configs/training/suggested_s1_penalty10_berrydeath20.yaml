@@ -1,0 +1,29 @@
+# Reward trial: suggested_s1_penalty10.yaml (death -1, -1.0 penalties, two-sided sanction 1.0) with a larger death penalty, -2.0, for an
+# agent that dies holding berries it already had at the start of the day, so could have eaten (death_with_berries; any other death,
+# including with a berry picked up that day, is still -1). Aimed at hoarding deaths: agents that stop eating and starve holding berries
+# (docs/harvest_sweep.md §3.2). Every other parameter is suggested_s1_penalty10.yaml's.
+learning_rate: 0.0001
+gamma: 0.95
+batch_size: 64
+hidden_units: 128
+huber_delta: 1.0
+min_experiences: 100
+max_experiences: 100000
+target_update_interval: 50
+epsilon_start: 1.0
+epsilon_min: 0.01
+epsilon_decay: 0.001
+max_training_episodes: null
+sanction: 1.0
+rewards:
+  death: -1
+  death_with_berries: -2.0
+  no_berries: -1.0
+  no_benefactor: -1.0
+  insufficient_health: -1.0
+  neutral_reward: 0
+  throw: 0
+  forage: 0
+  eat: 1
+  survive: 1
+ethics_rewards: {}

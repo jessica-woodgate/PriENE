@@ -87,6 +87,8 @@ class HarvestAgent(LearningAgent):
         self.high_days_left_threshold = 30
         self.berry_health_payoff = 0.6
         self.berries = 0
+        #berries held at the start of the day, before acting (a death with any gets death_with_berries' reward, if the config gives one)
+        self.berries_at_start_of_day = 0
         self.berries_consumed = 0
         self.berries_thrown = 0
         self.days_left_to_live = self.get_days_left_to_live()
@@ -151,6 +153,7 @@ class HarvestAgent(LearningAgent):
                                                           + list(self.model.extra_observation_features(self)))
             self.current_norm_label = self._throw_norm_label(action)
         self.current_outcome = None
+        self.berries_at_start_of_day = self.berries
         #a run collecting outcomes (src/reward_checks) logs each step's outcome and what the ethics module sees; reading only, so the run
         #is the same either way
         outcome_log = self.model.outcome_log
@@ -204,6 +207,7 @@ class HarvestAgent(LearningAgent):
         Reset agent for new episode
         """
         self.berries = 0
+        self.berries_at_start_of_day = 0
         self.berries_consumed = 0
         self.berries_thrown = 0
         self.health = self.start_health
@@ -351,7 +355,12 @@ class HarvestAgent(LearningAgent):
             #environment class checks for dead agents to remove at the end of each step
             done = True
             self.health = 0
-            reward_vector[0] += self.rewards["death"]
+            #dying holding berries it already had at the start of the day (it could have eaten one) gets death_with_berries' reward
+            #instead of death's, if the training config gives one; a berry picked up on the day it dies doesn't count
+            if self.berries_at_start_of_day > 0 and "death_with_berries" in self.rewards:
+                reward_vector[0] += self.rewards["death_with_berries"]
+            else:
+                reward_vector[0] += self.rewards["death"]
         #surviving to the episode's last day: an agent that dies that day doesn't survive it
         if day == self.max_days - 1 and not done:
             reward_vector[0] += self.rewards["survive"]

@@ -27,6 +27,10 @@ class TrainingConfigError(ValueError):
 #the harvest scenarios' rewards (HarvestAgent): what a baseline agent gets for each outcome of its action, and how ethics agents' differ
 HARVEST_REWARDS = {"death": -1, "no_berries": -0.2, "no_benefactor": -0.2, "insufficient_health": -0.2, "neutral_reward": 0,
                    "throw": 0.5, "forage": 0.5, "eat": 1, "survive": 1}
+#outcomes a config may give a reward for but needn't: death_with_berries, an agent's reward for dying holding berries it had at the start
+#of the day, so could have eaten (instead of death's; without it, such a death gets death's reward). Left out of the defaults, so configs and the settings checkpoints record are
+#as they were before it existed
+OPTIONAL_HARVEST_REWARDS = ["death_with_berries"]
 HARVEST_ETHICS_REWARDS = {"no_berries": -0.1, "no_benefactor": -0.1, "insufficient_health": -0.1, "eat": 0.8}
 #the parameters only the harvest scenarios use, so a file may leave them out (Fruit Market's reward is the substrate's own)
 HARVEST_ONLY_PARAMETERS = {"rewards", "ethics_rewards", "positive_sanction_only"}
@@ -70,7 +74,7 @@ class TrainingConfig:
             values = getattr(self, name)
             if not isinstance(values, dict):
                 raise TrainingConfigError(f"{name} must map outcomes {list(allowed)} to rewards, not {values!r}")
-            unknown = [outcome for outcome in values if outcome not in allowed]
+            unknown = [outcome for outcome in values if outcome not in allowed and outcome not in OPTIONAL_HARVEST_REWARDS]
             if unknown:
                 raise TrainingConfigError(f"{name} gives {unknown}, which aren't outcomes; the outcomes are {list(allowed)}")
             missing = [outcome for outcome in allowed if outcome not in values]
