@@ -178,6 +178,72 @@ def test_commands_name_paths_relative_to_the_sweep_folder(tmp_path):
     assert option(train, "--agent-type") == "baseline" and option(validate, "--agent-type") == "baseline"
 
 
+# --- a new environment needs only its plug-in ---
+
+class DummyRun:
+    """A stand-in for a toy environment's runs: training writes a report, validation one row per episode with a score that rises with
+    the learning rate"""
+    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None):
+        folder = option(command, "--run-folder")
+        rate = tc.load(option(command, "--training-config")).learning_rate
+        reports = os.path.join(folder, "reports")
+        os.makedirs(reports, exist_ok=True)
+        if command[2] == "train":
+            pd.DataFrame({"episode": range(1, 41), "mean_reward": 1.0, "mean_loss": 0.1}).to_csv(
+                os.path.join(reports, "model_episode_reports_train_toy.csv"), index=False)
+        else:
+            pd.DataFrame({"episode": range(1, 6), "score": 1000 * rate}).to_csv(os.path.join(reports, "toy_validation.csv"), index=False)
+        write_status(folder, "complete")
+        self.returncode = 0
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self):
+        return self.returncode
+
+
+def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
+    from src.sweep import environments
+    from src.sweep.environments.base import Environment
+    learning, _, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")))
+    (tmp_path / "toy_learning.yaml").write_text(yaml.safe_dump(learning))
+    (tmp_path / "toy_sanction.yaml").write_text("sanction: 1.0\n")
+
+    class Toy(Environment):
+        name, flag = "toy", "--toy"
+        learning_config, sanction_config = str(tmp_path / "toy_learning.yaml"), str(tmp_path / "toy_sanction.yaml")
+        ranges = {"learning_rate": {"log_uniform": [1e-4, 1e-3]}, "gamma": [0.9, 0.95], "exploration_episodes": [10, 20]}
+        fine = {"batch_size": [32, 64]}
+        budget = {"episodes": 40}
+        validation_episodes = 5
+        primary_metrics = ["score"]
+
+        def train_flags(self):
+            return ["--scenario", "toy"]
+
+        def validate_flags(self):
+            return ["--scenario", "toy"]
+
+        def episode_table(self, validate_folder):
+            return pd.read_csv(os.path.join(validate_folder, "reports", "toy_validation.csv"))
+
+        def measures(self, validate_folder):
+            return {"max_action_share": 0.5}
+
+    monkeypatch.setitem(environments.ENVIRONMENTS, "toy", Toy())
+    repo = git_repo(tmp_path)
+    spec = sweep_spec.load(sweep_file(tmp_path, environment="toy"))
+    state = pipeline.run(spec, poll_seconds=0, popen=DummyRun, repo=repo, plots=False, log=lambda *a: None)
+    assert state["steps"]["A1"]["finished"] and state["steps"]["A2"]["finished"]
+    out = pipeline.write_final(spec, out=str(tmp_path / "toy_learning_chosen.yaml"), repo=repo)
+    label, values = pipeline.chosen_values(spec)
+    #the highest learning rate wins (the toy's score rises with it), through the engine's selection alone
+    a2 = pd.read_csv(os.path.join(spec["folder"], "A2", "ranking.csv"))
+    assert a2.iloc[0]["learning_rate"] == a2["learning_rate"].max()
+    assert yaml.safe_load(open(out))["learning_rate"] == pytest.approx(pipeline.describe(spec["environment"], values)["learning_rate"])
+
+
 # --- the command line (python run.py sweep) ---
 
 def cli_args(**given):

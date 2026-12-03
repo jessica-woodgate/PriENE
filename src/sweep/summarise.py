@@ -255,6 +255,9 @@ def write_markdown(sweep, results, ranking, rule):
         file.write("\n".join(lines) + "\n")
 
 def main(argv=None):
+    import sys
+    from .run import DEPRECATED
+    print(f"Note: {DEPRECATED}", file=sys.stderr)
     parser = argparse.ArgumentParser(description="Summarise a training parameter sweep")
     parser.add_argument("sweep", help="the sweep file (configs/sweeps/*.yaml)")
     parser.add_argument("--no-plots", action="store_true")
