@@ -73,7 +73,9 @@ def learning(folder):
     episodes" (trained to the cap without converging), or "not assessed" (no convergence file: e.g. trained until exploration decayed,
     or a test run); and the last episode its convergence was assessed after (None without one)
     """
-    paths = glob.glob(os.path.join(folder, "data", "results", "**", "convergence_*.json"), recursive=True)
+    #a run folder's own layout (run.py --run-folder) keeps it in reports/
+    paths = (glob.glob(os.path.join(folder, "reports", "convergence_*.json")) +
+             glob.glob(os.path.join(folder, "data", "results", "**", "convergence_*.json"), recursive=True))
     if not paths:
         return {"learning": "not assessed", "last_episode": None}
     record = read_json(paths[0])

@@ -60,7 +60,7 @@ from .. import experiments as ex
 from .. import runner
 from .. import training_config as tc
 from ..convergence import training_finished
-from ..run_record import read_status, write_status
+from ..run_record import find_report, read_status, write_status
 from .spec import SweepError, _expand, _significant
 from .engine import exploration
 
@@ -380,15 +380,14 @@ def baseline_sweeps(sweep):
 
 def training_report(folder):
     """A training run's episode report so far (None before it has one)"""
-    for results in [os.path.join(folder, "data", "results", "current_run"), os.path.join(folder, "data", "results")]:
-        paths = sorted(p for p in os.listdir(results) if p.startswith("model_episode_reports_") and p.endswith(".csv")) if os.path.isdir(results) else []
-        if paths:
-            try:
-                frame = pd.read_csv(os.path.join(results, paths[0]))
-            except (pd.errors.EmptyDataError, pd.errors.ParserError):
-                return None
-            return frame if len(frame) else None
-    return None
+    path = find_report(folder, "model_episode_reports_")
+    if path is None:
+        return None
+    try:
+        frame = pd.read_csv(path)
+    except (pd.errors.EmptyDataError, pd.errors.ParserError):
+        return None
+    return frame if len(frame) else None
 
 
 def early_stop_reason(sweep, values, report):

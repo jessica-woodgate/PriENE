@@ -59,3 +59,52 @@ def test_exploration_length_and_decay_go_back_and_forth(episodes):
     assert exploration.exploration_episodes(config) == episodes
     #the decay is kept to 3 significant figures, so the floor is within about 0.2% of E (2004 for 2000)
     assert abs(exploration.floor_episode(config) - 1 - episodes) <= max(2, 0.002 * episodes)
+
+
+# --- metrics and degeneracy interfaces, and the harvest plug-in's ---
+
+from src.sweep.engine import degeneracy, metrics
+from src.sweep.environments import ENVIRONMENTS
+from tests.test_harvest_sweep import fake_training, fake_validation
+
+
+def test_the_shared_checks_find_one_action_nonfinite_loss_and_divergence():
+    fine = {"max_action_share": 0.8, "loss_nonfinite": False, "final_loss": 0.2}
+    assert degeneracy.shared_reasons(fine, median_loss=0.1) == []
+    assert degeneracy.shared_reasons({**fine, "max_action_share": 0.96}, 0.1) == ["one action"]
+    assert degeneracy.shared_reasons({**fine, "max_action_share": 0.85}, 0.1, {"max_action_share": 0.8}) == ["one action"]
+    assert degeneracy.shared_reasons({**fine, "loss_nonfinite": True}, 0.1) == ["diverged"]
+    assert degeneracy.shared_reasons({**fine, "final_loss": 11.0}, 0.1) == ["diverged"]
+    assert degeneracy.shared_reasons({**fine, "final_loss": 9.0}, 0.1) == []
+
+
+def test_training_measures_come_from_a_training_runs_report_in_either_layout(tmp_path):
+    fake_training(str(tmp_path / "old"), episodes=600, loss=0.1)
+    measures = metrics.training_measures(str(tmp_path / "old"), final_episodes=500, converged=True)
+    assert measures == {"loss_nonfinite": False, "final_loss": pytest.approx(0.1), "training_episodes": 600, "converged": True}
+    #a run folder's own layout (run.py --run-folder): reports/
+    os.makedirs(tmp_path / "new")
+    os.replace(tmp_path / "old" / "data" / "results" / "current_run", tmp_path / "new" / "reports")
+    assert metrics.training_measures(str(tmp_path / "new"), 500, False)["training_episodes"] == 600
+
+
+def test_the_harvest_plugin_gives_its_episode_table_and_measures_in_either_layout(tmp_path):
+    harvest = ENVIRONMENTS["harvest"]
+    for layout in ["old", "new"]:
+        folder = tmp_path / layout
+        fake_validation(str(folder), days=100, episodes=3)
+        if layout == "new":
+            os.replace(folder / "data" / "results" / "current_run", folder / "reports")
+        table = metrics.check_episode_table(harvest.episode_table(str(folder)), harvest.primary_metrics)
+        assert list(table["episode"]) == [1, 2, 3] and (table["M5_robustness"] == 100).all() and (table["M4_total"] == 40).all()
+        assert {"max_action_share", "eat_share", "move_share", "carried", "deaths_with_berries"} <= set(harvest.measures(str(folder)))
+
+
+@pytest.mark.parametrize("kind, expected", [("fine", []), ("never eats", ["never eats"]), ("hoards", ["hoards"])])
+def test_the_harvest_plugin_finds_its_own_degenerate_policies(tmp_path, kind, expected):
+    harvest = ENVIRONMENTS["harvest"]
+    fake_validation(str(tmp_path), days=100, eat=kind != "never eats", carried=5 if kind == "hoards" else 0)
+    measures = harvest.measures(str(tmp_path))
+    assert harvest.degenerate(measures) == expected
+    #with the shared checks, as the engine applies them: a run that never eats only moves, so it is also "one action"
+    assert degeneracy.reasons(harvest, measures, median_loss=None) == (["one action"] if kind == "never eats" else []) + expected

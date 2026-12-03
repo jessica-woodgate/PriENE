@@ -129,6 +129,24 @@ STALE_SECONDS = 3600
 ACTIVITY_FOLDERS = ["reports", os.path.join("data", "results", "current_run")]
 
 
+def results_folders(folder):
+    """
+    Where a run's reports are, in the order to look: reports/ (a run folder's own layout, run.py --run-folder), data/results/current_run/
+    (where run.py writes otherwise), data/results/ (reports moved up once a run was done)
+    """
+    return [os.path.join(folder, "reports"), os.path.join(folder, "data", "results", "current_run"), os.path.join(folder, "data", "results")]
+
+
+def find_report(folder, prefix):
+    """The path of a run's report whose name starts with prefix (e.g. model_episode_reports_), or None"""
+    for results in results_folders(folder):
+        if os.path.isdir(results):
+            paths = sorted(name for name in os.listdir(results) if name.startswith(prefix) and name.endswith(".csv"))
+            if paths:
+                return os.path.join(results, paths[0])
+    return None
+
+
 def last_activity(folder):
     """When the run last wrote anything: its status, log or reports (seconds since the epoch)"""
     paths = [os.path.join(folder, STATUS_FILE), os.path.join(folder, LOG_FILE)]

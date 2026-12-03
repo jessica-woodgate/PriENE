@@ -40,7 +40,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.run_record import RUN_FILE, read_status
+from src.run_record import RUN_FILE, read_status, results_folders
 
 MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]
 #metrics for which lower is better (everything else: higher is better)
@@ -82,9 +82,13 @@ def read_record(run):
 
 def episode_metrics(run):
     """One row per test episode of a run, with every metric"""
-    results = os.path.join(run, "data", "results", "current_run")
-    agent_reports = glob.glob(os.path.join(results, "agent_reports_*.csv"))
-    episode_reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv")) + glob.glob(os.path.join(results, "fm_model_episode_reports_*.csv"))
+    #the first of the run's results folders (reports/ in a run folder's own layout, else data/results/current_run/) that has its reports
+    agent_reports, episode_reports = [], []
+    for results in results_folders(run)[:2]:
+        agent_reports = glob.glob(os.path.join(results, "agent_reports_*.csv"))
+        episode_reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv")) + glob.glob(os.path.join(results, "fm_model_episode_reports_*.csv"))
+        if episode_reports:
+            break
     if not episode_reports:
         return None
     episodes = pd.read_csv(episode_reports[0])

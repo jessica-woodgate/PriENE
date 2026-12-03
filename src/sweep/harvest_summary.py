@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 from ..analysis.multiseed_analysis import episode_metrics
 from ..analysis.run_manifest import learning
-from ..run_record import _read_json
+from ..run_record import _read_json, find_report
 from .harvest import (load, training_report, train_state, validation_state, DONE, STOPPED_EARLY, EXPLORATION, _absolute, SweepError,
                       _describe, resolve, baseline_sweeps, exploration_episodes, LABEL_SANCTION)
 
@@ -39,9 +39,8 @@ AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed", "a
 
 
 def _agent_report(folder):
-    results = os.path.join(folder, "data", "results", "current_run")
-    paths = sorted(p for p in os.listdir(results) if p.startswith("agent_reports_")) if os.path.isdir(results) else []
-    return pd.read_csv(os.path.join(results, paths[0]), usecols=lambda c: c in AGENT_COLUMNS) if paths else None
+    path = find_report(folder, "agent_reports_")
+    return pd.read_csv(path, usecols=lambda c: c in AGENT_COLUMNS) if path else None
 
 
 def validation_metrics(folder, max_days):
