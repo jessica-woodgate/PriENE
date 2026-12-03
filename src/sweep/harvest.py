@@ -52,13 +52,12 @@ import os
 import shlex
 import subprocess
 import sys
-import time
 import json
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import pandas as pd
 import yaml
 from .. import experiments as ex
+from .. import runner
 from .. import training_config as tc
 from ..convergence import training_finished
 from ..run_record import read_status, write_status
@@ -464,17 +463,8 @@ def train_one(sweep, run, poll_seconds=POLL_SECONDS, popen=subprocess.Popen, log
         log(f"{run.name}: training is already running (see {run.train.folder}/status.json)")
         return state
     log_path = ex.runner_log(run.experiment, run.train)
-    os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    reason = None
-    with open(log_path, "a") as output:
-        process = popen(run.train.command, cwd=REPO, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
-        while process.poll() is None:
-            time.sleep(poll_seconds)
-            reason = early_stop_reason(sweep, run.values, training_report(run.train.folder))
-            if reason is not None:
-                process.terminate()
-                process.wait()
-                break
+    _, reason = runner.launch(run.train.command, log_path, watch=lambda: early_stop_reason(sweep, run.values, training_report(run.train.folder)),
+                              poll_seconds=poll_seconds, popen=popen)
     if reason is not None:
         write_status(run.train.folder, STOPPED_EARLY, reason=reason)
         log(f"{run.name}: stopped early: {reason}")
@@ -520,9 +510,7 @@ def run_all(sweep, max_workers=1, phase="all", log=print, poll_seconds=POLL_SECO
     pending = [r for r in runs if train_state(r) not in (DONE, STOPPED_EARLY) or (phase != "train" and train_state(r) in validatable
                                                                                    and validation_state(r) != DONE)]
     log(f"{sweep.name} {sweep.step}: {len(runs)} runs, {len(pending)} with something to do")
-    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        outcomes = dict(pool.map(go, pending))
-    return outcomes
+    return dict(runner.in_pool(pending, go, max_workers))
 
 
 # --- listing and status ---

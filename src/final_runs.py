@@ -42,23 +42,20 @@ import datetime
 import glob
 import hashlib
 import io
-import json
 import os
 import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
 import yaml
 from . import freezing
+from . import runner
 from . import training_config as tc
 from .convergence import CONVERGENCE_PREFIX, training_finished
-from .freezing import CODE_PATHS, sha256
-from .run_record import (LOG_FILE, RUN_FILE, STATUS_FILE, last_activity, machine, read_run_record, read_status, _read_json,
-                         _write_json)
+from .freezing import CODE_PATHS, sha256  # noqa: F401 (CODE_PATHS: the code a frozen experiment refuses changes to)
+from .run_record import (LOG_FILE, STATUS_FILE, last_activity, machine, read_run_record, read_status, _read_json, _write_json)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
@@ -321,27 +318,13 @@ def run_state(folder, run):
 
 
 class Launcher:
-    """Runs a run's command as a process of its own, passing on a stop signal (SIGTERM, SIGUSR1) to it"""
-    def __init__(self):
-        self.processes = set()
-        self.lock = threading.Lock()
-        self.stopping = False
-
-    def forward(self, signum, frame):
-        self.stopping = True
-        with self.lock:
-            for process in self.processes:
-                process.send_signal(signum)
+    """Runs a run's command as a process of its own (src/runner.py, which passes a stop signal, SIGTERM or SIGUSR1, on to it)"""
+    @property
+    def stopping(self):
+        return runner.stopping()
 
     def __call__(self, folder, run, log_path):
-        os.makedirs(os.path.dirname(log_path), exist_ok=True)
-        with open(log_path, "a") as log:
-            process = subprocess.Popen(expand(run["command"], folder), cwd=REPO, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-            with self.lock:
-                self.processes.add(process)
-            code = process.wait()
-            with self.lock:
-                self.processes.discard(process)
+        code = runner.launch(expand(run["command"], folder), log_path)
         state = read_status(os.path.join(folder, run["id"]))
         if code not in (0, STOPPED_EXIT_CODE) and state not in ["failed", "stopped"]:
             state = "failed"
@@ -352,11 +335,7 @@ def runner_log(folder, run):
     return os.path.join(folder, "jobs", "runner_logs", run["id"].replace("/", "__") + ".log")
 
 
-def keep_failed_log(run_folder):
-    """Move a failed run's log aside before it is retried, so it is kept"""
-    log = os.path.join(run_folder, LOG_FILE)
-    if os.path.exists(log):
-        os.replace(log, os.path.join(run_folder, f"run_failed_{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.log"))
+keep_failed_log = runner.keep_failed_log
 
 
 def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, launch=None, log=print, repo=REPO):
@@ -369,8 +348,7 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
     folder = experiment["folder"]
     launch = launch or Launcher()
     if isinstance(launch, Launcher):
-        for stop_signal in (signal.SIGTERM, signal.SIGUSR1):
-            signal.signal(stop_signal, launch.forward)
+        runner.forward_stop_signals()
     runs = manifest["runs"]
     if only:
         unknown = set(only) - {r["id"] for r in runs}
@@ -412,10 +390,9 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
                         break
                 else:
                     raise FinalRunError("testing waits for training to be verified: run --verify first")
-        with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-            for r, state in pool.map(go, ready):
-                outcomes[r["id"]] = state
-                log(f"{r['id']}: {state}")
+        for r, state in runner.in_pool(ready, go, max_workers):
+            outcomes[r["id"]] = state
+            log(f"{r['id']}: {state}")
         if mode == "train" and any(not s.startswith("complete") for s in outcomes.values()):
             if phase == "all":
                 log("Not testing: not every training run is complete")

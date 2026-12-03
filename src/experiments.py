@@ -39,11 +39,10 @@ other allotments.
 """
 import os
 import shlex
-import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import yaml
+from . import runner
 from .run_naming import harvest_condition
 from .run_record import run_folder, read_status
 from . import training_config as tc
@@ -197,12 +196,9 @@ def runner_log(experiment, run):
 
 def launch(experiment, run):
     """Run one run as a process of its own; returns its status afterwards"""
-    log_path = runner_log(experiment, run)
-    os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    with open(log_path, "a") as log:
-        result = subprocess.run(run.command, cwd=REPO, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+    code = runner.launch(run.command, runner_log(experiment, run))
     status = read_status(run.folder)
-    if result.returncode != 0 and status != "failed":
+    if code != 0 and status != "failed":
         status = "failed"
     return status
 
@@ -234,10 +230,9 @@ def run_experiment(experiment, max_workers=1, log=print, launch=launch):
                 outcomes[run.name] = "not run: its training run isn't complete"
                 continue
             ready.append(run)
-        with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-            for run, status in pool.map(go, ready):
-                outcomes[run.name] = status
-                log(f"{run.name}: {status}" + (f" (see {runner_log(experiment, run)} and {run.folder}/run.log)" if status == "failed" else ""))
+        for run, status in runner.in_pool(ready, go, max_workers):
+            outcomes[run.name] = status
+            log(f"{run.name}: {status}" + (f" (see {runner_log(experiment, run)} and {run.folder}/run.log)" if status == "failed" else ""))
     failed = [name for name, status in outcomes.items() if status == "failed"]
     blocked = [name for name, status in outcomes.items() if status.startswith("not run")]
     log(f"{len(outcomes)} runs: {sum(s.startswith('complete') for s in outcomes.values())} complete, {len(failed)} failed, "
