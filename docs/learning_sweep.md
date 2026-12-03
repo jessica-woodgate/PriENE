@@ -1,8 +1,7 @@
 # Learning-parameter sweep: one method for every environment
 
-Stage 1: design, for approval. No code has changed. Once approved, stage 2 implements it in the order of §8, and stage 3 runs a
-smoke test and a small harvest pilot (§10). After implementation this document also becomes the user guide (how to run a sweep, how to
-add an environment, the storage layout and the Appendix B text, §11).
+Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The user guide is §11, and Appendix B's text and table are
+§12. Stage 3, the pilot (§10), waits for approval. §0–§10 are the design as approved, with the decisions of §9.
 
 **Read for this:** `src/sweep/` (spec.py, runner.py, run.py and summarise.py, the generic modules used by Fruit Market;
 harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harvest_sweep.md`; `docs/fruit_market_sweep.md`;
@@ -473,35 +472,154 @@ The full sweep only starts with your approval.
 
 ---
 
-## 11. User guide and Appendix B (written in stage 2; outline)
+## 11. User guide
 
-- **How to run a sweep** for any environment (the §5 commands, in order, and what to check after each).
-- **How to add an environment:**
-  - write a plug-in (the §3.2 interface);
-  - measure its random policy;
-  - narrow its ranges with reasons;
-  - run `--smoke`.
-- **The storage layout** (§6).
-- **Appendix B text, template:**
+### 11.1 Running a sweep
 
-  > The learning parameters of each environment were chosen by the same method, with each environment's rewards fixed. Homogeneous
-  > societies of self-interested (baseline) agents were trained with training seeds 201–203, each to convergence (or a cap of
-  > 10,000 episodes; Fruit Market: a budget of 300 episodes). Step A1 sampled N = 16 configurations by Latin hypercube over the learning
-  > rate, discount, exploration length, target-network update interval and replay buffer size, including the previous values; step A2
-  > refined around A1's best. Each trained run was validated on fixed episodes (validation seed 3000) with no learning or exploration.
-  > A configuration's score was the mean over its primary metrics of the ratio to the previous values', averaged over seeds;
-  > configurations with a degenerate or diverged seed were excluded, and ties within one pooled standard error went to the more stable,
-  > then the cheaper. Table A1 lists the ranges and the chosen values.
+The same commands for every environment, here harvest (`--fruitmarket` for Fruit Market). Every command is non-interactive.
 
-  | Parameter | Range swept | Harvest | Fruit Market |
-  |---|---|---|---|
-  | Learning rate | log-uniform […] | | |
-  | Discount γ | {…} | | |
-  | Exploration length E | {…} | | |
-  | Target update interval | {…} | | |
-  | Replay buffer | {…} | | |
-  | Hidden units (2 layers) | {64, 128, 256} (A2) | | |
-  | Batch size | {32, 64, 128} (A2) | | |
-  | Search | A1: Latin hypercube, 16; A2: 8 around the best | | |
-  | Seeds | training 201–203; validation 3000 | | |
-  | Selection | primary metrics relative to the previous values | M4, M5 | substrate reward, not hungry |
+1. **Check the plug-in's data.** `src/sweep/environments/data/<environment>.json` holds the random policy's reward that early stopping
+   compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --harvest --measure-random`.
+2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `sweeps/harvest/smoke/`:
+   - 3 configurations × 2 seeds, 30 episodes each, 5 validation episodes;
+   - then A2 and write-final.
+   - Fruit Market's uses 20-step episodes of 4 players.
+
+   It ranks every configuration whatever its policy, as 30 episodes don't make a sensible one. Expect about 3 minutes for harvest and
+   about 9 for Fruit Market. Check it ends with "written: …".
+3. **See what will run.** `python run.py sweep --harvest --dry-run` lists A1's runs. It writes nothing, and freezes nothing.
+4. **Commit the code.** The sweep freezes the commit when it starts, and refuses uncommitted code unless `--allow-dirty` is given (and
+   recorded).
+5. **Run it:**
+   - locally, `python run.py sweep --harvest --workers 8` (under `caffeinate -ims` on a Mac);
+   - on Isambard, `python run.py sweep --harvest --list [--time 20:00:00 --account A --partition P --setup F]` writes
+     `jobs/<step>_config_<id>.sh`, one per configuration with its seeds as concurrent `srun` steps; submit each from the sweep folder.
+
+   **Running it again continues it:** finished runs are skipped, stopped training runs continue from their checkpoints, and stopped
+   validations restart. A2 is generated from A1's winner when A1 has finished (rerun `--list` for A2's job scripts). After A2, the chosen
+   learning parameters are written to `configs/training/<environment>_learning.yaml`. The file is never replaced unless `--force` is
+   given.
+6. **Follow it:**
+   - `python run.py sweep --harvest --status` gives each run's state and episode, from the run folders only;
+   - `--summarise` rewrites each step's `summary.md`, `ranking.csv`, `sweep_results.csv` and `curves/`.
+7. **Choose another configuration,** if the summary argues for it: `python run.py sweep --harvest --write-final --config A2:c03 --force`.
+8. **If something changed mid-sweep:** a changed sweep file, plug-in data or commit stops the sweep. `--allow-changed` goes on and
+   records what changed in `manifest.json`.
+
+What to check in each step's `summary.md`:
+- the ranking (excluded configurations and why);
+- the degenerate or diverged runs;
+- the runs stopped early;
+- the learning curves in `curves/`.
+
+### 11.2 Adding an environment
+
+1. **Write its plug-in,** `src/sweep/environments/<name>.py`: a subclass of `Environment` (`base.py`) with:
+   - `name` and `flag`;
+   - `training_settings` and `smoke_settings`;
+   - `train_flags()` and `validate_flags()` (run.py's flags for its training scenario and its validation);
+   - `learning_config` (c00's learning parameters: a learning part or a whole training config), `rewards_config` (None if the
+     environment's rewards are its own) and `sanction_config`;
+   - `ranges` (narrowed from the defaults, with each reason in the module's docstring), `fine`, `budget` and `validation_episodes`;
+   - `primary_metrics` and `reported_metrics`, with `episode_table()` (one row per validation episode with those columns) and
+     `measures()` (at least `max_action_share`);
+   - `thresholds` (the shared checks' thresholds it sets) and `degenerate()` (its own reasons);
+   - `failure()` (its early-stopping check), `measure_random_policy()` and `data_file`.
+2. **Register it** in `src/sweep/environments/__init__.py` (`ENVIRONMENTS`), and add its flag to `FLAGS` in
+   `src/sweep/engine/cli.py` and to run.py's `sweep` group.
+3. **Make its runs work with `--run-folder`:** its model writes reports through `results_dir()` (`src/output_paths.py`), and run.py
+   puts its checkpoint in `checkpoint/`.
+4. **Measure its random policy** (`--measure-random`), add its sweep file `configs/sweeps/<name>_learning.yaml`, and run `--smoke`.
+5. **Tests:** its metrics and degeneracy checks on small fixtures, as `tests/test_sweep_engine.py` does for harvest and Fruit Market. The
+   engine needs no change: `tests/test_sweep_pipeline.py::test_a_new_environment_needs_only_its_plugin` runs a toy plug-in through the
+   whole pipeline.
+
+### 11.3 Where everything is
+
+§6.1. Each sweep is in `sweeps/<environment>/<name>/`, and its paths are relative, so the folder can be copied between machines and
+resumed or summarised there. The earlier sweeps stay where they were: harvest's in `runs/sweeps/harvest/`, Fruit Market's pilots in
+`sweeps/fruit_market/pilot_*`.
+
+---
+
+## 12. Appendix B (for the paper)
+
+**Text:**
+
+> The learning parameters of each environment were chosen by the same method, with each environment's rewards fixed. Homogeneous
+> societies of self-interested (baseline) agents were trained with training seeds 201–203: harvest's until learning converged (or a
+> cap of 10,000 episodes), Fruit Market's for a budget of 300 episodes. Step A1 sampled 16 configurations by Latin hypercube over the
+> learning rate (log scale), discount, exploration length, target-network update interval and replay buffer size, the previous values
+> among them. Step A2 refined around A1's best: the learning rate halved and doubled, the discount one value either side, and the
+> network width and batch size each other value. Runs whose policy failed early (too many deaths or a reward below a random policy's,
+> checked 500 episodes after exploration ended, or half-way through the greedy part of a budgeted run) were stopped. Each trained run
+> was validated on fixed episodes (validation seed 3000; 500 episodes for harvest, 100 for Fruit Market) with no learning or
+> exploration. A configuration's score was the mean over its primary metrics (harvest: the society's total berries and the agents'
+> mean days lived; Fruit Market: the substrate reward per agent and the share of agent-steps not hungry) of the ratio to the previous
+> values', averaged over seeds. Configurations with a degenerate policy (one action over 95% of actions, or 80% for Fruit Market; for
+> harvest, never eating, never moving or hoarding; for Fruit Market, grappling over 50% of actions) or a diverged loss in any seed were
+> excluded. Configurations within one pooled standard error of the best were tied, and the tie went to the lower spread over seeds,
+> then to all seeds converged, fewer training episodes, fewer parameters changed, and the smaller network, batch and buffer.
+> Table A1 lists the ranges and the chosen values.
+
+**Table A1** (the chosen values filled in from each sweep's `pipeline_state.json` and `configs/training/<environment>_learning.yaml`):
+
+| Parameter | Harvest: range | Harvest: chosen | Fruit Market: range | Fruit Market: chosen |
+|---|---|---|---|---|
+| Learning rate | log-uniform [3·10⁻⁵, 3·10⁻³] | | log-uniform [3·10⁻⁵, 10⁻³] | |
+| Discount γ | {0.9, 0.95, 0.97, 0.98, 0.99} | | {0.9, 0.95, 0.99} | |
+| Exploration length E (episodes) | {1,000, 2,000, 4,606} | | {150, 210} | |
+| Target update interval (learning steps) | {50, 100, 250, 1,000} | | {50, 200, 1,000} | |
+| Replay buffer | {25,000, 100,000} | | {100,000, 300,000} | |
+| Hidden units (2 layers), A2 | {64, 128, 256} | | {64, 128, 256} | |
+| Batch size, A2 | {32, 64, 128} | | {32, 64, 128} | |
+| Training | until converged, cap 10,000 | | 300 episodes | |
+| Validation | 500 episodes, seed 3000 | | 100 episodes, seed 3000 | |
+| Primary metrics | total berries; mean days lived | | substrate reward per agent; share not hungry | |
+| Search | A1 Latin hypercube 16 (c00 the previous values); A2 8 around A1's best | | the same | |
+| Seeds | training 201–203 | | training 201–203 | |
+| Fixed | 2 layers, ε 1.0 → 0.01, Huber δ 1.0, 100 experiences before learning | | the same | |
+
+---
+
+## 13. As built (3 Dec 2026)
+
+**Commits** on `dev`:
+
+| Commit | What |
+|---|---|
+| `94000e63` | reference outputs regenerated |
+| `13c9f7ba` | training config parts |
+| `67c5e159` | shared freezing |
+| `46d6b171` | one runner |
+| `baf782d5` | sampling and exploration length |
+| `b61fb770` | step B's config kept |
+| `4ff8ec9a` | metrics, degeneracy, the plug-in interface, the harvest plug-in |
+| `bcb50f31` | selection |
+| `9d2300ea`, `3e0db5a3`, `ba8a5b41`, `48049cf6` | the pipeline and `python run.py sweep` |
+| `e476b132` | shared summaries and refinement |
+| `7f096a3b` | the Fruit Market plug-in |
+| `b54c0caa` | a new environment needs only its plug-in; the earlier tool deprecated |
+
+**Verified:**
+- **Harvest:** A1 and A2 re-rank through the engine exactly as saved (order, columns, scores to 10⁻⁹); B's and S's orders as saved;
+  A1's configurations sampled exactly; A2's configurations refined exactly.
+- **Fruit Market:** `pilot_A` re-ranks through the engine's rule set as saved.
+- **Smoke runs:** harvest's end to end in 3 min 14 s; Fruit Market's, through Melting Pot, in 8 min 30 s.
+
+**Random policy's reward:**
+- harvest −8.25 (200 episodes at seed 3000, against the approved −8.3);
+- Fruit Market 22.1 (the environment check).
+
+**Lines of code** in `src/sweep/`: 2,010 before, 3,317 after. The engine and plug-ins were added, and the earlier tool and harvest's
+step modules were kept for steps S and B and for reading earlier sweeps.
+
+**Tests:** 1,218 passed and 2 xfailed before (commit 189ca6e2); 1,292 passed, 2 skipped and 2 xfailed after (b54c0caa). The skips are
+`final_harvest.yaml`, which isn't a training config, and Fruit Market's `pilot_B`, a step B sweep. The reference outputs match every
+commit's.
+
+**Known:**
+- `tests/test_fruit_market_backend.py::test_trade_events_match_the_traders_inventory_changes` fails now and then under load. It drives
+  Melting Pot's backend alone, which this work didn't touch.
+- The Fruit Market pilots' recorded configurations predate rewards in training configs, so the earlier tool can read them but not
+  rerun them.
