@@ -61,6 +61,36 @@ def test_exploration_length_and_decay_go_back_and_forth(episodes):
     assert abs(exploration.floor_episode(config) - 1 - episodes) <= max(2, 0.002 * episodes)
 
 
+# --- regression: existing harvest results re-ranked through the shared code give their saved rankings ---
+
+HARVEST_STEPS = ["A1", "A2", "B", "S"]
+
+
+@pytest.mark.parametrize("step", HARVEST_STEPS)
+def test_existing_harvest_rankings_are_reproduced(step):
+    from src.sweep import harvest as hs, harvest_summary
+    saved_path = os.path.join(REPO, "runs", "sweeps", "harvest", step, "ranking.csv")
+    if not os.path.exists(saved_path):
+        pytest.skip(f"needs harvest {step}'s results (runs/sweeps/harvest/{step})")
+    import pandas as pd
+    saved = pd.read_csv(saved_path)
+    sweep = hs.load(os.path.join(REPO, "configs", "sweeps", f"harvest_{step}.yaml"))
+    results, _ = harvest_summary.collect(sweep)
+    ranking = harvest_summary.ranking_of(sweep, harvest_summary.add_scores(sweep, results)).reset_index(drop=True)
+    #step S is still being run: its saved ranking is of the runs done when it was last summarised; step B's was made under its first
+    #failure rule (degenerate including hoarding), since replaced by the D condition (2 Dec 2026) and not re-summarised. For both, only
+    #the order of the configurations is compared (their ranking code isn't the engine's)
+    assert list(ranking["label"]) == list(saved["label"])
+    if step in ("B", "S"):
+        return
+    assert list(ranking.columns) == list(saved.columns)
+    for column in saved.columns:
+        if pd.api.types.is_numeric_dtype(saved[column]) and saved[column].dtype != bool:
+            assert np.allclose(pd.to_numeric(ranking[column], errors="coerce"), saved[column], rtol=1e-9, atol=1e-12, equal_nan=True), column
+        else:
+            assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
+
+
 # --- metrics and degeneracy interfaces, and the harvest plug-in's ---
 
 from src.sweep.engine import degeneracy, metrics

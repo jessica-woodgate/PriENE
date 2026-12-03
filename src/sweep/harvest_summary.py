@@ -17,6 +17,7 @@ import pandas as pd
 from ..analysis.multiseed_analysis import episode_metrics
 from ..analysis.run_manifest import learning
 from ..run_record import _read_json, find_report
+from .engine import selection
 from .harvest import (load, training_report, train_state, validation_state, DONE, STOPPED_EARLY, EXPLORATION, _absolute, SweepError,
                       _describe, resolve, baseline_sweeps, exploration_episodes, LABEL_SANCTION)
 
@@ -160,62 +161,21 @@ def reference_label(sweep):
 
 def add_scores(sweep, results):
     """Step A's score per run (§3.2): half M4 and half M5, each relative to the reference configuration's mean over its seeds"""
-    reference = results[(results["label"] == reference_label(sweep)) & results["validated"]]
-    if reference.empty or "M4" not in results:
-        results["score"] = np.nan
-        return results
-    results["score"] = 0.5 * results["M4"] / reference["M4"].mean() + 0.5 * results["M5"] / reference["M5"].mean()
-    return results
+    #the shared score (src/sweep/engine/selection.py): the mean of M4's and M5's ratios to the reference's
+    return selection.scores(results, ["M4", "M5"], reference_label(sweep))
 
 
 def rank_step_a(sweep, results):
     """
     docs/harvest_sweep.md §3.2: the mean score over seeds; excluded if any seed is degenerate or the loss blew up; ties within one pooled
     standard error of the best, decided by stability, convergence, episodes, final training reward, fewer changes, then size; a
-    configuration with a seed stopped early is ranked last, one not yet validated in every seed isn't ranked
+    configuration with a seed stopped early is ranked last, one not yet validated in every seed isn't ranked. The engine's ranking under
+    its rule set harvest_step_a_2026_11 (src/sweep/engine/selection.py)
     """
-    median_loss = results.groupby("label")["final_loss"].mean().median() if "final_loss" in results else np.nan
-    rows = []
-    for label, group in results.groupby("label", sort=True):
-        validated = group[group["validated"]]
-        n = len(validated)
-        first = group.iloc[0]
-        row = {"label": label, **{name: first[name] for name in PARAMETERS}, "seeds": len(group), "validated": n,
-               "score": validated["score"].mean() if n else np.nan, "sd": validated["score"].std(ddof=1) if n > 1 else np.nan,
-               "M4": validated["M4"].mean() if n else np.nan, "M5": validated["M5"].mean() if n else np.nan,
-               "all_converged": bool((group["learning"] == "converged").all()), "episodes": group.get("episodes", pd.Series(dtype=float)).mean(),
-               "final_reward": group.get("final_reward", pd.Series(dtype=float)).mean(), "changes": int(first["changes"])}
-        excluded = []
-        if (group["training"] == STOPPED_EARLY).any():
-            excluded.append("stopped early")
-        elif n < len(group):
-            excluded.append("not every seed validated")
-        if (group["degenerate"] != "").any():
-            excluded.append("degenerate: " + ", ".join(sorted({r for d in group["degenerate"] if d for r in d.split("; ")})))
-        if not np.isnan(median_loss) and group["final_loss"].mean() > LOSS_BLOWUP * abs(median_loss):
-            excluded.append("loss blew up")
-        row["excluded"] = "; ".join(excluded)
-        rows.append(row)
-    table = pd.DataFrame(rows)
-    eligible = table[(table["excluded"] == "") & table["score"].notna()]
-    table["tied_with_best"] = False
-    if not eligible.empty:
-        best = eligible.loc[eligible["score"].idxmax()]
-
-        def error(row):
-            return math.sqrt(np.nan_to_num(best["sd"]) ** 2 / best["validated"] + np.nan_to_num(row["sd"]) ** 2 / max(row["validated"], 1))
-        table["tied_with_best"] = [bool(row["excluded"] == "" and not np.isnan(row["score"]) and best["score"] - row["score"] <= error(row))
-                                   for _, row in table.iterrows()]
-    tied = table[table["tied_with_best"]].sort_values(
-        ["sd", "all_converged", "episodes", "final_reward", "changes", "hidden_units", "batch_size", "max_experiences"],
-        ascending=[True, False, True, False, True, True, True, True], na_position="last")
-    rest = table[~table["tied_with_best"]].copy()
-    #then: eligible by score; excluded; not yet validated; stopped early last
-    rest["order"] = [0 if e == "" else 3 if "stopped early" in e else 2 if "not every seed validated" in e else 1 for e in rest["excluded"]]
-    rest = rest.sort_values(["order", "score"], ascending=[True, False], na_position="last").drop(columns="order")
-    ranked = pd.concat([tied, rest], ignore_index=True)
-    ranked["rank"] = [i + 1 if row["excluded"] == "" and not np.isnan(row["score"]) else np.nan for i, (_, row) in enumerate(ranked.iterrows())]
-    return ranked
+    runs = results.assign(stopped=results["training"] == STOPPED_EARLY, converged=results["learning"] == "converged")
+    if "episodes" not in runs:
+        runs = runs.assign(episodes=np.nan)
+    return selection.rank(runs, "harvest_step_a_2026_11", carried=PARAMETERS, means=["M4", "M5"])
 
 
 def rank_step_b(sweep, results):
