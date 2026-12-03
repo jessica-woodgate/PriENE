@@ -26,20 +26,19 @@ parameters, and the answers given to run.py's prompts, come from SCENARIO_ANSWER
     selection: {rule: step_a, last_episodes: 50}
 """
 from dataclasses import dataclass, field
-import itertools
-import math
 import os
-import numpy as np
 import yaml
 from .. import training_config as tc
+from . import engine
+from .engine import sampling
 
 REPO = tc.REPO
 SPEC_KEYS = {"name", "scenario", "step", "output_root", "agent_types", "society_mix", "seeds", "episodes", "epsilon_floor_fraction",
              "base_config", "search", "parameters", "configurations", "early_stopping", "selection"}
 HARVEST_SCENARIOS = tc.HARVEST_SCENARIOS
 
-class SweepError(ValueError):
-    pass
+#the engine's error, so a sweep refused by either is the same kind of error
+SweepError = engine.SweepError
 
 def scenario_answers(scenario, agent_type, society_mix):
     """
@@ -127,78 +126,12 @@ class Sweep:
         return [Run(c["id"], c["values"], agent_type, seed, os.path.join(self.folder, c["id"], agent_type, f"seed{seed}"))
                 for c in self.configurations for agent_type in self.agent_types for seed in self.seeds]
 
-def _significant(value, digits=3):
-    if value == 0:
-        return 0.0
-    return float(round(value, digits - 1 - int(math.floor(math.log10(abs(value))))))
-
-def _sample(rule, rng):
-    if isinstance(rule, list):
-        return rule[int(rng.integers(len(rule)))]
-    if isinstance(rule, dict) and set(rule) == {"log_uniform"}:
-        low, high = rule["log_uniform"]
-        return _significant(math.exp(rng.uniform(math.log(low), math.log(high))))
-    if isinstance(rule, dict) and set(rule) == {"uniform"}:
-        low, high = rule["uniform"]
-        return _significant(rng.uniform(low, high))
-    raise SweepError(f"unknown way of choosing values: {rule} (use a list, {{log_uniform: [low, high]}} or {{uniform: [low, high]}})")
-
-def _stratum_value(rule, stratum, strata, rng):
-    """
-    The value of a Latin hypercube's stratum (0 to strata - 1) of a parameter: a list's values spread evenly over the strata (each used
-    strata/len times, give or take one); a range cut into equal strata (on a log scale for log_uniform), the value drawn inside its stratum
-    """
-    if isinstance(rule, list):
-        return rule[int((stratum + 0.5) * len(rule) / strata)]
-    if isinstance(rule, dict) and set(rule) in ({"log_uniform"}, {"uniform"}):
-        (kind, (low, high)), = rule.items()
-        if kind == "log_uniform":
-            low, high = math.log(low), math.log(high)
-        position = low + (stratum + rng.uniform()) / strata * (high - low)
-        return _significant(math.exp(position) if kind == "log_uniform" else position)
-    raise SweepError(f"unknown way of choosing values: {rule} (use a list, {{log_uniform: [low, high]}} or {{uniform: [low, high]}})")
-
-def latin_hypercube(parameters, count, rng):
-    """
-    count configurations as a Latin hypercube: each parameter's range cut into count strata, each stratum used once, the strata of the
-    parameters paired at random (docs/harvest_sweep.md §2.1)
-    """
-    strata = {name: rng.permutation(count) for name in parameters}
-    return [{name: _stratum_value(rule, int(strata[name][i]), count, rng) for name, rule in parameters.items()} for i in range(count)]
-
-def _expand(search, parameters, configurations):
-    method = search.get("method", "list")
-    include_base = search.get("include_base", True)
-    chosen = [{}] if include_base else []
-    if method == "list":
-        chosen += [dict(c) for c in configurations or []]
-    elif method == "grid":
-        names = list(parameters)
-        for rule in parameters.values():
-            if not isinstance(rule, list):
-                raise SweepError("a grid search needs a list of values for each parameter")
-        chosen += [dict(zip(names, combination)) for combination in itertools.product(*parameters.values())]
-    elif method == "random":
-        rng = np.random.default_rng(search.get("sampling_seed", 0))
-        total = search["configurations"]
-        attempts = 0
-        while len(chosen) < total:
-            attempts += 1
-            if attempts > 1000 * total:
-                raise SweepError(f"the parameters' values allow fewer than {total} different configurations")
-            values = {name: _sample(rule, rng) for name, rule in parameters.items()}
-            if values not in chosen:
-                chosen.append(values)
-    elif method == "latin_hypercube":
-        #configurations counts the base configuration too, if include_base
-        sampled = latin_hypercube(parameters, search["configurations"] - len(chosen), np.random.default_rng(search.get("sampling_seed", 0)))
-        for values in sampled:
-            if values in chosen:
-                raise SweepError(f"the Latin hypercube drew {values} twice: use another sampling_seed, or fewer configurations")
-            chosen.append(values)
-    else:
-        raise SweepError(f"unknown search method {method} (random, grid, list or latin_hypercube)")
-    return [{"id": f"c{i:02d}", "values": values} for i, values in enumerate(chosen)]
+#sampling moved to the engine (src/sweep/engine/sampling.py); the old names stay for the modules and results that use them
+_significant = sampling.significant
+_sample = sampling.sample
+_stratum_value = sampling.stratum_value
+latin_hypercube = sampling.latin_hypercube
+_expand = sampling.expand
 
 def load(path):
     with open(path) as file:
