@@ -91,6 +91,22 @@ def test_existing_harvest_rankings_are_reproduced(step):
             assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
 
 
+def test_refining_harvest_a1s_winner_through_the_shared_rule_gives_a2s_configurations(tmp_path):
+    from src.sweep import harvest as hs
+    a1 = hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))
+    written = hs.refine(a1, "c13", str(tmp_path / "A2.yaml"))
+    with open(os.path.join(REPO, "configs", "sweeps", "harvest_A2.yaml")) as file:
+        assert written == yaml.safe_load(file)["configurations"]
+
+
+def test_the_shared_refinement_takes_the_two_nearest_gammas_at_the_edge_of_the_range():
+    from src.sweep.engine import refine
+    fine = {"hidden_units": [64, 128, 256]}
+    assert refine.changes(1e-3, 0.99, [0.9, 0.95, 0.97, 0.98, 0.99], fine, {"hidden_units": 128}) == [
+        {"learning_rate": 5e-4}, {"learning_rate": 2e-3}, {"gamma": 0.97}, {"gamma": 0.98}, {"hidden_units": 64}, {"hidden_units": 256}]
+    assert [c for c in refine.changes(1e-3, 0.9, [0.95, 0.9, 0.97], {}, {}) if "gamma" in c] == [{"gamma": 0.95}, {"gamma": 0.97}]
+
+
 # --- metrics and degeneracy interfaces, and the harvest plug-in's ---
 
 from src.sweep.engine import degeneracy, metrics

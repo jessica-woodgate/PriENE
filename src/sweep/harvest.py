@@ -61,8 +61,9 @@ from .. import runner
 from .. import training_config as tc
 from ..convergence import training_finished
 from ..run_record import find_report, read_status, write_status
-from .spec import SweepError, _expand, _significant
+from .spec import SweepError, _expand
 from .engine import exploration
+from .engine import refine as refinement
 
 REPO = tc.REPO
 KEYS = {"name", "step", "output_root", "base_config", "societies", "society_mix", "seeds", "train", "convergence_max_episodes",
@@ -542,15 +543,11 @@ def refine(sweep, winner, out):
     """
     values = sweep.values(winner)
     config = sweep.training_config(values)
-    changes = [{"learning_rate": _significant(config.learning_rate * factor)} for factor in (0.5, 2)]
-    #gamma's values: the sweep's list of them, and any its configurations have
+    #gamma's values: the sweep's list of them, and any its configurations have; the changes are the engine's (engine/refine.py)
     listed = sweep.parameters.get("gamma")
-    gammas = sorted(set(listed if isinstance(listed, list) else []) | sweep_values(sweep, "gamma"))
-    i = gammas.index(config.gamma)
-    neighbours = gammas[1:3] if i == 0 else gammas[-3:-1] if i == len(gammas) - 1 else [gammas[i - 1], gammas[i + 1]]
-    changes += [{"gamma": gamma} for gamma in neighbours]
-    for name, options in FINE_VALUES.items():
-        changes += [{name: value} for value in options if value != getattr(config, name)]
+    gammas = set(listed if isinstance(listed, list) else []) | sweep_values(sweep, "gamma")
+    changes = refinement.changes(config.learning_rate, config.gamma, gammas, FINE_VALUES,
+                                 {name: getattr(config, name) for name in FINE_VALUES})
     with open(sweep.path) as file:
         raw = yaml.safe_load(file)
     reference = sweep.selection.get("reference", "c00")

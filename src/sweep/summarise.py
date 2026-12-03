@@ -14,6 +14,7 @@ import os
 import numpy as np
 import pandas as pd
 from .spec import load, scenario_report
+from .engine import report
 from .runner import read_status, report_frame
 
 MOVING_AVERAGE = 20
@@ -241,13 +242,8 @@ def summarise(sweep, plots=True):
     return results, ranking
 
 def markdown_table(frame):
-    def cell(value):
-        if isinstance(value, float):
-            return "" if math.isnan(value) else f"{value:.3g}"
-        return str(value).replace("|", "/")
-    lines = ["| " + " | ".join(str(c) for c in frame.columns) + " |", "|" + "---|" * len(frame.columns)]
-    lines += ["| " + " | ".join(cell(v) for v in row) + " |" for row in frame.itertuples(index=False)]
-    return "\n".join(lines)
+    #the engine's tables (src/sweep/engine/report.py), to 3 significant figures as Fruit Market's summaries have them
+    return report.markdown_table(frame, digits=3)
 
 def write_markdown(sweep, results, ranking, rule):
     values = {c["id"]: c["values"] for c in sweep.configurations}

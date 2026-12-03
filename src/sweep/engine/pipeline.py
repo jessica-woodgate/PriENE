@@ -25,6 +25,8 @@ from ... import training_config as tc
 from ...convergence import training_finished
 from ...run_record import _read_json, _write_json, read_status, write_status
 from . import SweepError, degeneracy, metrics, sampling, selection
+from . import refine as refinement
+from .report import markdown_table
 from .exploration import exploration_decay, exploration_episodes
 
 REPO = tc.REPO
@@ -88,18 +90,9 @@ def refine(environment, winner_values):
     """A2 (docs/learning_sweep.md §1): around A1's winner, learning rate x0.5 and x2, gamma one value either side (two on one side at the
     edge of its range), and the fine parameters' values either side"""
     described = describe(environment, winner_values)
-    candidates = []
-    rate = described["learning_rate"]
-    candidates += [{"learning_rate": sampling.significant(rate * factor)} for factor in (0.5, 2)]
     gammas = environment.ranges.get("gamma", [])
-    if isinstance(gammas, list) and described["gamma"] in gammas:
-        i = gammas.index(described["gamma"])
-        around = [j for j in (i - 1, i + 1) if 0 <= j < len(gammas)]
-        if len(around) == 1:
-            around.append(around[0] + (around[0] - i))
-        candidates += [{"gamma": gammas[j]} for j in around if 0 <= j < len(gammas)]
-    for name, values in environment.fine.items():
-        candidates += [{name: value} for value in values if value != described[name]]
+    candidates = refinement.changes(described["learning_rate"], described["gamma"], gammas if isinstance(gammas, list) else [],
+                                    environment.fine, described)
     configurations = []
     for i, change in enumerate(candidates, start=1):
         configurations.append({"id": f"c{i:02d}", "values": {**winner_values, **change}})
@@ -322,18 +315,6 @@ def winner(ranking):
 
 
 # --- summaries ---
-
-def _cell(value):
-    if isinstance(value, float):
-        return "" if math.isnan(value) else f"{value:.4g}"
-    return str(value)
-
-
-def markdown_table(frame):
-    columns = list(frame.columns)
-    return "\n".join(["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)] +
-                     ["| " + " | ".join(_cell(row[c]) for c in columns) + " |" for _, row in frame.iterrows()])
-
 
 def write_step_summary(spec, step, results, ranking, reference):
     environment = spec["environment"]

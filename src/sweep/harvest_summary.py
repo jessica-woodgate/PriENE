@@ -17,7 +17,7 @@ import pandas as pd
 from ..analysis.multiseed_analysis import episode_metrics
 from ..analysis.run_manifest import learning
 from ..run_record import _read_json, find_report
-from .engine import selection
+from .engine import report, selection
 from .harvest import (load, training_report, train_state, validation_state, DONE, STOPPED_EARLY, EXPLORATION, _absolute, SweepError,
                       _describe, resolve, baseline_sweeps, exploration_episodes, LABEL_SANCTION)
 
@@ -468,15 +468,9 @@ def plot_sensitivity(sweep, results, path):
     plt.close(figure)
 
 
-def _cell(value):
-    if isinstance(value, float):
-        return "" if math.isnan(value) else f"{value:.4g}"
-    return str(value).replace("|", "/")
-
-
-def markdown_table(frame):
-    lines = ["| " + " | ".join(str(c) for c in frame.columns) + " |", "|" + "---|" * len(frame.columns)]
-    return "\n".join(lines + ["| " + " | ".join(_cell(v) for v in row) + " |" for row in frame.itertuples(index=False)])
+#summary tables: the engine's (src/sweep/engine/report.py)
+_cell = report.cell
+markdown_table = report.markdown_table
 
 
 def robustness(ranking):
