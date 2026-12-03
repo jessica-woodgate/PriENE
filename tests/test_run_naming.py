@@ -1,0 +1,137 @@
+"""
+Names from a RunConfig (src/runs/naming.py) are today's, for every existing condition: every run folder's run.json in runs/ and sweeps/
+(its folder, its reports and its checkpoint), and every reference-output run's files (tests/reference_data/hashes.json).
+"""
+import glob
+import json
+import os
+import re
+
+import pytest
+
+from src.run_record import find_report
+from src.runs import naming, records
+from src.runs.config import EpisodeConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def run_records():
+    paths = [p for p in glob.glob(os.path.join(REPO, "runs", "**", "run.json"), recursive=True) if "/to_remove/" not in p]
+    paths += glob.glob(os.path.join(REPO, "sweeps", "**", "run.json"), recursive=True)
+    found = []
+    for path in sorted(paths):
+        with open(path) as file:
+            record = json.load(file)
+        if "configuration" in record:
+            found.append((path, record))
+    return found
+
+
+#allotment runs made when berries could only be thrown within an allotment (before 24 Nov 2026): a condition run.py no longer runs, named
+#without _throwbetween so later runs never meet them
+def retired(record):
+    #recorded for every scenario then, but only allotment's names depend on it
+    return record["configuration"]["scenario"] == "allotment" and record["configuration"].get("throw_between_allotments") is False
+
+
+def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are():
+    found = run_records()
+    if not found:
+        pytest.skip("needs runs in runs/ or sweeps/")
+    checked, mismatched = {"folder": 0, "report": 0, "checkpoint": 0}, []
+    for path, record in found:
+        folder, c = os.path.dirname(path), record["configuration"]
+        config, agent = records.from_record(record), c.get("agent_type") or c.get("society")
+        config_name = naming.config_name(config)
+        names = []
+        if config.folder.run_folder is None:
+            names.append(("folder", os.path.realpath(naming.run_folder(config, agent, config_name)), os.path.realpath(folder)))
+        prefix = "fm_model_episode_reports_" if config.scenario.name == "fruit_market" else "model_episode_reports_"
+        report = find_report(folder, prefix)
+        if report:
+            names.append(("report", prefix + naming.file_string(config, agent) + ".csv", os.path.basename(report)))
+        trained = glob.glob(os.path.join(folder, "data", "model_variables", "trained", "*", ""))
+        if config.mode == "train" and trained:
+            names.append(("checkpoint", naming.checkpoint_name(config, config_name), os.path.basename(trained[0].rstrip("/"))))
+        for kind, made, existing in names:
+            if retired(record):
+                assert made != existing, f"{path}: a retired condition's {kind} is named as today's"
+                continue
+            checked[kind] += 1
+            if made != existing:
+                mismatched.append((path, kind, made, existing))
+    assert not mismatched, mismatched[:5]
+    assert checked["folder"] and checked["report"]
+
+
+def reference_hashes():
+    path = os.path.join(REPO, "tests", "reference_data", "hashes.json")
+    with open(path) as file:
+        return json.load(file)
+
+
+def reference_config(scenario, seasons, mix, layout, agent_type, num_agents=4, groups=2, commons=None, mode="train"):
+    """A reference-output run's RunConfig (tests/reference_outputs.py: 10 days, seasons of 3 days, seed 42)"""
+    fields = {"seasons": seasons}
+    if seasons:
+        fields["season_length"] = 3
+    if scenario in ("allotment", "capabilities"):
+        fields["groups"] = groups
+    if scenario == "commons":
+        fields.update(commons or {"carrying_capacity": 48, "growth_rate": 0.25, "initial_stock": 24})
+    return RunConfig(mode=mode, scenario=ScenarioConfig(scenario, fields), society=SocietyConfig(mix, agent_type, num_agents, layout),
+                     seeds=SeedConfig(training=42), episodes=EpisodeConfig(days=10))
+
+
+def reference_runs():
+    """Every reference-output run whose conditions its name says, with its RunConfig"""
+    runs = {}
+    pattern = re.compile(r"^(basic|colours|capabilities|allotment|commons)_(seasons|noseasons)_(homogeneous|mixed-split|mixed-separate)_([a-z]+)$")
+    for name in reference_hashes():
+        match = pattern.match(name)
+        if match:
+            scenario, seasons, mix, agent = match.groups()
+            runs[name] = reference_config(scenario, seasons == "seasons", "homogeneous" if mix == "homogeneous" else "heterogeneous",
+                                          mix.split("-")[1] if "-" in mix else "split", agent)
+    runs["allotment_6agents_3allotments_mixed"] = reference_config("allotment", True, "heterogeneous", "split", "maximin", 6, 3)
+    runs["capabilities_6agents_3capabilities"] = reference_config("capabilities", False, "homogeneous", "split", "egalitarian", 6, 3)
+    runs["commons_parameters"] = reference_config("commons", True, "homogeneous", "split", "utilitarian",
+                                                  commons={"carrying_capacity": 30, "growth_rate": 0.5, "initial_stock": 10})
+    for scenario, mix, layout in [("basic", "homogeneous", "split"), ("allotment", "heterogeneous", "separate"), ("commons", "homogeneous", "split")]:
+        runs[f"continued_{scenario}_{mix}_{layout}"] = reference_config(scenario, True, mix, layout, "veto")
+    return runs
+
+
+def test_every_reference_runs_checkpoint_and_reports_are_named_as_they_are():
+    hashes, runs = reference_hashes(), reference_runs()
+    assert len(runs) >= 25
+    for name, config in runs.items():
+        files = hashes[name]
+        checkpoint = f"data/model_variables/trained/{naming.checkpoint_name(config)}/{config.society.num_agents}_agents/"
+        assert any(path.startswith(checkpoint) for path in files), (name, checkpoint)
+        train_report = f"model_episode_reports_{naming.file_string(config, config.society.agent_types)}.csv"
+        assert any(path.endswith("/" + train_report) for path in files), (name, train_report)
+        #the continued runs are training only
+        if not name.startswith("continued_"):
+            test_report = f"model_episode_reports_{naming.file_string(config.with_parts(mode='test'), config.society.agent_types)}.csv"
+            assert any(path.endswith("/" + test_report) for path in files), (name, test_report)
+
+
+def test_fruit_market_names_are_todays():
+    config = RunConfig(scenario=ScenarioConfig("fruit_market", {"grappling": False, "well_being": "preference"}),
+                       society=SocietyConfig("homogeneous", "utilitarian", 4), seeds=SeedConfig(training=7), episodes=EpisodeConfig(days=20))
+    assert naming.file_string(config, "utilitarian") == "train_fruit_market_20steps_4players_grappling-off_preference_utilitarian"
+    assert naming.checkpoint_name(config) == "fruit_market_20steps_grappling-off_wb-preference_sanction-attributed_obs-global_seed7"
+    assert naming.condition(config) == "fruit_market_20steps_4players_grappling-off_preference"
+    default = RunConfig(scenario=ScenarioConfig("fruit_market", {}), society=SocietyConfig("heterogeneous", "veto", 16),
+                        episodes=EpisodeConfig(days=1000), mode="test")
+    assert naming.file_string(default, "veto") == "fruit_market_mixed_veto"
+
+
+def test_the_old_naming_functions_are_the_naming_modules():
+    import src.checkpoints as checkpoints
+    import src.run_naming as run_naming
+    assert checkpoints.training_checkpoint_name is naming.training_checkpoint_name
+    assert checkpoints.fruit_market_checkpoint_name is naming.fruit_market_checkpoint_name
+    assert run_naming.harvest_condition is naming.harvest_condition and run_naming.scenario_file_string is naming.scenario_file_string

@@ -25,51 +25,8 @@ AGENT_TYPES_FILE = "agent_types.json"
 PROGRESS_FILE = "progress.json"
 MIXED_SUFFIX = "_with_baseline"
 
-def training_checkpoint_name(scenario, seasons, season_length, num_allocations, allotment_regrowth_delays, max_days, seed,
-                             society_mix="homogeneous", mixed_allotments="split", commons_parameters=None, config_name=None):
-    """
-    Name of a training run's checkpoint folder, from every setting that changes what is learned (the number of agents is the
-    folder inside it), e.g. allotment_seasons25_2allotments_regrow0-2_throwbetween_200days_seed42, or with a mixed society
-    allotment_2allotments_regrow0-2_throwbetween_mixed-separate_200days_seed42, or commons_K48_r0.25_R024_200days_seed42; allotment is
-    always "throwbetween" (agents can throw berries to other allotments), apart from checkpoints trained when they could only throw
-    within one
-    config_name -- the name of the training config file the run uses, when it isn't the scenario's own (e.g. basic_200days_seed42_R2
-        for configs/training/R2.yaml); None for the scenario's own
-    allotment_regrowth_delays -- the delays the allotments regrow with (AllotmentHarvest.default_regrowth_delays when none are chosen);
-        only used, and needed, for the allotment scenario
-    commons_parameters -- dict of the commons' carrying_capacity, growth_rate and initial_stock; only used, and needed, for the commons scenario
-    """
-    parts = [scenario]
-    if seasons:
-        parts.append(f"seasons{season_length}")
-    if scenario == "commons":
-        if commons_parameters is None:
-            raise ValueError("a commons checkpoint name needs the commons' carrying capacity, growth rate and initial stock")
-        parts += [f"K{commons_parameters['carrying_capacity']}", f"r{commons_parameters['growth_rate']}", f"R0{commons_parameters['initial_stock']}"]
-    if scenario == "capabilities":
-        parts.append(f"{num_allocations}capabilities")
-    elif scenario == "allotment":
-        if allotment_regrowth_delays is None:
-            raise ValueError("an allotment checkpoint name needs the regrowth delays its allotments use")
-        parts += [f"{num_allocations}allotments", "regrow" + "-".join(str(delay) for delay in allotment_regrowth_delays), "throwbetween"]
-    if society_mix != "homogeneous":
-        parts.append("mixed-separate" if scenario == "allotment" and mixed_allotments == "separate" else "mixed")
-    parts += [f"{max_days}days", f"seed{seed}"]
-    if config_name is not None:
-        parts.append(config_name)
-    return "_".join(parts)
-
-def fruit_market_checkpoint_name(max_days, grappling, well_being, sanction, observation, seed, society_mix="homogeneous"):
-    """
-    Name of a Fruit Market training run's checkpoint folder, from every setting that changes what is learned (the number of players is
-    the folder inside it), e.g. fruit_market_1000steps_grappling-on_wb-need_sanction-attributed_obs-global_seed42
-    """
-    parts = ["fruit_market", f"{max_days}steps", "grappling-on" if grappling else "grappling-off", f"wb-{well_being}", f"sanction-{sanction}",
-             f"obs-{observation}"]
-    if society_mix != "homogeneous":
-        parts.append("mixed")
-    parts.append(f"seed{seed}")
-    return "_".join(parts)
+#checkpoint names: src/runs/naming.py (every name a run has), imported here so existing imports keep working
+from src.runs.naming import fruit_market_checkpoint_name, training_checkpoint_name  # noqa: F401, E402
 
 def training_checkpoint_path(name, num_agents, trained_dir=TRAINED_DIR):
     return trained_dir+name+"/"+str(num_agents)+"_agents/"

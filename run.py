@@ -18,6 +18,7 @@ from src.training_config import load as load_training_config, for_scenario as tr
 from src.training_config import TrainingConfig, config_name as training_config_name, scenario_config_path
 from src.run_record import (RUN_FILE, run_folder, write_run_record, write_status, read_status, log_to_folder)
 from src.run_naming import scenario_file_string, harvest_condition
+from src.runs.naming import output_file_string, fruit_market_file_string
 from src.convergence import ConvergenceMonitor, CONVERGENCE_PREFIX, MAX_EPISODES as CONVERGENCE_MAX_EPISODES, training_finished
 from src.output_paths import results_dir, use_run_folder_layout, run_folder_layout, RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR
 import pandas as pd
@@ -226,10 +227,6 @@ def get_max_days_input(checkpoint_name, checkpoint_path):
         print(f"Testing with {max_days} days in each episode, as the checkpoint was trained.")
     return max_days
 
-def output_file_string(training, scenario, seasons, allotment_regrowth_delays, mixed_allotments, society_mix, agent_type):
-    #training outputs are named apart from testing outputs, so testing the same scenario doesn't clash with them
-    return ("train_" if training else "")+scenario_file_string(scenario, seasons, allotment_regrowth_delays, mixed_allotments, society_mix)+"_"+agent_type
-
 def get_continue_training_input(checkpoint_path, agent_types, society_mix, file_strings, report_prefix="model_episode_reports_"):
     """
     For each agent type whose training run has already saved into checkpoint_path, ask whether to continue it from the episode after the
@@ -347,27 +344,6 @@ def get_mixed_allotments_input(num_allotments):
         return "split"
     return get_input("How should the two agent types share the allotments? split: each allotment has agents of both types; separate: each type has its own allotments ['split', 'separate']: ",
                      "Invalid choice. Please choose ['split', 'separate']: ", ["split", "separate"], PAPER_DEFAULTS["mixed_allotments"])
-
-def fruit_market_file_string(training, settings, society_mix, agent_type):
-    """
-    Output name of a Fruit Market run: fruit_market, then any setting that isn't the default (docs/fruit_market_design.md §10), the mix
-    and the agent type, e.g. train_fruit_market_grappling-off_utilitarian
-    """
-    parts = ["fruit_market"]
-    if settings["max_days"] != FRUIT_MARKET_STEPS:
-        parts.append(f"{settings['max_days']}steps")
-    if settings["num_agents"] != FRUIT_MARKET_PLAYERS:
-        parts.append(f"{settings['num_agents']}players")
-    if not settings["grappling"]:
-        parts.append("grappling-off")
-    for key, default in [("well_being", "need"), ("sanction", "attributed")]:
-        if settings[key] != default:
-            parts.append(settings[key])
-    if settings["observation"] != "global":
-        parts.append("view")
-    if society_mix != "homogeneous":
-        parts.append("mixed")
-    return ("train_" if training else "")+"_".join(parts)+"_"+agent_type
 
 def get_fruit_market_settings_input():
     """
