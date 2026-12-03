@@ -34,12 +34,21 @@ def test_a_watched_run_that_ends_by_itself_has_no_reason(tmp_path):
 
 
 def test_the_pool_gives_every_result_in_order_running_several_at_once():
+    import threading
+    running, most = [0], [0]
+    lock = threading.Lock()
+
     def go(item):
-        time.sleep(0.2 if item == 0 else 0)
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        time.sleep(0.3)
+        with lock:
+            running[0] -= 1
         return item * 10
-    started = time.time()
     assert list(runner.in_pool(range(4), go, max_workers=4)) == [0, 10, 20, 30]
-    assert time.time() - started < 0.6
+    #several ran at the same time (however loaded the machine is)
+    assert most[0] > 1
 
 
 def test_a_failed_runs_log_is_kept_before_it_is_retried(tmp_path):
