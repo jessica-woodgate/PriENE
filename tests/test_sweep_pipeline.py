@@ -178,6 +178,54 @@ def test_commands_name_paths_relative_to_the_sweep_folder(tmp_path):
     assert option(train, "--agent-type") == "baseline" and option(validate, "--agent-type") == "baseline"
 
 
+# --- the command line (python run.py sweep) ---
+
+def cli_args(**given):
+    from argparse import Namespace
+    values = {"harvest": True, "fruitmarket": False, "sweep_file": None, "step": None, "workers": None, "dry_run": False, "status": False,
+              "summarise": False, "list": False, "write_final": False, "config": None, "force": False, "smoke": False,
+              "measure_random": False, "run": None, "allow_dirty": False, "allow_changed": False, "time": "24:00:00", "account": None,
+              "partition": None, "setup": None}
+    values.update(given)
+    return Namespace(**values)
+
+
+def test_the_command_line_says_what_would_run_without_starting_or_freezing_anything(tmp_path):
+    from src.sweep.engine import cli
+    path = sweep_file(tmp_path)
+    lines = []
+    assert cli.main(cli_args(sweep_file=path, dry_run=True), log=lines.append) == 0
+    assert lines[0] == "A1: 8 runs to do" and not os.path.exists(os.path.join(sweep_spec.load(path)["folder"], "manifest.json"))
+    assert cli.main(cli_args(sweep_file=path, harvest=False), log=lines.append) == 1
+
+
+def test_the_command_line_writes_one_job_script_per_configuration_with_its_seeds_as_steps(tmp_path):
+    from src.sweep.engine import cli
+    path = sweep_file(tmp_path)
+    lines = []
+    cli.main(cli_args(sweep_file=path, list=True, account="acct"), log=lines.append)
+    jobs = os.path.join(sweep_spec.load(path)["folder"], "jobs")
+    scripts = sorted(os.listdir(jobs))
+    assert scripts == ["A1_config_c00.sh", "A1_config_c01.sh", "A1_config_c02.sh", "A1_config_c03.sh", "logs"]
+    text = open(os.path.join(jobs, "A1_config_c01.sh")).read()
+    steps = [line for line in text.splitlines() if line.startswith("srun ")]
+    assert len(steps) == 2 and all("--run A1/config_c01/seed_" in line and line.endswith("&") for line in steps)
+    assert "#SBATCH --account=acct" in text and "#SBATCH --exclusive" not in text
+    subprocess.run(["bash", "-n", os.path.join(jobs, "A1_config_c01.sh")], check=True)
+    assert sum(line.startswith("# A1 ") for line in lines) == 4
+
+
+def test_the_command_line_status_reads_the_run_folders(tmp_path):
+    from src.sweep.engine import cli
+    repo = git_repo(tmp_path)
+    path = sweep_file(tmp_path)
+    run(sweep_spec.load(path), repo, steps=["A1"])
+    lines = []
+    cli.main(cli_args(sweep_file=path, status=True), log=lines.append)
+    assert lines[0] == "A1:" and any("c00/seed_201: training done" in line and "validation done" in line for line in lines)
+    assert any("training stopped_early" in line for line in lines) or all("training done" in line for line in lines[1:9])
+
+
 # --- freezing ---
 
 def test_a_started_sweep_refuses_to_go_on_with_a_changed_sweep_file_unless_allowed_and_recorded(tmp_path):
