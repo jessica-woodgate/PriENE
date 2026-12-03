@@ -45,14 +45,14 @@ def test_every_field_given_by_flag_by_yaml_or_by_answer_gives_the_same_run(scena
     assert by_file.config == by_flags.config and set(by_file.sources.values()) <= {"file", "default"}
     #the same answered at prompts
     answers = dict(flags)
-    by_answers = rs.resolve("train", flags={"scenario": scenario}, ask=lambda f, values: answers.get(f.name))
+    by_answers = rs.resolve("train", flags={"scenario": scenario}, ask=lambda f, values, default: answers.get(f.name))
     assert by_answers.config == by_flags.config
 
 
 def test_flags_override_the_file_which_overrides_answers_presets_and_defaults():
     file_values = {"scenario": "colours", "seed": 5, "num_agents": 6}
     r = rs.resolve("train", flags={"seed": "9"}, file_values=file_values, preset="paper",
-                   ask=lambda f, values: {"num_agents": "2", "seasons": "y"}.get(f.name))
+                   ask=lambda f, values, default: {"num_agents": "2", "seasons": "y"}.get(f.name))
     assert r.config.seeds.training == 9 and r.sources["seed"] == "flag"
     assert r.config.society.num_agents == 6 and r.sources["num_agents"] == "file"
     assert r.config.scenario.get("seasons") is True and r.sources["seasons"] == "answer"

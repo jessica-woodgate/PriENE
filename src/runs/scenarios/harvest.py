@@ -28,13 +28,12 @@ class HarvestScenario(Scenario):
     def fields(self):
         return [
             Field("seasons", "bool", False, help="seasons, each randomly normal, good (one more berry per agent in each group) or bad",
-                  prompt="Do you want seasons"),
+                  prompt="Seasons"),
             Field("season_length", "int", DEFAULT_SEASON_LENGTH, minimum=1, applies=_seasons, help="days in each season",
-                  prompt="How many days in each season"),
+                  prompt="Days in each season"),
             Field("days", "int", DAYS, minimum=1, modes=("train",), part="episodes",
-                  help="days in each episode (a test's are its checkpoint's)", prompt="How many days in each episode"),
-            *society_fields(Field("num_agents", "int", 4, choices=NUM_AGENTS, part="society", help="agents",
-                                  prompt="How many agents do you want to implement")),
+                  help="days in each episode (a test's are its checkpoint's)", prompt="Days in each episode"),
+            *society_fields(Field("num_agents", "int", 4, choices=NUM_AGENTS, part="society", help="agents", prompt="Agents")),
             *self.own_fields(),
         ]
 
@@ -71,7 +70,7 @@ class Colours(HarvestScenario):
 
 def _groups(label):
     return Field("groups", "int", lambda v: min(2, v.get("num_agents", 4)), minimum=1, maximum=lambda v: v.get("num_agents"),
-                 help=f"{label} (at most the agents)", prompt=f"How many {label} do you want")
+                 help=f"{label} (at most the agents)", prompt=label.capitalize())
 
 
 class Capabilities(HarvestScenario):
@@ -92,7 +91,7 @@ class Allotment(HarvestScenario):
                 Field("layout", "str", "split", choices=("split", "separate"), part="society",
                       applies=lambda v: v.get("society_mix") == "heterogeneous",
                       help="how a mixed society shares the allotments: split (both types in each) or separate (each type its own)",
-                      prompt="How should the two agent types share the allotments")]
+                      prompt="How the two agent types share the allotments")]
 
     def derived(self, values):
         from src.scenarios.allotment_harvest import AllotmentHarvest
@@ -118,10 +117,10 @@ class Commons(HarvestScenario):
         return [
             Field("carrying_capacity", "int", lambda v: min(CARRYING_CAPACITY_PER_AGENT * v.get("num_agents", 4), _cells(v) - v.get("num_agents", 4)),
                   minimum=1, maximum=lambda v: _cells(v) - v.get("num_agents", 4),
-                  help="most berries the commons holds (every berry and agent needs a cell)", prompt="What carrying capacity"),
+                  help="most berries the commons holds (every berry and agent needs a cell)", prompt="Carrying capacity"),
             Field("growth_rate", "float", DEFAULT_GROWTH_RATE, minimum=0, exclusive_minimum=True, help="the commons' growth rate",
-                  prompt="What growth rate"),
+                  prompt="Growth rate"),
             Field("initial_stock", "int", lambda v: max(1, v.get("carrying_capacity", 1) // 2), minimum=1,
                   maximum=lambda v: v.get("carrying_capacity"), help="berries the commons starts each episode with",
-                  prompt="How many berries should the commons start"),
+                  prompt="Berries the commons starts each episode with"),
         ]

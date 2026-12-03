@@ -40,10 +40,10 @@ def _test_episodes(values):
 #the run's own fields (every scenario's), in the order they are asked: the scenario's fields follow scenario
 RUN_FIELDS = [
     Field("scenario", "str", None, choices=tuple(scenarios.SCENARIOS), part="scenario", key="name", help="the scenario",
-          prompt="What type of scenario do you want to"),
+          prompt="Scenario"),
     Field("checkpoint", "str", None, modes=("test",), part="checkpoint", key="value",
           help="what is tested: a run's folder, a trained checkpoint's name, a folder, or an archived run (200_days, 50_days)",
-          prompt="Which checkpoint do you want to test"),
+          prompt="Checkpoint to test"),
     Field("seed", "int", DEFAULT_SEED, part="seeds", key="training",
           help="the training seed (a test run's: the seed its agents were trained with)", prompt="Training seed"),
     Field("test_seed", "int", DEFAULT_TEST_SEED, modes=("test",), part="seeds", key="test",
@@ -51,17 +51,17 @@ RUN_FIELDS = [
     Field("purpose", "str", seeds.ADHOC, choices=(seeds.ADHOC, "final", "reward_trials", "sweeps", "reference"), part="seeds",
           help="what the run is for (configs/seeds.yaml): a seed reserved for another purpose is refused (a direct run: warned)"),
     Field("test_episodes", "int", _test_episodes, minimum=1, modes=("test",), part="episodes",
-          help="episodes in a test run", prompt="How many episodes do you want to test"),
+          help="episodes in a test run", prompt="Test episodes"),
     Field("training_config", "str", None, part="training", key="path",
           help="a training config file (a test: the one its checkpoint was trained with, if given)"),
     Field("learning", "str", None, part="training", help="the training config's learning part (with --rewards, --sanction)"),
     Field("rewards", "str", None, part="training", help="the training config's rewards part"),
     Field("sanction", "str", None, part="training", help="the training config's sanction part: a file, or a number"),
-    Field("write_data", "bool", True, part="outputs", help="write the run's reports", prompt="Do you want to write data to file"),
-    Field("norms", "bool", True, modes=("test",), part="outputs", help="write the emerged norms", prompt="Do you want to write norms to file"),
+    Field("write_data", "bool", True, part="outputs", help="write the run's reports", prompt="Write data"),
+    Field("norms", "bool", True, modes=("test",), part="outputs", help="write the emerged norms", prompt="Write norms"),
     Field("norms_module", "str", "rule_based", choices=("rule_based", "bayesian"), modes=("test",), part="outputs",
-          applies=lambda v: v.get("norms", True), help="the norms module", prompt="Which norms module"),
-    Field("render", "bool", False, modes=("test",), part="outputs", help="render the run", prompt="Do you want to render"),
+          applies=lambda v: v.get("norms", True), help="the norms module", prompt="Norms module"),
+    Field("render", "bool", False, modes=("test",), part="outputs", help="render the run", prompt="Render"),
     Field("output_root", "str", None, part="folder", help="make the run's own folder in <output_root>/<experiment>/..."),
     Field("experiment", "str", "default", part="folder", help="the first folder under --output-root"),
     Field("run_folder", "str", None, part="folder", help="the run's own folder, named outright (checkpoint/ and reports/ in it)"),
@@ -71,8 +71,9 @@ RUN_FIELDS = [
           help="train on at the exploration floor until learning has converged (src/convergence.py)"),
     Field("convergence_max_episodes", "int", 10000, minimum=1, modes=("train",), part="training_options",
           applies=lambda v: v.get("until_converged"), help="with --until-converged: stop at this episode, converged or not"),
+    #asked only when a stopped run is found (as the run starts), not with the other fields
     Field("continue_run", "bool", None, modes=("train",), part="training_options",
-          help="continue a stopped training run whose checkpoint is outside a run folder", prompt="stopped after episode"),
+          help="continue a stopped training run whose checkpoint is outside a run folder"),
     Field("num_threads", "int", None, minimum=1, part="threads", help="TensorFlow's threads, so runs can share a machine"),
 ]
 RUN_FIELD_NAMES = {f.name for f in RUN_FIELDS}
@@ -154,7 +155,8 @@ def resolve(mode, flags=None, file_values=None, preset=None, ask=None):
             if f.name in given:
                 return source, given[f.name]
         if ask is not None and f.prompt:
-            answer = ask(f, values)
+            #the value enter takes: the preset's, else the field's default
+            answer = ask(f, values, presets.get(f.name, f.default_for(values)))
             if answer is not None:
                 return "answer", answer
         if f.name in presets:
