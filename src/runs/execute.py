@@ -330,12 +330,102 @@ def set_threads(threads):
         pass
 
 
+FRUIT_MARKET_TEST_EPISODES = 100
+
+
+def execute_fruit_market(config, checkpoint=None, ask_continue=None):
+    """Run a Fruit Market RunConfig: as run.py's Fruit Market flow did (no convergence, no rendering, its own names and settings)"""
+    from src.checkpoints import recorded_settings
+    from src.fruit_market.backend import INSTALL_HINT, meltingpot_available
+    if not meltingpot_available():
+        print(INSTALL_HINT)
+        return
+    scenario = scenarios.get("fruit_market")
+    training = config.mode == "train"
+    if config.folder.run_folder is not None:
+        use_run_folder_layout()
+    set_threads(config.threads)
+    mix, agent_type = config.society.mix, config.society.agent_types
+    agent_types = agent_types_to_run(mix) if agent_type == "all" else [agent_type]
+    scenario_config = tc.for_scenario("fruit_market")
+    given = training_config_of(config)[0] if (config.training.path or config.training.learning) and training else None
+    if training:
+        settings = naming.fruit_market_settings(config)
+        max_episodes = 0
+        training_config = given or scenario_config
+    else:
+        root, _ = checkpoint or checkpoint_root(config)
+        checkpoint_path = root+str(config.society.num_agents)+"_agents/"
+        settings = recorded_settings(checkpoint_path)
+        if settings.get("scenario") != "fruit_market":
+            raise ValueError(f"{checkpoint_path} wasn't trained in fruit_market")
+        print(f"Testing with the settings the checkpoint was trained with: {settings}")
+        max_episodes = config.episodes.test_episodes or FRUIT_MARKET_TEST_EPISODES
+        if config.training.path:
+            training_config = tc.load(config.training.path)
+        else:
+            training_config = tc.TrainingConfig(**settings["training_config"]) if "training_config" in settings else scenario_config
+    flags = {"continue_run": config.training_options.continue_run}
+    if recorded(config):
+        enter_run_folder(config, naming.fruit_market_file_string(False, settings, mix, "x")[:-len("_x")],
+                         {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
+                          "write_data": config.outputs.write_data, "max_episodes": max_episodes,
+                          "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags)
+    start_episodes = {}
+    track_norms, norms_module_type = False, "rule_based"
+    if training:
+        checkpoint_path = training_checkpoint_path(naming.fruit_market_checkpoint_name(
+            settings["max_days"], settings["grappling"], settings["well_being"], settings["sanction"], settings["observation"],
+            config.seeds.training, mix), settings["num_agents"])
+        if run_folder_layout():
+            #the run folder's checkpoint/ holds this run's checkpoint alone (--run-folder)
+            checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(settings["num_agents"])+"_agents/"
+        start_episodes = continued_episodes(checkpoint_path, agent_types, mix,
+                                            {t: naming.fruit_market_file_string(True, settings, mix, t) for t in agent_types}, flags,
+                                            ask_continue, report_prefix="fm_model_episode_reports_")
+        #the training config is recorded only when it isn't the scenario's own, so runs trained with other parameters can't share a checkpoint
+        recorded_config = {} if training_config == scenario_config else {"training_config": training_config.to_dict()}
+        prepare_training_checkpoints(checkpoint_path, agent_types, {**settings, "seed": config.seeds.training, "society_mix": mix, **recorded_config},
+                                     mix, continuing=start_episodes)
+        print("Model variables will be written into", checkpoint_path)
+    else:
+        track_norms = config.outputs.norms
+        norms_module_type = config.outputs.norms_module if track_norms else "rule_based"
+    stop = Stop(config.mode)
+    #training is seeded from the training seed; testing from the test seed, whatever the training seed
+    run_seed = config.seeds.training if training else config.seeds.test
+
+    def run():
+        for this_type in agent_types:
+            start_episode = start_episodes.get(this_type, 1)
+            path = (society_checkpoint_path(checkpoint_path, mix, this_type) if training else loading_checkpoint_path(checkpoint_path, mix, this_type))
+            model_inst = scenario.build_model({"settings": settings, "society_mix": mix, "agent_type": this_type, "max_episodes": max_episodes,
+                                               "training": training, "checkpoint_path": path, "write_data": config.outputs.write_data,
+                                               "track_norms": track_norms, "seed": run_seed, "norms_module_type": norms_module_type,
+                                               "start_episode": start_episode, "training_config": training_config,
+                                               "file_string": naming.fruit_market_file_string(training, settings, mix, this_type)})
+            model_inst.checkpoint_every = config.training_options.checkpoint_every
+            if start_episode > 1:
+                model_inst.reseed_for_continuing()
+                print(f"Continuing {this_type}'s training from episode {start_episode}")
+            if training and mix != "homogeneous":
+                record_agent_types(path, model_inst.get_living_agents())
+            run_simulation(model_inst, False, config.outputs.wandb_project, None, stop)
+            model_inst.backend.close()
+            if stop.requested:
+                raise RunStopped(signal.Signals(stop.requested[0]).name)
+    run_recorded(config, run, stop)
+
+
 def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
     """
-    Run a harvest RunConfig. checkpoint: a test run's (absolute root, the name it was given by), if already resolved (run.py's prompt);
-    ask_continue(prompt): whether to continue a stopped training run outside a run folder (None: --continue must say); ask_days(): a test
-    run's days when neither its checkpoint's name nor its settings say (None: an error)
+    Run a RunConfig (a harvest scenario's here; Fruit Market's in execute_fruit_market). checkpoint: a test run's (absolute root, the name
+    it was given by), if already resolved (run.py's prompt); ask_continue(prompt): whether to continue a stopped training run outside a run
+    folder (None: --continue must say); ask_days(): a test run's days when neither its checkpoint's name nor its settings say (None: an
+    error)
     """
+    if config.scenario.name == "fruit_market":
+        return execute_fruit_market(config, checkpoint, ask_continue)
     scenario = scenarios.get(config.scenario.name)
     training = config.mode == "train"
     if config.folder.run_folder is not None:

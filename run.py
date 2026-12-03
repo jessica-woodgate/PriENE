@@ -3,30 +3,19 @@ import os
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 from src.scenarios.commons_harvest import CommonsHarvest
 from src.data_handling.data_analysis import DataAnalysis
-from src.data_handling.render_pygame import RenderPygame
 from src.agent.harvest_agent import NORMS_MODULE_TYPES
 from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DIR
-from src.checkpoints import training_checkpoint_path, prepare_training_checkpoints, fruit_market_checkpoint_name
-from src.checkpoints import society_checkpoint_path, loading_checkpoint_path, record_agent_types, training_folder, finished_episode
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name
 from src.checkpoints import checkpoint_in_run_folder
-from src.harvest_exception import CheckpointExistsException
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario
-from src.run_record import (run_folder, write_run_record, write_status, read_status, log_to_folder)
 from src.run_naming import scenario_file_string
-from src.runs.naming import fruit_market_file_string
 from src.runs.config import (RunConfig, ScenarioConfig, SocietyConfig, SeedConfig, EpisodeConfig, TrainingConfigRef, CheckpointRef,
                              OutputConfig, FolderConfig, TrainingOptions)
 from src.runs.execute import execute
-from src.convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES, training_finished
-from src.output_paths import results_dir, use_run_folder_layout, run_folder_layout, RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR
+from src.convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES
+from src.output_paths import results_dir, use_run_folder_layout
 import pandas as pd
 import argparse
-import datetime
-import glob
-import signal
-import wandb
-import time
 
 PRINCIPLES = ["baseline", "utilitarian", "maximin", "egalitarian"]
 AGGREGATIONS = ["average", "majoritarian", "optimist", "veto"]
@@ -110,78 +99,6 @@ def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_reg
         dfs.append(df)
     data_analysis.proccess_and_display_data(dfs, principles, AGGREGATIONS, scenario, norms_filepath, write=True, process_norms=process_norms)
 
-def format_duration(seconds):
-    """
-    A duration as hours, minutes and seconds, e.g. 3h 05m 12s (or 5m 12s, or 12s)
-    """
-    hours, remainder = divmod(int(round(seconds)), 3600)
-    minutes, seconds = divmod(remainder, 60)
-    if hours:
-        return f"{hours}h {minutes:02d}m {seconds:02d}s"
-    if minutes:
-        return f"{minutes}m {seconds:02d}s"
-    return f"{seconds}s"
-
-def within_training_budget(model_inst):
-    """
-    Whether a training run may start or carry on its current episode: always, unless its training config limits it to
-    max_training_episodes and that many have finished
-    """
-    budget = model_inst.training_config.max_training_episodes
-    return budget is None or model_inst.episode <= budget
-
-#a recorded run asked to stop (SIGTERM, or SIGUSR1 as Slurm sends before a job's time limit): training stops at the end of its current
-#episode, saving a checkpoint as any run's end does, and is recorded as stopped, so relaunching it continues it; testing stops at once
-#(an incomplete test run is restarted)
-STOP_SIGNALS = (signal.SIGTERM, signal.SIGUSR1)
-STOPPED_EXIT_CODE = 3
-_stop_requested = []
-
-class RunStopped(Exception):
-    pass
-
-def request_stop(signum, frame):
-    _stop_requested.append(signum)
-    print(f"Received {signal.Signals(signum).name}: stopping" + (" at the end of this episode, after saving a checkpoint."
-                                                                 if args.option == "train" else "."))
-    if args.option != "train":
-        raise RunStopped(signal.Signals(signum).name)
-
-def keeps_training(model_inst, convergence=None):
-    """
-    Whether a training run trains on: until exploration has decayed to its floor (within its training config's budget), and then, given a
-    ConvergenceMonitor (--until-converged), until its learning has converged or it reaches the monitor's max_episodes; or until it is
-    asked to stop (checked only between episodes, so it stops as a run does at its end)
-    """
-    if _stop_requested and model_inst.day == 0:
-        return False
-    if not within_training_budget(model_inst):
-        return False
-    if round(model_inst.epsilon, 5) > model_inst.min_epsilon:
-        return True
-    return convergence is not None and convergence.keep_training(model_inst.episode)
-
-def run_simulation(model_inst, render, log_wandb, wandb_project, convergence=None):
-    start_time = time.time()
-    if log_wandb:
-        wandb.init(project=wandb_project)
-    if render:
-        render_inst = RenderPygame(model_inst.max_width, model_inst.max_height)
-    #training runs until exploration has decayed to its floor (or, with --until-converged, until learning has converged); testing runs max_episodes
-    while (model_inst.training and keeps_training(model_inst, convergence)) or (not model_inst.training and model_inst.episode <= model_inst.max_episodes):
-        model_inst.step()
-        if log_wandb:
-            mean_reward = model_inst._mean_reward()
-            wandb.log({'mean_episode_reward': mean_reward})
-        if render:
-            if not render_inst.render_pygame(model_inst):
-                break
-    model_inst.finish_episode(collect_data=False)
-    num_episodes = model_inst.episode
-    end_time = time.time()
-    print(f"Simulation finished at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(end_time))}, after {format_duration(end_time - start_time)}")
-    return num_episodes
-
 def get_checkpoint_input():
     """
     Ask which checkpoint to test: one of RUN_OPTIONS, a trained checkpoint's name, or a path to a folder holding <n>_agents folders;
@@ -208,28 +125,6 @@ def get_max_days_input(checkpoint_name, checkpoint_path):
     if days_in_name(checkpoint_name) is None:
         print(f"Testing with {max_days} days in each episode, as the checkpoint was trained.")
     return max_days
-
-def get_continue_training_input(checkpoint_path, agent_types, society_mix, file_strings, report_prefix="model_episode_reports_"):
-    """
-    For each agent type whose training run has already saved into checkpoint_path, ask whether to continue it from the episode after the
-    last one it finished, since training never overwrites a run. Returns the episode each continued agent type starts from
-    file_strings -- each agent type's training output name, so its report (report_prefix + name) is found
-    """
-    start_episodes = {}
-    for agent_type in agent_types:
-        folder = training_folder(checkpoint_path, society_mix, agent_type)
-        if not os.path.exists(folder):
-            continue
-        finished = finished_episode(folder, results_dir()+report_prefix+file_strings[agent_type]+".csv")
-        if finished is None:
-            print(f"No episode of {agent_type}'s training in {folder} finished, so there is nothing to continue; move it to train again.")
-            raise CheckpointExistsException(folder)
-        continue_run = get_bool(get_input(f"{agent_type}'s training in {folder} stopped after episode {finished}. Do you want to continue it from episode {finished+1}? (y, n): ",
-                                          "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"]))
-        if not continue_run:
-            raise CheckpointExistsException(folder)
-        start_episodes[agent_type] = finished+1
-    return start_episodes
 
 def agent_types_to_run(society_mix):
     #in a mixed society half the agents are baseline, so baseline alone isn't run
@@ -320,80 +215,49 @@ def fruit_market_test_settings(checkpoint_root):
     print(f"Testing with the settings the checkpoint was trained with: {settings}")
     return checkpoint_path, settings
 
-def run_fruit_market(training, seed, log=None, training_config=None):
+def run_fruit_market(training, seed, log=None):
     """
-    Train or test agents in Melting Pot's Fruit Market (docs/fruit_market_design.md), asking for its options
-    training_config -- the training parameters to use instead of configs/training/fruit_market.yaml's (None: that file's; when testing,
-        the ones the checkpoint was trained with)
+    Train or test agents in Melting Pot's Fruit Market (docs/fruit_market_design.md), asking for its options; --training-config gives the
+    training parameters instead of configs/training/fruit_market.yaml's (when testing, the ones the checkpoint was trained with)
     """
-    from src.training_config import TrainingConfig
-    scenario_config = training_config_for_scenario("fruit_market")
     from src.fruit_market.backend import meltingpot_available, INSTALL_HINT
     if not meltingpot_available():
         print(INSTALL_HINT)
         return
-    from src.fruit_market.model import FruitMarketModel
     mode = "train" if training else "test"
+    checkpoint_root = checkpoint_name = max_episodes = None
     if training:
         settings = get_fruit_market_settings_input()
-        max_episodes = 0
     else:
-        checkpoint_root, _ = get_checkpoint_input()
-        checkpoint_path, settings = fruit_market_test_settings(checkpoint_root)
+        checkpoint_root, checkpoint_name = get_checkpoint_input()
+        _, settings = fruit_market_test_settings(checkpoint_root)
         max_episodes = get_number_input(f"How many episodes do you want to test? Press enter for {FRUIT_MARKET_TEST_EPISODES}: ", int, FRUIT_MARKET_TEST_EPISODES, 1, None,
                                         out_of_range="Invalid choice. Must be at least 1.")
     society_mix = get_input(f"What mix of society do you want to {mode} {SOCIETY_MIXES}: ", f"Invalid society mix. Please choose {SOCIETY_MIXES}: ", SOCIETY_MIXES, PAPER_DEFAULTS["society_mix"])
     types = AGENT_TYPES + ["all"]
     agent_type = get_input(f"What type of agent do you want to implement {types}: ", f"Invalid agent type. Please choose {types}: ", types, PAPER_DEFAULTS["agent_type"])
     write_data = write_data_input("data", PAPER_DEFAULTS["write_data"])
-    agent_types = agent_types_to_run(society_mix) if agent_type == "all" else [agent_type]
-    if recorded_run():
-        enter_run_folder(mode, fruit_market_file_string(False, settings, society_mix, "x")[:-len("_x")], agent_type,
-                         {"scenario": "fruit_market", **settings, "society_mix": society_mix, "agent_type": agent_type, "write_data": write_data,
-                          "max_episodes": max_episodes, "checkpoint": None if training else checkpoint_path,
-                          "training_config": (training_config or scenario_config).to_dict()})
     track_norms = False
     norms_module_type = NORMS_MODULE_TYPES[0]
-    start_episodes = {}
-    if training:
-        training_config = training_config or scenario_config
-        checkpoint_path = training_checkpoint_path(fruit_market_checkpoint_name(settings["max_days"], settings["grappling"], settings["well_being"], settings["sanction"],
-                                                                                settings["observation"], seed, society_mix), settings["num_agents"])
-        if run_folder_layout():
-            #the run folder's checkpoint/ holds this run's checkpoint alone (--run-folder)
-            checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(settings["num_agents"])+"_agents/"
-        start_episodes = get_continue_training_input(checkpoint_path, agent_types, society_mix,
-                                                     {t: fruit_market_file_string(True, settings, society_mix, t) for t in agent_types}, report_prefix="fm_model_episode_reports_")
-        #the training config is recorded only when it isn't the scenario's own, so runs trained with other parameters can't share a checkpoint
-        recorded_config = {} if training_config == scenario_config else {"training_config": training_config.to_dict()}
-        prepare_training_checkpoints(checkpoint_path, agent_types, {**settings, "seed": seed, "society_mix": society_mix, **recorded_config}, society_mix, continuing=start_episodes)
-        print("Model variables will be written into", checkpoint_path)
-    else:
-        if training_config is None:
-            training_config = TrainingConfig(**settings["training_config"]) if "training_config" in settings else scenario_config
+    if not training:
         track_norms = write_data_input("norms", PAPER_DEFAULTS["track_norms"])
         if track_norms:
             norms_module_type = get_input(f"Which norms module do you want to use {NORMS_MODULE_TYPES}: ", f"Invalid norms module. Please choose {NORMS_MODULE_TYPES}: ", NORMS_MODULE_TYPES,
                                           PAPER_DEFAULTS["norms_module_type"])
-    #training is seeded from the seed; testing from --test-seed, whatever the training seed, so every trained society faces the same episodes
-    run_seed = seed if training else args.test_seed
-    def run_types():
-        for this_type in agent_types:
-            start_episode = start_episodes.get(this_type, 1)
-            file_string = fruit_market_file_string(training, settings, society_mix, this_type)
-            type_checkpoint_path = society_checkpoint_path(checkpoint_path, society_mix, this_type) if training else loading_checkpoint_path(checkpoint_path, society_mix, this_type)
-            model_inst = FruitMarketModel(society_mix, settings["num_agents"], this_type, max_episodes, settings["max_days"], training, type_checkpoint_path, write_data,
-                                          track_norms, file_string, run_seed, norms_module_type, start_episode, settings["grappling"], settings["well_being"],
-                                          settings["sanction"], settings["observation"], training_config=training_config)
-            model_inst.checkpoint_every = CHECKPOINT_EVERY
-            if start_episode > 1:
-                model_inst.reseed_for_continuing()
-                print(f"Continuing {this_type}'s training from episode {start_episode}")
-            if training and society_mix != "homogeneous":
-                record_agent_types(type_checkpoint_path, model_inst.get_living_agents())
-            run_simulation(model_inst, False, log is not None, log)
-            model_inst.backend.close()
-    run_recorded(run_types)
+    #the answers as one RunConfig, run by the one run loop (src/runs/execute.py)
+    fields = {"steps": settings["max_days"], "players": settings["num_agents"], "grappling": settings["grappling"], "well_being": settings["well_being"],
+              "sanction_mode": settings["sanction"], "observation": settings["observation"]}
+    config = RunConfig(mode=mode, scenario=ScenarioConfig("fruit_market", fields),
+                       society=SocietyConfig(society_mix, agent_type, settings["num_agents"], "split"),
+                       seeds=SeedConfig(seed, args.test_seed), episodes=EpisodeConfig(settings["max_days"], max_episodes),
+                       training=TrainingConfigRef(path=args.training_config),
+                       checkpoint=None if training else CheckpointRef(checkpoint_name),
+                       outputs=OutputConfig(write_data, track_norms, norms_module_type, False, log),
+                       folder=FolderConfig(args.output_root, args.experiment, args.run_folder),
+                       training_options=TrainingOptions(args.checkpoint_every, args.until_converged, args.convergence_max_episodes),
+                       threads=args.num_threads)
+    execute(config, checkpoint=None if training else (checkpoint_root, checkpoint_name),
+            ask_continue=lambda prompt: get_bool(get_input(prompt, "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"])))
 
 class RemovedOption(argparse.Action):
     """
@@ -401,76 +265,6 @@ class RemovedOption(argparse.Action):
     """
     def __call__(self, parser, namespace, values, option_string=None):
         parser.error(f"{option_string} is not an option: {REMOVED_OPTIONS[option_string]}")
-
-def enter_run_folder(mode, condition, society, configuration):
-    """
-    With --output-root, work in the run's own folder (src/run_record.py) and record the run there: everything the run writes lands in
-    it, and its output is logged to run.log. A complete run stops here (relaunching it does nothing); an incomplete or failed training
-    run is continued from its checkpoint (or restarted, if it stopped before saving one), and an incomplete or failed test run is
-    restarted, its earlier outputs moved aside (into data/incomplete_<time>/), never overwritten
-    """
-    seed_label = f"seed_{args.seed}" if mode == "train" else f"train_seed_{args.seed}"
-    #--run-folder names the folder outright (the final experiments' layout, src/final_runs.py); otherwise it is named from the settings
-    folder = os.path.abspath(args.run_folder if args.run_folder is not None else
-                             run_folder(args.output_root, args.experiment, mode, condition, society, seed_label))
-    os.makedirs(folder, exist_ok=True)
-    os.chdir(folder)
-    log_to_folder(folder)
-    status = read_status(folder)
-    if status == "complete" and mode == "train" and args.until_converged and not training_finished(folder):
-        #a training run that stopped when exploration decayed (or before converging) trains on from its checkpoint until converged
-        print(f"{folder} is complete, but its learning hasn't converged: continuing it from its checkpoint until it has.")
-        args.continue_run = "y"
-    elif status == "complete":
-        print(f"{folder} is complete: nothing to do.")
-        raise SystemExit(0)
-    if status == "running":
-        raise SystemExit(f"{folder} is already running (see its status.json).")
-    #the folders a run writes into: data/results and data/model_variables, or in a run folder's own layout reports/ and checkpoint/
-    outputs = ([RUN_FOLDER_RESULTS_DIR.rstrip("/"), RUN_FOLDER_CHECKPOINT_DIR.rstrip("/")] if run_folder_layout() else
-               [os.path.join("data", "results"), os.path.join("data", "model_variables")])
-    if status in ["incomplete", "failed", "stopped"] and any(os.path.isdir(output) for output in outputs):
-        saved = glob.glob(os.path.join(outputs[1], "**", "progress.json"), recursive=True)
-        if mode == "train" and saved:
-            print(f"{folder} stopped partway ({status}): continuing it from its checkpoint.")
-            args.continue_run = "y"
-        else:
-            aside = ("" if run_folder_layout() else "data/") + "incomplete_" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            os.makedirs(aside)
-            for output in outputs:
-                if os.path.isdir(output):
-                    os.replace(output, os.path.join(aside, os.path.basename(output)))
-            print(f"{folder} stopped partway ({status}): starting it again; its earlier outputs are in {aside}.")
-    write_run_record(folder, {**configuration, "mode": mode, "condition": condition, "society": society, "seed": args.seed,
-                              "test_seed": args.test_seed if mode == "test" else None, "experiment": args.experiment,
-                              "checkpoint_every": args.checkpoint_every, "num_threads": args.num_threads, "folder": folder,
-                              **({"until_converged": True, "convergence_max_episodes": args.convergence_max_episodes}
-                                 if mode == "train" and args.until_converged else {})})
-    write_status(folder, "running")
-    return folder
-
-def recorded_run():
-    """Whether this run works in a folder of its own, recorded there (--output-root or --run-folder)"""
-    return args.output_root is not None or args.run_folder is not None
-
-def run_recorded(run):
-    """
-    Call run(), recording in the run's status.json (with --output-root) whether it completed or failed
-    """
-    if not recorded_run():
-        return run()
-    for stop_signal in STOP_SIGNALS:
-        signal.signal(stop_signal, request_stop)
-    try:
-        result = run()
-    except RunStopped as stopped:
-        write_status(os.getcwd(), "stopped", signal=str(stopped))
-        raise SystemExit(STOPPED_EXIT_CODE)
-    except BaseException as error:
-        write_status(os.getcwd(), "failed", error=f"{type(error).__name__}: {error}")
-        raise
-    write_status(os.getcwd(), "complete")
-    return result
 
 #each prompt's flag (the start of the prompt's text, and the argparse name of the flag that answers it): a run given every flag it
 #needs asks nothing, so it is one self-contained command; a prompt without its flag is asked as before
@@ -669,7 +463,6 @@ if args.num_threads is not None:
     tensorflow.config.threading.set_inter_op_parallelism_threads(args.num_threads)
 if args.option == "test" and args.test_episodes is not None:
     MAX_EPISODES = args.test_episodes
-CHECKPOINT_EVERY = args.checkpoint_every
 if args.run_folder is not None and args.option in ["train", "test"]:
     #before any model is built, so every report and checkpoint path is the run folder's own
     use_run_folder_layout()
@@ -724,9 +517,6 @@ def described_run(mode):
                 print(f"  {problem}", file=sys.stderr)
             raise SystemExit(2)
         print(interactive.summary(resolution))
-    if resolution.config.scenario.name == "fruit_market":
-        raise SystemExit("Fruit Market runs through run.py's prompts (without --config, --yes or --preset) until it is moved to described "
-                         "runs (docs/run_interface.md §8, step 7)")
     execute(resolution.config)
 
 if args.option in ("test", "train") and (args.config or args.yes or args.preset):
@@ -739,11 +529,12 @@ if args.option == "test" or args.option == "train":
     mode = "train" if training else "test"
     scenario = get_input(f"What type of scenario do you want to {mode} in {SCENARIO_TYPES}: ", f"Invalid scenario. Please choose {SCENARIO_TYPES}: ", SCENARIO_TYPES,
                          PAPER_DEFAULTS["train_scenario" if training else "test_scenario"])
-    #the training parameters: the scenario's own file in configs/training/, unless --training-config gives another
-    training_config = load_training_config(args.training_config) if args.training_config else training_config_for_scenario(scenario)
+    #the training parameters: the scenario's own file in configs/training/, unless --training-config gives another (loaded here, so a
+    #file that can't be loaded fails before anything else is asked)
+    load_training_config(args.training_config) if args.training_config else training_config_for_scenario(scenario)
     if scenario == "fruit_market":
         #Fruit Market has its own options (see run_fruit_market); none of the harvest scenarios' are asked
-        run_fruit_market(training, args.seed, args.log, None if args.training_config is None else training_config)
+        run_fruit_market(training, args.seed, args.log)
         raise SystemExit(0)
     season_effect ="the commons regrows 1.5 times as fast" if scenario == "commons" else "one more berry per agent in each group"
     season_bad = "half as fast" if scenario == "commons" else "one fewer"

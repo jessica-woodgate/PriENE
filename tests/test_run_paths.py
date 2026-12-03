@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from src import training_config as tc
 from src.final_runs import content_hash
 
@@ -43,6 +45,31 @@ def test_prompted_and_described_runs_give_the_same_outputs(tmp_path):
             assert "Run (test)" in out and "will" in out
         made[way] = outputs(folder)
     assert made["prompted"] and made["prompted"] == made["described"]
+
+
+FRUIT_MARKET = ["--scenario", "fruit_market", "--society-mix", "homogeneous", "--agent-type", "utilitarian", "--write-data", "y"]
+
+
+def test_prompted_and_described_fruit_market_runs_give_the_same_outputs(tmp_path):
+    pytest.importorskip("meltingpot")
+    config = tmp_path / "short.yaml"
+    tc.save(tc.load(os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")).with_values({"max_training_episodes": 1}), str(config))
+    made = {}
+    for way, extra in [("prompted", []), ("described", ["--yes"])]:
+        folder = tmp_path / way
+        folder.mkdir()
+        run_py(folder, ["train", "-s", "42", "--steps", "3", "--players", "2", "--grappling", "n", "--well-being", "need",
+                        "--sanction-mode", "attributed", "--observation", "global", "--training-config", str(config),
+                        *FRUIT_MARKET, *extra])
+        trained = glob.glob(str(folder / "data" / "model_variables" / "trained" / "*"))
+        assert len(trained) == 1
+        run_py(folder, ["test", "-s", "42", "--checkpoint", trained[0], "--test-episodes", "2", "--norms", "y", "--norms-module",
+                        "rule_based", *FRUIT_MARKET, *extra])
+        #Melting Pot's substrate isn't reproducible run to run (the same command twice writes different reports), so the two ways are
+        #compared by the files they write and the settings recorded beside the checkpoint
+        with open(os.path.join(trained[0], "2_agents", "settings.json")) as file:
+            made[way] = (sorted(outputs(folder)), file.read())
+    assert made["prompted"][0] and made["prompted"] == made["described"]
 
 
 def test_a_described_run_with_problems_runs_nothing_and_lists_them(tmp_path):

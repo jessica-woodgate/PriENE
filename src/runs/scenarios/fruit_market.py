@@ -35,3 +35,12 @@ class FruitMarket(Scenario):
                   help="the spatial features observed: global, or only what is in view", prompt="Spatial features observed"),
             *society_fields(None)[:2],
         ]
+
+    def build_model(self, m):
+        """The Fruit Market model (src/fruit_market/model.py), its constructor's order as run.py called it"""
+        from src.fruit_market.model import FruitMarketModel
+        s = m["settings"]
+        return FruitMarketModel(m["society_mix"], s["num_agents"], m["agent_type"], m["max_episodes"], s["max_days"], m["training"],
+                                m["checkpoint_path"], m["write_data"], m["track_norms"], m["file_string"], m["seed"], m["norms_module_type"],
+                                m["start_episode"], s["grappling"], s["well_being"], s["sanction"], s["observation"],
+                                training_config=m["training_config"])
