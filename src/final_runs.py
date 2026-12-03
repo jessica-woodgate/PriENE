@@ -53,10 +53,12 @@ import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 import yaml
+from . import freezing
 from . import training_config as tc
 from .convergence import CONVERGENCE_PREFIX, training_finished
-from .run_record import (LOG_FILE, RUN_FILE, STATUS_FILE, last_activity, machine, package_versions, read_run_record, read_status,
-                         _read_json, _write_json)
+from .freezing import CODE_PATHS, sha256
+from .run_record import (LOG_FILE, RUN_FILE, STATUS_FILE, last_activity, machine, read_run_record, read_status, _read_json,
+                         _write_json)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
@@ -76,7 +78,6 @@ NORMS_MODULES = ["rule_based", "bayesian"]
 MANIFEST = "manifest.json"
 FROZEN_EXPERIMENT = "run.yaml"
 FROZEN_CONFIG = "training_config.yaml"
-CODE_PATHS = ["src", "run.py", os.path.join("configs", "training")]
 PREFLIGHT_EPISODES = 40
 MAX_JOB_HOURS = 24
 STOPPED_EXIT_CODE = 3
@@ -239,26 +240,14 @@ def expand(command, folder, python=None, repo=REPO):
     return expanded
 
 
-# --- freezing ---
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        for block in iter(lambda: file.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
+# --- freezing (src/freezing.py) ---
 
 def git_state(repo=REPO):
     """The repository's commit, and the code files (CODE_PATHS) with uncommitted changes"""
-    def git(*arguments):
-        result = subprocess.run(["git", "-C", repo, *arguments], capture_output=True, text=True)
-        if result.returncode != 0:
-            raise FinalRunError(f"git {' '.join(arguments)} failed in {repo}: {result.stderr.strip()}")
-        return result.stdout
-    commit = git("rev-parse", "HEAD").strip()
-    dirty = [line[3:] for line in git("status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS).splitlines() if line.strip()]
-    return commit, dirty
+    try:
+        return freezing.git_state(repo)
+    except freezing.FreezeError as error:
+        raise FinalRunError(str(error)) from None
 
 
 def manifest_path(experiment):
@@ -277,6 +266,7 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
     folder = experiment["folder"]
     if os.path.exists(os.path.join(folder, MANIFEST)):
         raise FinalRunError(f"{folder} is already frozen: a changed experiment needs a new name, never an edited frozen one")
+    #refused before anything is written
     commit, dirty = git_state(repo)
     if dirty and not allow_dirty:
         raise FinalRunError(f"uncommitted changes to code: {dirty}. Commit them first (or pass --allow-dirty, which is recorded)")
@@ -286,13 +276,14 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
     config_source = _repo_path(experiment["training_config"])
     shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
     shutil.copyfile(config_source, os.path.join(folder, FROZEN_CONFIG))
+    try:
+        state = freezing.frozen_state({name: os.path.join(folder, name) for name in [FROZEN_EXPERIMENT, FROZEN_CONFIG]}, repo, allow_dirty)
+    except freezing.FreezeError as error:
+        raise FinalRunError(str(error)) from None
+    state["files"][FROZEN_EXPERIMENT]["source"] = os.path.relpath(experiment["path"], repo)
+    state["files"][FROZEN_CONFIG]["source"] = os.path.relpath(config_source, repo)
     manifest = {
-        "experiment": experiment["name"], "kind": KIND, "frozen": datetime.datetime.now().isoformat(timespec="seconds"),
-        "git_commit": commit, "allow_dirty": bool(allow_dirty), "dirty_files": dirty,
-        "machine": machine(), "packages": package_versions(), "python_executable": sys.executable,
-        "files": {FROZEN_EXPERIMENT: {"sha256": sha256(os.path.join(folder, FROZEN_EXPERIMENT)),
-                                      "source": os.path.relpath(experiment["path"], repo)},
-                  FROZEN_CONFIG: {"sha256": sha256(os.path.join(folder, FROZEN_CONFIG)), "source": os.path.relpath(config_source, repo)}},
+        "experiment": experiment["name"], "kind": KIND, "frozen": datetime.datetime.now().isoformat(timespec="seconds"), **state,
         "paths": "relative to the experiment folder; in commands {python}, {repo} and {experiment} are the running machine's",
         "runs": plan(experiment),
     }
@@ -306,15 +297,10 @@ def check_frozen(experiment, repo=REPO):
     """Refuse (FinalRunError) unless the code, the experiment file and the training config are the ones frozen; returns the manifest"""
     manifest = read_manifest(experiment)
     folder = experiment["folder"]
-    commit, dirty = git_state(repo)
-    problems = []
-    if commit != manifest["git_commit"]:
-        problems.append(f"the code is at commit {commit[:10]}, not the frozen {manifest['git_commit'][:10]}")
-    if dirty and not manifest["allow_dirty"]:
-        problems.append(f"the code has uncommitted changes {dirty}, and the experiment was frozen without --allow-dirty")
-    for name, record in manifest["files"].items():
-        if sha256(os.path.join(folder, name)) != record["sha256"]:
-            problems.append(f"{name} in {folder} has changed since it was frozen")
+    try:
+        problems = freezing.changes(manifest, {name: os.path.join(folder, name) for name in manifest["files"]}, repo)
+    except freezing.FreezeError as error:
+        raise FinalRunError(str(error)) from None
     if sha256(experiment["path"]) != manifest["files"][FROZEN_EXPERIMENT]["sha256"]:
         problems.append(f"{experiment['path']} differs from the frozen {FROZEN_EXPERIMENT}: a changed experiment needs a new name")
     if plan(experiment) != manifest["runs"]:
