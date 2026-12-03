@@ -59,6 +59,7 @@ import yaml
 from .. import experiments as ex
 from .. import runner
 from .. import training_config as tc
+from ..runs import seeds as seed_registry
 from ..convergence import training_finished
 from ..run_record import find_report, read_status, write_status
 from .spec import SweepError, _expand
@@ -71,8 +72,8 @@ KEYS = {"name", "step", "output_root", "base_config", "societies", "society_mix"
 #seeds the sweep never uses (docs/harvest_sweep.md §2.3): the final experiments' and the reward trials' training seeds, and the test seeds
 #of the reward trials (1000), the reward ablation's validation (2000) and the final experiments (4000). Training seeds are the first word
 #of each training episode's seed, and test seeds of each test episode's, so none may be the other either
-RESERVED_TRAINING_SEEDS = {1, 2, 3, 4, 5, 101, 102, 103}
-RESERVED_TEST_SEEDS = {1000, 2000, 4000}
+RESERVED_TRAINING_SEEDS = seed_registry.reserved_training(excluding=("sweeps",))
+RESERVED_TEST_SEEDS = seed_registry.reserved_test(excluding=("sweep_validation",))
 #fixed by the sweep: the rewards (chosen by the reward trials), and the parameters it sets itself (epsilon_decay from exploration_episodes;
 #the training length from the stopping rule)
 NEVER_SWEPT = {"rewards": "the rewards are fixed (the base config's)", "ethics_rewards": "the rewards are fixed (the base config's)",

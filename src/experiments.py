@@ -43,6 +43,7 @@ import sys
 from dataclasses import dataclass
 import yaml
 from . import runner
+from .runs import seeds
 from .run_naming import harvest_condition
 from .run_record import run_folder, read_status
 from . import training_config as tc
@@ -54,7 +55,7 @@ HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
 DEFAULTS = {"seeds": [1, 2, 3, 4, 5], "societies": AGENT_TYPES, "society_mix": "homogeneous", "training_config": None, "checkpoint_every": 10,
             #test seed 4000: the final experiments' test episodes, which nothing was tuned on (the reward trials were tested at 1000, the
             #hyperparameter sweep validated at 3000; docs/harvest_sweep.md)
-            "num_threads": 1, "test_seed": 4000, "test_episodes": 1000, "norms": "y", "norms_module": "rule_based", "tests": [],
+            "num_threads": 1, "test_seed": seeds.test_seeds("final")[0], "test_episodes": 1000, "norms": "y", "norms_module": "rule_based", "tests": [],
             "until_converged": False, "convergence_max_episodes": CONVERGENCE_MAX_EPISODES}
 CONDITION_DEFAULTS = {"seasons": "n", "season_length": 25, "groups": 2, "layout": "split"}
 

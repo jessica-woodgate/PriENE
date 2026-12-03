@@ -52,6 +52,7 @@ import zipfile
 import yaml
 from . import freezing
 from . import runner
+from .runs import seeds
 from . import training_config as tc
 from .convergence import CONVERGENCE_PREFIX, training_finished
 from .freezing import CODE_PATHS, sha256  # noqa: F401 (CODE_PATHS: the code a frozen experiment refuses changes to)
@@ -61,11 +62,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 SCENARIOS = ["basic", "colours", "capabilities", "allotment"]
-SEEDS = [1, 2, 3, 4, 5]
-#seeds used to tune what the final experiments run with: the reward trials' training seeds and the hyperparameter sweep's
-TUNING_SEEDS = {101, 102, 103, 201, 202, 203}
-#the test seeds of the reward trials (1000), the reward ablation's validation (2000) and the sweep's validation (3000)
-TUNING_TEST_SEEDS = {1000, 2000, 3000}
+#from the seed registry (configs/seeds.yaml): the final experiments' training seeds; the seeds used to tune what they run with (the
+#reward trials' and the sweeps' training seeds); and the test seeds of the reward trials and reference outputs (1000), the reward
+#ablation's validation (2000) and the sweeps' validation (3000)
+SEEDS = seeds.training_seeds("final")
+TUNING_SEEDS = seeds.reserved_training(excluding=("final",))
+TUNING_TEST_SEEDS = seeds.reserved_test(excluding=("final",))
 KEYS = {"kind", "name", "output_root", "training_config", "train", "societies", "seeds", "until_converged", "convergence_max_episodes",
         "checkpoint_every", "num_threads", "test_seed", "test_episodes", "norms", "norms_module", "tests"}
 TRAIN_KEYS = {"scenario", "seasons", "season_length", "days", "num_agents", "society_mix"}

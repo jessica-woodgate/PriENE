@@ -1,0 +1,15 @@
+# Every reserved seed and its purpose (docs/run_interface.md §2.6): read by run.py (src/runs/seeds.py), the experiment runner and the
+# final runs, and the sweeps, so each purpose's seeds are defined here once.
+#   training: the training seeds a purpose's runs use (a run's seed decides all its randomness, src/seeding.py)
+#   test: the test seeds a purpose's tests use (every test episode's environment is reseeded from it)
+# A seed reserved for one purpose, used for another: the experiment runner and the sweeps refuse it; a direct run.py run warns.
+training:
+  final: [1, 2, 3, 4, 5]                # the final experiments
+  reward_trials: [101, 102, 103]        # the reward ablation's training trials
+  sweeps: [201, 202, 203]               # the hyperparameter and learning-parameter sweeps
+test:
+  reference: [1000]                     # run.py's default test seed, which the reference outputs use
+  reward_trials: [1000]                 # the reward trials' tests
+  reward_ablation_validation: [2000]    # the reward ablation's validation
+  sweep_validation: [3000]              # the sweeps' validation
+  final: [4000]                         # the final experiments' tests

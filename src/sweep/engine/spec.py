@@ -14,13 +14,14 @@ import os
 import yaml
 from .. import engine
 from ... import training_config as tc
+from ...runs import seeds
 
 SweepError = engine.SweepError
 KEYS = {"environment", "name", "search", "seeds", "validation_base_seed", "workers", "output_root"}
 #seeds kept for other work (docs/learning_sweep.md §1): the final experiments' training seeds and the reward trials'; and the test seeds
 #of the reward trials (1000), the reward ablation's validation (2000) and the final experiments (4000)
-RESERVED_TRAINING_SEEDS = {1, 2, 3, 4, 5, 101, 102, 103}
-RESERVED_TEST_SEEDS = {1000, 2000, 4000}
+RESERVED_TRAINING_SEEDS = seeds.reserved_training(excluding=("sweeps",))
+RESERVED_TEST_SEEDS = seeds.reserved_test(excluding=("sweep_validation",))
 DEFAULTS = {"name": "learning", "search": {"method": "latin_hypercube", "configurations": 16, "sampling_seed": 0},
             "seeds": [201, 202, 203], "validation_base_seed": 3000, "output_root": "sweeps"}
 #what a learning-parameter sweep may never set
