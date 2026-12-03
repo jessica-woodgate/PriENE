@@ -1,0 +1,3 @@
+# The harvest scenarios' ethics sanction: configs/training/harvest_final.yaml's (two-sided, 1.0). Baseline agents don't receive it.
+# A sanction part (src/training_config.py: compose).
+sanction: 1.0

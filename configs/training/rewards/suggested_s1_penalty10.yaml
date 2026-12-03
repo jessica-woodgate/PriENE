@@ -1,0 +1,14 @@
+# The harvest rewards chosen by the reward ablation (docs/reward_checks.md, Appendix C): the rewards part of
+# configs/training/suggested_s1_penalty10.yaml and configs/training/harvest_final.yaml, unchanged. The same for every agent type.
+# A rewards part (src/training_config.py: compose): combined with a learning part and a sanction part.
+rewards:
+  death: -1
+  no_berries: -1.0
+  no_benefactor: -1.0
+  insufficient_health: -1.0
+  neutral_reward: 0
+  throw: 0
+  forage: 0
+  eat: 1
+  survive: 1
+ethics_rewards: {}

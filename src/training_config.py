@@ -112,15 +112,78 @@ def check_parameter_names(values):
         if name not in PARAMETER_NAMES:
             raise TrainingConfigError(f"{name} is not a training parameter; the training parameters are {PARAMETER_NAMES}")
 
-def load(path):
-    """
-    The training config in path (YAML or JSON): every training parameter must be given, and nothing else (except the harvest scenarios'
-    rewards, which a file for another scenario can leave out)
-    """
+#a training config's three parts (docs/learning_sweep.md §3.1): the learning parameters (what the learning-parameter sweep chooses), the
+#rewards (each environment's own; the harvest scenarios only) and the sanction. A config is one file, or composed from one file per part
+LEARNING_PARAMETERS = ["learning_rate", "gamma", "batch_size", "hidden_units", "huber_delta", "min_experiences", "max_experiences",
+                       "target_update_interval", "epsilon_start", "epsilon_min", "epsilon_decay", "max_training_episodes"]
+REWARD_PARAMETERS = ["rewards", "ethics_rewards", "positive_sanction_only"]
+SANCTION_PARAMETERS = ["sanction"]
+PARTS = {"learning": LEARNING_PARAMETERS, "rewards": REWARD_PARAMETERS, "sanction": SANCTION_PARAMETERS}
+#a composed config file holds only compose: {learning: <file>, rewards: <file>, sanction: <file or a number>}, each file relative to the
+#repository (or absolute) and holding only its part's parameters; rewards may be left out (an environment with rewards of its own)
+COMPOSE = "compose"
+
+def _read(path):
     with open(path) as file:
         values = yaml.safe_load(file) if path.endswith((".yaml", ".yml")) else json.load(file)
     if not isinstance(values, dict):
         raise TrainingConfigError(f"{path} doesn't hold a mapping of parameter names to values")
+    return values
+
+def _repo_path(path):
+    return path if os.path.isabs(path) else os.path.join(REPO, path)
+
+def read_part(part, source):
+    """One part of a training config, from a file holding only that part's parameters (or, for the sanction, a number)"""
+    if part == "sanction" and isinstance(source, (int, float)) and not isinstance(source, bool):
+        return {"sanction": source}
+    if not isinstance(source, str):
+        raise TrainingConfigError(f"the {part} part must be a file" + (" or a number" if part == "sanction" else "") + f", not {source!r}")
+    values = _read(_repo_path(source))
+    check_parameter_names(values)
+    others = [name for name in values if name not in PARTS[part]]
+    if others:
+        raise TrainingConfigError(f"{source} is the {part} part, so it can only give {PARTS[part]}, not {others}")
+    return values
+
+def compose(learning, rewards=None, sanction=None):
+    """
+    A training config from its parts, each a dict of that part's values: the learning parameters, the rewards (left out for an environment
+    whose rewards are its own, e.g. Fruit Market) and the sanction
+    """
+    values = {}
+    for part, given in [("learning", learning), ("rewards", rewards or {}), ("sanction", sanction or {})]:
+        others = [name for name in given if name not in PARTS[part]]
+        if others:
+            raise TrainingConfigError(f"the {part} part can only give {PARTS[part]}, not {others}")
+        values.update(given)
+    check_parameter_names(values)
+    missing = [name for name in PARAMETER_NAMES if name not in values and name not in HARVEST_ONLY_PARAMETERS]
+    if missing:
+        raise TrainingConfigError(f"the parts don't give {missing}")
+    return TrainingConfig(**values)
+
+def split(config):
+    """A training config's three parts (learning, rewards, sanction), as dicts of their values, as compose takes them"""
+    values = config.to_dict()
+    return tuple({name: values[name] for name in names if name in values} for names in PARTS.values())
+
+def load(path):
+    """
+    The training config in path (YAML or JSON): every training parameter must be given, and nothing else (except the harvest scenarios'
+    rewards, which a file for another scenario can leave out); or a composed config (see COMPOSE)
+    """
+    values = _read(path)
+    if COMPOSE in values:
+        parts = values[COMPOSE]
+        if set(values) != {COMPOSE} or not isinstance(parts, dict) or "learning" not in parts or set(parts) - set(PARTS):
+            raise TrainingConfigError(f"{path}: a composed config gives only compose: {{learning: <file>, rewards: <file>, sanction: "
+                                      f"<file or number>}} (learning at least)")
+        try:
+            read = {part: read_part(part, source) for part, source in parts.items()}
+            return compose(read["learning"], read.get("rewards"), read.get("sanction"))
+        except TrainingConfigError as error:
+            raise TrainingConfigError(f"{path}: {error}") from None
     check_parameter_names(values)
     missing = [name for name in PARAMETER_NAMES if name not in values and name not in HARVEST_ONLY_PARAMETERS]
     if missing:

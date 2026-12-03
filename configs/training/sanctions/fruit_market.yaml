@@ -1,0 +1,3 @@
+# Fruit Market's ethics sanction: configs/training/fruit_market.yaml's (3.5). Baseline agents don't receive it. Fruit Market's rewards are
+# the substrate's own, so it has no rewards part. A sanction part (src/training_config.py: compose).
+sanction: 3.5

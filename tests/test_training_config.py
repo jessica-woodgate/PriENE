@@ -83,3 +83,80 @@ def test_fruit_market_agents_get_their_sanction_from_the_config(tmp_path, monkey
                              training_config=tc.for_scenario("fruit_market").with_values({"sanction": 1.0, "epsilon_min": 0.05}))
     assert all(a.ethics_module.sanction == 1.0 for a in model.schedule.agents)
     assert model.min_epsilon == 0.05
+
+
+# --- a training config's parts: learning parameters, rewards, sanction (docs/learning_sweep.md §3.1) ---
+
+import glob
+import os
+import yaml
+
+CONFIG_FILES = sorted(glob.glob(os.path.join(tc.CONFIG_DIR, "*.yaml")))
+
+
+def test_the_three_parts_cover_every_training_parameter_once():
+    names = [name for part in tc.PARTS.values() for name in part]
+    assert sorted(names) == sorted(tc.PARAMETER_NAMES) and len(names) == len(set(names))
+
+
+@pytest.mark.parametrize("path", [p for p in CONFIG_FILES if "compose" not in open(p).read()], ids=os.path.basename)
+def test_every_existing_config_file_splits_and_composes_back_to_the_same_config(path):
+    if tc.COMPOSE in (yaml.safe_load(open(path)) or {}):
+        pytest.skip("a composed file")
+    try:
+        config = tc.load(path)
+    except tc.TrainingConfigError:
+        pytest.skip("not a training config (e.g. an experiment file)")
+    learning, rewards, sanction = tc.split(config)
+    assert set(learning) == set(tc.LEARNING_PARAMETERS) and set(sanction) == {"sanction"}
+    assert tc.compose(learning, rewards, sanction) == config
+
+
+def write(path, values):
+    path.write_text(yaml.safe_dump(values))
+    return str(path)
+
+
+def test_a_composed_file_loads_to_the_same_config_as_the_single_file(tmp_path):
+    final = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml"))
+    learning, _, _ = tc.split(final)
+    composed = write(tmp_path / "composed.yaml", {"compose": {
+        "learning": write(tmp_path / "learning.yaml", learning),
+        "rewards": "configs/training/rewards/suggested_s1_penalty10.yaml",
+        "sanction": "configs/training/sanctions/harvest.yaml"}})
+    assert tc.load(composed) == final
+    assert tc.load(write(tmp_path / "inline.yaml", {"compose": {"learning": str(tmp_path / "learning.yaml"),
+                                                                "rewards": "configs/training/rewards/suggested_s1_penalty10.yaml",
+                                                                "sanction": 1.0}})) == final
+
+
+def test_fruit_market_composes_from_its_learning_parameters_and_sanction_without_rewards(tmp_path):
+    fruit_market = tc.for_scenario("fruit_market")
+    learning, _, _ = tc.split(fruit_market)
+    composed = write(tmp_path / "composed.yaml", {"compose": {"learning": write(tmp_path / "learning.yaml", learning),
+                                                              "sanction": "configs/training/sanctions/fruit_market.yaml"}})
+    assert tc.load(composed) == fruit_market
+
+
+@pytest.mark.parametrize("part, values, message", [
+    ("learning", {"learning_rate": 0.001, "sanction": 1.0}, "learning part"),
+    ("rewards", {"rewards": dict(tc.HARVEST_REWARDS), "gamma": 0.9}, "rewards part"),
+    ("sanction", {"sanction": 1.0, "batch_size": 32}, "sanction part"),
+])
+def test_each_part_refuses_the_other_parts_parameters(tmp_path, part, values, message):
+    with pytest.raises(TrainingConfigError, match=message):
+        tc.read_part(part, write(tmp_path / f"{part}.yaml", values))
+
+
+def test_a_composed_file_refuses_scenario_parameters_missing_parts_and_other_keys(tmp_path):
+    learning, rewards, sanction = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")))
+    with pytest.raises(TrainingConfigError, match="scenario"):
+        tc.read_part("learning", write(tmp_path / "scenario.yaml", {**learning, "num_agents": 4}))
+    partial = dict(learning)
+    del partial["gamma"]
+    with pytest.raises(TrainingConfigError, match="gamma"):
+        tc.load(write(tmp_path / "partial.yaml", {"compose": {"learning": write(tmp_path / "p.yaml", partial), "sanction": 1.0}}))
+    with pytest.raises(TrainingConfigError, match="learning at least"):
+        tc.load(write(tmp_path / "nolearning.yaml", {"compose": {"sanction": 1.0}}))
+    with pytest.raises(TrainingConfigError, match="only compose"):
+        tc.load(write(tmp_path / "extra.yaml", {"compose": {"learning": write(tmp_path / "l.yaml", learning)}, "gamma": 0.9}))
