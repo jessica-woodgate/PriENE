@@ -41,9 +41,9 @@ up to 9 episodes earlier), so wave 1's early-stopped runs are validated from a s
 
 ## 3. Still running (not paused)
 
-Only the baseline societies of the reward trial `configs/experiments/reward_trials_suggested_penalty10_throw05_forage07_s05.yaml`
-(+0.5 throwing, +0.7 foraging; seeds 101–103), then their tests and a comparison with the original rewards' baseline
-(`runs/reward_trials/comparisons/throw05_forage07/baseline_summary.md`). Nothing runs after them.
-
-The trial's ethics runs (both sanctions, `…_s05.yaml` and `…_s1.yaml`) were stopped on 3 Dec at about 13:20, partway through training,
-and discarded: their folders and runner logs are in `runs/reward_trials/to_remove/throw05_forage07_ethics/`.
+Nothing. The reward trial with +0.5 throwing and +0.7 foraging was stopped on 3 Dec: its ethics runs (both sanctions) at about 13:20,
+partway through training, their folders and runner logs kept in `runs/reward_trials/to_remove/throw05_forage07_ethics/`; its baseline
+runs at about 15:00 (around episode 5,000, before any test), their folders and runner logs deleted. Its experiment files
+(`configs/experiments/reward_trials_suggested_penalty10_throw05_forage07_s*.yaml`), reward files
+(`runs/reward_trials/reward_functions/suggested_penalty10_throw05_forage07_s*.yaml`) and comparison script
+(`runs/reward_trials/comparisons/throw05_forage07/compare.py`) are kept.

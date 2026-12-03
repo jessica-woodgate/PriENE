@@ -640,8 +640,9 @@ def write_data_input(data_type, default=None):
 #########################################################################################
 
 parser = argparse.ArgumentParser(description="Program options")
-parser.add_argument("option", choices=["test", "train", "graphs", "experiments"],
-                    help="Choose the program operation (experiments: run every run of an experiment file, see src/experiments.py)")
+parser.add_argument("option", choices=["test", "train", "graphs", "experiments", "sweep"],
+                    help="Choose the program operation (experiments: run every run of an experiment file, see src/experiments.py; sweep: "
+                         "the learning-parameter sweep, see docs/learning_sweep.md)")
 parser.add_argument("experiment_file", nargs="?", default=None, help="experiments: the experiment file (configs/experiments/*.yaml)")
 experiments = parser.add_argument_group("experiments")
 experiments.add_argument("--max-workers", type=int, default=1, help="Runs at once")
@@ -663,6 +664,23 @@ final.add_argument("--setup", default=None, help="Job scripts: a file of lines t
 final.add_argument("--retry-failed", action="store_true", help="Also retry failed runs (their earlier log is kept)")
 final.add_argument("--only", nargs="+", default=None, help="Only these runs (ids as the manifest gives them, e.g. train/baseline/seed_1)")
 final.add_argument("--phase", choices=["train", "test", "all"], default="all", help="Training, testing (once training is verified), or both")
+#the learning-parameter sweep (src/sweep/engine/cli.py, docs/learning_sweep.md); --list, --status, --allow-dirty and the job script options
+#(--time, --account, --partition, --setup) are shared with the experiments
+sweep = parser.add_argument_group("sweep", "python run.py sweep (--harvest | --fruitmarket): the learning-parameter sweep")
+sweep.add_argument("--harvest", action="store_true", help="Sweep harvest's learning parameters")
+sweep.add_argument("--fruitmarket", action="store_true", help="Sweep Fruit Market's learning parameters")
+sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
+sweep.add_argument("--step", choices=["A1", "A2"], default=None, help="Run only this step")
+sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
+sweep.add_argument("--dry-run", action="store_true", help="Only say what would run")
+sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
+sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
+sweep.add_argument("--config", default=None, help="--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
+sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")
+sweep.add_argument("--smoke", action="store_true", help="The whole pipeline with tiny budgets, in sweeps/<environment>/smoke/")
+sweep.add_argument("--measure-random", action="store_true", help="Measure the random policy's reward for the plug-in's data file")
+sweep.add_argument("--run", default=None, help="One run, e.g. A1/config_c03/seed_201 (as the job scripts run them)")
+sweep.add_argument("--allow-changed", action="store_true", help="Go on with code or files changed since the sweep was frozen (recorded)")
 parser.add_argument("-s", "--seed", type=int, default=DEFAULT_SEED,
                     help="Random seed for reproducible runs (optional)")
 parser.add_argument("--training-config", type=str, default=None,
@@ -732,6 +750,10 @@ if args.run_folder is not None and args.option in ["train", "test"]:
     use_run_folder_layout()
 
 #argparse only accepts test, train or graphs
+if args.option == "sweep":
+    from src.sweep.engine.cli import main as run_sweep
+    raise SystemExit(run_sweep(args))
+
 if args.option == "experiments":
     #every run of an experiment, each a run.py train or test command in a process of its own
     from src.experiments import main as run_experiments

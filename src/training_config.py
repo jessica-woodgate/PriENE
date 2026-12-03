@@ -225,7 +225,11 @@ def final_problem(path):
         return f"{path} isn't marked final (python -m src.sweep.harvest write-final writes the mark)"
     if marks[0] != body_hash(text):
         return f"{path} has been edited since python -m src.sweep.harvest write-final wrote it (its hash no longer matches its mark)"
-    load(path)
+    #a whole training config, or the learning part the learning-parameter sweep writes (docs/learning_sweep.md)
+    if set(_read(path)) <= set(LEARNING_PARAMETERS):
+        read_part("learning", path)
+    else:
+        load(path)
     return None
 
 def config_name(path):

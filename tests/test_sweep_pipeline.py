@@ -1,0 +1,250 @@
+"""The learning-parameter sweep's pipeline (src/sweep/engine/pipeline.py), with run.py stood in for by a fake process"""
+import json
+import os
+import subprocess
+
+import pandas as pd
+import pytest
+import yaml
+
+from src import training_config as tc
+from src.run_record import write_status
+from src.sweep.engine import SweepError, exploration, pipeline, spec as sweep_spec
+from tests.test_harvest_sweep import fake_validation
+
+#a configuration with a learning rate above this "collapses" (too many deaths): stopped early at its check
+COLLAPSING_RATE = 2.0e-3
+
+
+def option(command, name):
+    return command[command.index(name) + 1]
+
+
+class FakeRun:
+    """run.py stood in for: a training run writes its report and convergence record, a validation its reports; days lived (M5) rise with
+    the learning rate, so the configurations rank by it. A collapsing run keeps running until it is stopped"""
+    launched = []
+
+    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None):
+        FakeRun.launched.append(command)
+        self.mode, self.folder = command[2], option(command, "--run-folder")
+        config = tc.load(option(command, "--training-config"))
+        self.rate = config.learning_rate
+        self.returncode = None
+        self.terminated = False
+        if self.mode == "train":
+            episodes = exploration.exploration_episodes(config) + 700
+            collapsing = self.rate > COLLAPSING_RATE
+            reports = os.path.join(self.folder, "reports")
+            os.makedirs(reports, exist_ok=True)
+            pd.DataFrame({"episode": range(1, episodes + 1), "mean_reward": -2.0, "mean_loss": 0.1,
+                          "deceased": 3.0 if collapsing else 1.0}).to_csv(
+                os.path.join(reports, "model_episode_reports_train_basic_baseline.csv"), index=False)
+            if not collapsing:
+                with open(os.path.join(reports, "convergence_train_basic_baseline.json"), "w") as file:
+                    json.dump({"converged": True, "after_episode": episodes}, file)
+                write_status(self.folder, "complete")
+                self.returncode = 0
+            else:
+                write_status(self.folder, "running")
+        else:
+            fake_validation(self.folder, days=min(199, 100 + int(self.rate * 3e4)), episodes=3)
+            self.returncode = 0
+
+    def poll(self):
+        return -15 if self.terminated else self.returncode
+
+    def wait(self):
+        return self.poll()
+
+    def terminate(self):
+        self.terminated = True
+
+    def send_signal(self, signum):
+        self.terminate()
+
+
+def git_repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "code.py").write_text("x = 1\n")
+    for command in (["init", "-q"], ["add", "."], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "code"]):
+        subprocess.run(["git", "-C", str(repo), *command], check=True, capture_output=True)
+    return str(repo)
+
+
+def sweep_file(tmp_path, **changes):
+    values = {"environment": "harvest", "name": "test", "output_root": str(tmp_path / "sweeps"),
+              "search": {"method": "latin_hypercube", "configurations": 4, "sampling_seed": 3}, "seeds": [201, 202],
+              "validation_base_seed": 3000}
+    values.update(changes)
+    path = tmp_path / "sweep.yaml"
+    path.write_text(yaml.safe_dump(values))
+    return str(path)
+
+
+def run(spec, repo, **options):
+    return pipeline.run(spec, poll_seconds=0, popen=FakeRun, repo=repo, plots=False, log=lambda *a: None, **options)
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    FakeRun.launched = []
+
+
+# --- the sweep file ---
+
+@pytest.mark.parametrize("changes, message", [
+    ({"rewards": {"eat": 2}}, "can't set"),
+    ({"sanction": 0.5}, "can't set"),
+    ({"num_agents": 6}, "can't set"),
+    ({"societies": ["utilitarian"]}, "can't set"),
+    ({"seeds": [1, 2, 3]}, "kept for the final experiments"),
+    ({"seeds": [101, 201]}, "kept for the final experiments"),
+    ({"validation_base_seed": 4000}, "another test's"),
+    ({"validation_base_seed": 1000}, "another test's"),
+    ({"environment": "clean_up"}, "environment must be one of"),
+    ({"parameters": {"gamma": [0.9]}}, "unknown settings"),
+])
+def test_a_sweep_file_refuses_rewards_the_sanction_scenario_parameters_other_societies_and_kept_seeds(tmp_path, changes, message):
+    with pytest.raises(SweepError, match=message):
+        sweep_spec.load(sweep_file(tmp_path, **changes))
+
+
+def test_a_configurations_values_are_learning_parameters_only():
+    sweep_spec.check_values({"learning_rate": 1e-3, "exploration_episodes": 1000}, "c01")
+    for values in ({"sanction": 1.0}, {"rewards": {}}, {"num_agents": 4}, {"epsilon_decay": 0.002}, {"max_training_episodes": 10}):
+        with pytest.raises(SweepError):
+            sweep_spec.check_values(values, "c01")
+
+
+# --- the pipeline, end to end ---
+
+def test_the_pipeline_runs_a1_then_a2_from_its_winner_then_writes_the_learning_parameters(tmp_path):
+    repo = git_repo(tmp_path)
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    state = run(spec, repo)
+    folder = spec["folder"]
+    assert state["steps"]["A1"]["finished"] and state["steps"]["A2"]["finished"]
+    a1 = json.load(open(os.path.join(folder, "A1", "configurations.json")))
+    assert [c["id"] for c in a1] == ["c00", "c01", "c02", "c03"] and a1[0]["values"] == {}
+    ranking = pd.read_csv(os.path.join(folder, "A1", "ranking.csv"))
+    #the best is the configuration with the highest learning rate that didn't collapse; a collapsing one ranks last, stopped early
+    rates = {c["id"]: pipeline.describe(spec["environment"], c["values"])["learning_rate"] for c in a1}
+    fine = {cid: rate for cid, rate in rates.items() if rate <= COLLAPSING_RATE}
+    assert state["steps"]["A1"]["winner"] == max(fine, key=fine.get)
+    for cid in set(rates) - set(fine):
+        assert "stopped early" in ranking.set_index("label").at[cid, "excluded"]
+    #A2: around A1's winner, with A1's c00 and winner carried in (their runs reused, not rerun)
+    a2 = json.load(open(os.path.join(folder, "A2", "configurations.json")))
+    winner_values = next(c["values"] for c in a1 if c["id"] == state["steps"]["A1"]["winner"])
+    assert [c.get("label") for c in a2[:2] if c.get("label")][0] == "A1:c00"
+    changed = [{k: v for k, v in c["values"].items() if winner_values.get(k) != v} for c in a2 if not c.get("label")]
+    assert {name for change in changed for name in change} == {"learning_rate", "gamma", "hidden_units", "batch_size"}
+    assert not os.path.exists(os.path.join(folder, "A2", "config_A1_c00"))
+    a2_ranking = pd.read_csv(os.path.join(folder, "A2", "ranking.csv"))
+    assert "A1:c00" in set(a2_ranking["label"])
+    #write-final: the learning parameters only, marked final, which compose with the environment's rewards and sanction to the winner's config
+    out = pipeline.write_final(spec, out=str(tmp_path / "harvest_learning.yaml"), repo=repo)
+    assert tc.final_problem(out) is None
+    written = yaml.safe_load(open(out))
+    assert set(written) == set(tc.LEARNING_PARAMETERS)
+    label, values = pipeline.chosen_values(spec)
+    composed = tc.load(str(tmp_path / "composed.yaml")) if (tmp_path / "composed.yaml").write_text(yaml.safe_dump({"compose": {
+        "learning": out, "rewards": spec["environment"].rewards_config, "sanction": spec["environment"].sanction_config}})) else None
+    assert composed == pipeline.training_config(spec["environment"], values)
+    with pytest.raises(SweepError, match="exists"):
+        pipeline.write_final(spec, out=out, repo=repo)
+    assert json.load(open(os.path.join(folder, "pipeline_state.json")))["final"]["label"] == label
+
+
+def test_running_again_launches_nothing_that_is_done(tmp_path):
+    repo = git_repo(tmp_path)
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    run(spec, repo)
+    launched = len(FakeRun.launched)
+    run(spec, repo)
+    assert len(FakeRun.launched) == launched
+
+
+def test_commands_name_paths_relative_to_the_sweep_folder(tmp_path):
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    r = pipeline.Run(spec, "A1", "c02", {}, 201)
+    train, validate = r.train_command(), r.validate_command()
+    assert train[:2] == ["{python}", "{repo}/run.py"] and option(train, "--run-folder") == "{sweep}/A1/config_c02/seed_201/train"
+    assert option(train, "--training-config") == "{sweep}/A1/config_c02/training_config.yaml" and "--until-converged" in train
+    assert option(validate, "--checkpoint") == "{sweep}/A1/config_c02/seed_201/train"
+    assert option(validate, "--test-seed") == "3000" and option(validate, "--test-episodes") == "500"
+    assert option(train, "--agent-type") == "baseline" and option(validate, "--agent-type") == "baseline"
+
+
+# --- the command line (python run.py sweep) ---
+
+def cli_args(**given):
+    from argparse import Namespace
+    values = {"harvest": True, "fruitmarket": False, "sweep_file": None, "step": None, "workers": None, "dry_run": False, "status": False,
+              "summarise": False, "list": False, "write_final": False, "config": None, "force": False, "smoke": False,
+              "measure_random": False, "run": None, "allow_dirty": False, "allow_changed": False, "time": "24:00:00", "account": None,
+              "partition": None, "setup": None}
+    values.update(given)
+    return Namespace(**values)
+
+
+def test_the_command_line_says_what_would_run_without_starting_or_freezing_anything(tmp_path):
+    from src.sweep.engine import cli
+    path = sweep_file(tmp_path)
+    lines = []
+    assert cli.main(cli_args(sweep_file=path, dry_run=True), log=lines.append) == 0
+    assert lines[0] == "A1: 8 runs to do" and not os.path.exists(os.path.join(sweep_spec.load(path)["folder"], "manifest.json"))
+    assert cli.main(cli_args(sweep_file=path, harvest=False), log=lines.append) == 1
+
+
+def test_the_command_line_writes_one_job_script_per_configuration_with_its_seeds_as_steps(tmp_path):
+    from src.sweep.engine import cli
+    path = sweep_file(tmp_path)
+    lines = []
+    cli.main(cli_args(sweep_file=path, list=True, account="acct"), log=lines.append)
+    jobs = os.path.join(sweep_spec.load(path)["folder"], "jobs")
+    scripts = sorted(os.listdir(jobs))
+    assert scripts == ["A1_config_c00.sh", "A1_config_c01.sh", "A1_config_c02.sh", "A1_config_c03.sh", "logs"]
+    text = open(os.path.join(jobs, "A1_config_c01.sh")).read()
+    steps = [line for line in text.splitlines() if line.startswith("srun ")]
+    assert len(steps) == 2 and all("--run A1/config_c01/seed_" in line and line.endswith("&") for line in steps)
+    assert "#SBATCH --account=acct" in text and "#SBATCH --exclusive" not in text
+    subprocess.run(["bash", "-n", os.path.join(jobs, "A1_config_c01.sh")], check=True)
+    assert sum(line.startswith("# A1 ") for line in lines) == 4
+
+
+def test_the_command_line_status_reads_the_run_folders(tmp_path):
+    from src.sweep.engine import cli
+    repo = git_repo(tmp_path)
+    path = sweep_file(tmp_path)
+    run(sweep_spec.load(path), repo, steps=["A1"])
+    lines = []
+    cli.main(cli_args(sweep_file=path, status=True), log=lines.append)
+    assert lines[0] == "A1:" and any("c00/seed_201: training done" in line and "validation done" in line for line in lines)
+    assert any("training stopped_early" in line for line in lines) or all("training done" in line for line in lines[1:9])
+
+
+# --- freezing ---
+
+def test_a_started_sweep_refuses_to_go_on_with_a_changed_sweep_file_unless_allowed_and_recorded(tmp_path):
+    repo = git_repo(tmp_path)
+    path = sweep_file(tmp_path)
+    spec = sweep_spec.load(path)
+    run(spec, repo, steps=["A1"])
+    manifest = json.load(open(os.path.join(spec["folder"], "manifest.json")))
+    assert manifest["git_commit"] and "sweep.yaml" in manifest["files"]
+    with open(path, "a") as file:
+        file.write("# edited\n")
+    with pytest.raises(SweepError, match="refusing to go on"):
+        run(sweep_spec.load(path), repo, steps=["A1"])
+    run(sweep_spec.load(path), repo, steps=["A1"], allow_changed=True)
+    assert json.load(open(os.path.join(spec["folder"], "manifest.json")))["changes_allowed"]
+
+
+def test_a_sweep_refuses_to_start_with_uncommitted_code(tmp_path):
+    repo = git_repo(tmp_path)
+    open(os.path.join(repo, "src", "code.py"), "a").write("y = 2\n")
+    with pytest.raises(Exception, match="uncommitted"):
+        run(sweep_spec.load(sweep_file(tmp_path)), repo, steps=["A1"])
