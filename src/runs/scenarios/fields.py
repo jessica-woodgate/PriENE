@@ -27,11 +27,17 @@ class Field:
     prompt: str = ""
     modes: tuple = ("train", "test")
     applies: object = None          # a function of the other fields' values: whether the field applies (None: always)
-    part: str = "scenario"          # where it goes in a RunConfig: scenario (ScenarioConfig.fields) or society
+    part: str = "scenario"          # where it goes in a RunConfig: scenario (ScenarioConfig.fields), society, episodes, seeds, ...
+    key: str = None                 # its name in that part, if not the field's (e.g. Fruit Market's players is society.num_agents)
 
     @property
     def flag(self):
         return "--" + self.name.replace("_", "-")
+
+    @property
+    def path(self):
+        """Where the value goes in a RunConfig: (part, key)"""
+        return self.part, self.key or self.name
 
     def applies_to(self, values, mode):
         return mode in self.modes and (self.applies is None or bool(self.applies(values)))

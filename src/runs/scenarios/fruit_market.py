@@ -21,10 +21,10 @@ class FruitMarket(Scenario):
     @property
     def fields(self):
         return [
-            Field("steps", "int", STEPS, minimum=1, maximum=STEPS, modes=("train",), part="episodes",
+            Field("steps", "int", STEPS, minimum=1, maximum=STEPS, modes=("train",), part="episodes", key="days",
                   help="steps in each episode (the substrate's own is 1000; a test's are its checkpoint's)",
                   prompt="How many steps in each episode"),
-            Field("players", "int", 16, choices=PLAYERS, modes=("train",), part="society",
+            Field("players", "int", 16, choices=PLAYERS, modes=("train",), part="society", key="num_agents",
                   help="players, half apple farmers and half banana farmers", prompt="How many players"),
             Field("grappling", "bool", True, modes=("train",), help="hold, shove and pull, as in the substrate", prompt="Do you want grappling"),
             Field("well_being", "str", "need", choices=WELL_BEING_MODES, modes=("train",),

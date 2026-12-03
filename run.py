@@ -13,6 +13,7 @@ from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DI
 from src.checkpoints import training_checkpoint_name, training_checkpoint_path, prepare_training_checkpoints, fruit_market_checkpoint_name
 from src.checkpoints import society_checkpoint_path, loading_checkpoint_path, record_agent_types, training_folder, finished_episode
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name, checkpoint_training_config
+from src.checkpoints import checkpoint_in_run_folder
 from src.harvest_exception import CheckpointExistsException
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario, DEFAULT as DEFAULT_TRAINING_CONFIG
 from src.training_config import TrainingConfig, config_name as training_config_name, scenario_config_path
@@ -200,21 +201,6 @@ def get_checkpoint_input():
             #absolute, so it is still found from a test run's own folder (--output-root)
             return os.path.abspath(checkpoint_root) + "/", value or DEFAULT_CHECKPOINT
         print(f"Invalid checkpoint. {value} is not a run, a trained checkpoint or a folder.")
-
-def checkpoint_in_run_folder(path):
-    """
-    The checkpoint folder a training run made with --output-root saved into (its only folder in data/model_variables/trained/), if
-    path is such a run's folder; None otherwise
-    """
-    if not path or not os.path.exists(os.path.join(path, RUN_FILE)):
-        return None
-    #a run folder's own layout (--run-folder) keeps its checkpoint in checkpoint/
-    if os.path.isdir(os.path.join(path, RUN_FOLDER_CHECKPOINT_DIR)):
-        return os.path.join(path, RUN_FOLDER_CHECKPOINT_DIR)
-    trained = sorted(glob.glob(os.path.join(path, "data", "model_variables", "trained", "*", "")))
-    if len(trained) != 1:
-        raise SystemExit(f"{path} is a run's folder, but holds {len(trained)} trained checkpoints, not 1: {trained}")
-    return trained[0]
 
 def get_max_days_input(checkpoint_name, checkpoint_path):
     """

@@ -1,0 +1,370 @@
+"""
+From what a run is given to one RunConfig (docs/run_interface.md §2.4-2.7), with every problem found at once.
+
+    resolution = resolve("train", flags={"scenario": "allotment", "groups": "2"}, file_values=None, preset=None, ask=None)
+    resolution.config, resolution.sources, resolution.problems, resolution.warnings
+
+Each field's value comes from the first that gives it: flags > the --config YAML file > an answer (ask, interactive only) > the preset >
+the field's default. A test run's days, players and training config come from its checkpoint unless given, and a given one that
+differs from the checkpoint's is a problem. Every problem (a field's value, a field given that doesn't apply, a scenario's rule, a mode
+rule, the training config, the checkpoint) is collected; nothing stops at the first. A seed reserved for another purpose is a problem
+for the experiment runner and the sweeps, a warning for a direct run (purpose adhoc).
+"""
+import hashlib
+import os
+from dataclasses import dataclass, field
+
+import yaml
+
+from . import scenarios, seeds
+from .config import (CheckpointRef, EpisodeConfig, FolderConfig, OutputConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig,
+                     TrainingConfigRef, TrainingOptions, DEFAULT_SEED, DEFAULT_TEST_SEED)
+from .scenarios.fields import Field
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SOURCES = ("flag", "file", "answer", "preset", "checkpoint", "default")
+TEST_EPISODES = 1000
+FRUIT_MARKET_TEST_EPISODES = 100
+#run.py's PAPER_DEFAULTS: the paper's settings, as pressing enter at each prompt gives them
+PRESETS = {"paper": {"train": {"scenario": "basic", "seasons": False, "days": 200, "society_mix": "homogeneous", "agent_types": "all",
+                               "num_agents": 4, "groups": 2, "layout": "split", "write_data": True},
+                     "test": {"scenario": "colours", "seasons": False, "checkpoint": "200_days", "society_mix": "homogeneous",
+                              "agent_types": "all", "num_agents": 4, "groups": 2, "layout": "split", "write_data": True, "norms": True,
+                              "norms_module": "rule_based", "render": False}}}
+
+
+def _test_episodes(values):
+    return FRUIT_MARKET_TEST_EPISODES if values.get("scenario") == "fruit_market" else TEST_EPISODES
+
+
+#the run's own fields (every scenario's), in the order they are asked: the scenario's fields follow scenario
+RUN_FIELDS = [
+    Field("scenario", "str", None, choices=tuple(scenarios.SCENARIOS), part="scenario", key="name", help="the scenario",
+          prompt="What type of scenario do you want to"),
+    Field("checkpoint", "str", None, modes=("test",), part="checkpoint", key="value",
+          help="what is tested: a run's folder, a trained checkpoint's name, a folder, or an archived run (200_days, 50_days)",
+          prompt="Which checkpoint do you want to test"),
+    Field("seed", "int", DEFAULT_SEED, part="seeds", key="training",
+          help="the training seed (a test run's: the seed its agents were trained with)", prompt="Training seed"),
+    Field("test_seed", "int", DEFAULT_TEST_SEED, modes=("test",), part="seeds", key="test",
+          help="the seed a test run's environment is reseeded from every episode", prompt="Test seed"),
+    Field("purpose", "str", seeds.ADHOC, choices=(seeds.ADHOC, "final", "reward_trials", "sweeps", "reference"), part="seeds",
+          help="what the run is for (configs/seeds.yaml): a seed reserved for another purpose is refused (a direct run: warned)"),
+    Field("test_episodes", "int", _test_episodes, minimum=1, modes=("test",), part="episodes",
+          help="episodes in a test run", prompt="How many episodes do you want to test"),
+    Field("training_config", "str", None, part="training", key="path",
+          help="a training config file (a test: the one its checkpoint was trained with, if given)"),
+    Field("learning", "str", None, part="training", help="the training config's learning part (with --rewards, --sanction)"),
+    Field("rewards", "str", None, part="training", help="the training config's rewards part"),
+    Field("sanction", "str", None, part="training", help="the training config's sanction part: a file, or a number"),
+    Field("write_data", "bool", True, part="outputs", help="write the run's reports", prompt="Do you want to write data to file"),
+    Field("norms", "bool", True, modes=("test",), part="outputs", help="write the emerged norms", prompt="Do you want to write norms to file"),
+    Field("norms_module", "str", "rule_based", choices=("rule_based", "bayesian"), modes=("test",), part="outputs",
+          applies=lambda v: v.get("norms", True), help="the norms module", prompt="Which norms module"),
+    Field("render", "bool", False, modes=("test",), part="outputs", help="render the run", prompt="Do you want to render"),
+    Field("output_root", "str", None, part="folder", help="make the run's own folder in <output_root>/<experiment>/..."),
+    Field("experiment", "str", "default", part="folder", help="the first folder under --output-root"),
+    Field("run_folder", "str", None, part="folder", help="the run's own folder, named outright (checkpoint/ and reports/ in it)"),
+    Field("checkpoint_every", "int", 1, minimum=1, modes=("train",), part="training_options",
+          help="episodes between training checkpoints (and at the end)"),
+    Field("until_converged", "bool", False, modes=("train",), part="training_options",
+          help="train on at the exploration floor until learning has converged (src/convergence.py)"),
+    Field("convergence_max_episodes", "int", 10000, minimum=1, modes=("train",), part="training_options",
+          applies=lambda v: v.get("until_converged"), help="with --until-converged: stop at this episode, converged or not"),
+    Field("continue_run", "bool", None, modes=("train",), part="training_options",
+          help="continue a stopped training run whose checkpoint is outside a run folder", prompt="stopped after episode"),
+    Field("num_threads", "int", None, minimum=1, part="threads", help="TensorFlow's threads, so runs can share a machine"),
+]
+RUN_FIELD_NAMES = {f.name for f in RUN_FIELDS}
+#old flags' names, still accepted, and the new field each stands for
+ALIASES = {"agent_type": "agent_types"}
+
+
+@dataclass
+class Resolution:
+    config: RunConfig = None
+    values: dict = field(default_factory=dict)
+    sources: dict = field(default_factory=dict)
+    problems: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+
+def every_field():
+    """Every field any run may be given (the run's own, then each scenario's, by name), for building flags"""
+    found = {f.name: f for f in RUN_FIELDS}
+    for scenario in scenarios.SCENARIOS.values():
+        for f in scenario.fields:
+            found.setdefault(f.name, f)
+    return found
+
+
+def flatten(nested):
+    """A RunConfig's YAML form (its parts as mappings) as field values, by name (each part's key as its scenario's field calls it)"""
+    paths = {}
+    name = ((nested or {}).get("scenario") or {}).get("name")
+    own = scenarios.get(name).fields if name in scenarios.SCENARIOS else []
+    for f in [*RUN_FIELDS, *own, *every_field().values()]:
+        paths.setdefault(f.path, f.name)
+    values = {}
+    for part, content in (nested or {}).items():
+        if part == "mode":
+            values["mode"] = content
+        elif part == "threads":
+            values["num_threads"] = content
+        elif part == "scenario":
+            values["scenario"] = content.get("name")
+            for key, value in (content.get("fields") or {}).items():
+                values[key] = value
+        elif isinstance(content, dict):
+            for key, value in content.items():
+                if key == "hashes":
+                    continue
+                name = paths.get((part, key))
+                if name is None:
+                    raise ValueError(f"{part}.{key} isn't a run's field")
+                values[name] = value
+    return values
+
+
+def _hash(path):
+    with open(path, "rb") as file:
+        return hashlib.sha256(file.read()).hexdigest()
+
+
+def _repo(path):
+    return path if os.path.isabs(path) else os.path.join(REPO, path)
+
+
+def resolve(mode, flags=None, file_values=None, preset=None, ask=None):
+    """The RunConfig of a run (mode train or test) from its flags, its --config file's values (flatten), a preset's name and, interactively,
+    ask(field, values) for a field none of them gives (None: non-interactive)"""
+    flags = {ALIASES.get(k, k): v for k, v in (flags or {}).items() if v is not None}
+    #a file is a RunConfig's YAML, which has every part's keys: one left at nothing gives nothing
+    file_values = {k: v for k, v in (file_values or {}).items() if v is not None}
+    if file_values.get("mode") not in (None, mode):
+        return Resolution(problems=[f"the --config file is a {file_values['mode']} run, not {mode}"])
+    file_values.pop("mode", None)
+    presets = PRESETS.get(preset, {}).get(mode, {}) if preset else {}
+    r = Resolution()
+    if preset and preset not in PRESETS:
+        r.problems.append(f"--preset {preset}: no such preset (they are {sorted(PRESETS)})")
+
+    def take(f, values):
+        for source, given in (("flag", flags), ("file", file_values)):
+            if f.name in given:
+                return source, given[f.name]
+        if ask is not None and f.prompt:
+            answer = ask(f, values)
+            if answer is not None:
+                return "answer", answer
+        if f.name in presets:
+            return "preset", presets[f.name]
+        return "default", f.default_for(values)
+
+    def settle(f, values):
+        if not f.applies_to(values, mode):
+            return
+        source, raw = take(f, values)
+        if raw is None:
+            values[f.name], r.sources[f.name] = None, source
+            return
+        try:
+            value = f.parse(raw)
+        except ValueError as error:
+            r.problems.append(str(error))
+            return
+        problem = f.problem(value, values)
+        if problem:
+            r.problems.append(problem)
+        values[f.name], r.sources[f.name] = value, source
+
+    values = {}
+    for f in RUN_FIELDS:
+        settle(f, values)
+        if f.name == "scenario":
+            #the scenario's own fields follow it
+            if values.get("scenario") is None:
+                r.problems.append("--scenario: needed (" + ", ".join(scenarios.SCENARIOS) + ")")
+                break
+            scenario = scenarios.get(values["scenario"])
+            if mode == "test":
+                _from_checkpoint(r, scenario, flags, file_values, values)
+            for scenario_field in scenario.fields:
+                if scenario_field.name not in values:
+                    settle(scenario_field, values)
+    given = set(flags) | set(file_values)
+    known = set(every_field())
+    for name in sorted(given - known):
+        r.problems.append(f"--{name.replace('_', '-')}: not a field of any run; see python run.py describe")
+    if values.get("scenario") in scenarios.SCENARIOS:
+        scenario = scenarios.get(values["scenario"])
+        own = {f.name for f in scenario.fields}
+        for name in sorted((given & known) - own - RUN_FIELD_NAMES):
+            if name not in flags and file_values.get(name) == every_field()[name].default_for(values):
+                continue
+            owners = [s.name for s in scenarios.SCENARIOS.values() if name in {f.name for f in s.fields}]
+            r.problems.append(f"--{name.replace('_', '-')}: not a condition of {scenario.name}" + (f" (it is {', '.join(owners)}'s)" if owners else ""))
+        for name in sorted(given & (own | RUN_FIELD_NAMES)):
+            f = every_field()[name] if name in RUN_FIELD_NAMES else scenario.field(name)
+            #a file's value for a field that doesn't apply is only a problem when it isn't the field's default (a RunConfig's YAML
+            #has every key, e.g. a training run's the test seed)
+            if not f.applies_to(values, mode) and (name in flags or file_values.get(name) != f.default_for(values)):
+                r.problems.append(f"{f.flag}: not a condition of {scenario.name} {mode} runs" + ("" if mode in f.modes else f" (only {', '.join(f.modes)})"))
+        r.problems += scenario.rules({k: v for k, v in values.items() if k in own}, mode)
+    r.problems += _mode_rules(mode, values)
+    _training_config(r, mode, values)
+    found = seeds.problems([values["seed"]] if values.get("seed") is not None else [], values.get("test_seed") if mode == "test" else None,
+                           values.get("purpose", seeds.ADHOC))
+    (r.warnings if values.get("purpose", seeds.ADHOC) == seeds.ADHOC else r.problems).extend(found)
+    r.values = values
+    if not r.problems:
+        r.config = build(mode, values)
+    return r
+
+
+def _mode_rules(mode, values):
+    problems = []
+    if mode == "train" and values.get("until_converged") and values.get("write_data") is False:
+        problems.append("--until-converged: needs the run's data written (convergence is assessed from its episode report); drop --write-data n")
+    if values.get("output_root") and values.get("run_folder"):
+        problems.append("--run-folder and --output-root: give one (the run folder is named outright, or made under the output root)")
+    return problems
+
+
+def _from_checkpoint(r, scenario, flags, file_values, values):
+    """A test run's settings from its checkpoint (days, Fruit Market's settings, its training config), unless given"""
+    from src.checkpoints import checkpoint_in_run_folder, recorded_settings, resolve_checkpoint
+    value = flags.get("checkpoint", file_values.get("checkpoint"))
+    if value is None:
+        return
+    try:
+        root = checkpoint_in_run_folder(value) or resolve_checkpoint(value)
+    except SystemExit as error:
+        r.problems.append(f"--checkpoint {value}: {error}")
+        return
+    if root is None:
+        r.problems.append(f"--checkpoint {value}: not a run's folder, a trained checkpoint, a folder or an archived run")
+        return
+    agents = flags.get("num_agents", file_values.get("num_agents", scenario.field("num_agents").default if "num_agents" in
+                                                       {f.name for f in scenario.fields} else None))
+    folders = sorted(name for name in os.listdir(root) if name.endswith("_agents")) if os.path.isdir(root) else []
+    if agents is None and folders:
+        agents = int(folders[0].split("_")[0])
+    settings = recorded_settings(os.path.join(root, f"{agents}_agents", "")) if agents else {}
+    values["_checkpoint_path"] = os.path.join(root, f"{agents}_agents", "")
+    values["_checkpoint_settings"] = settings
+    if scenario.name == "fruit_market" and settings:
+        for name, key in (("steps", "max_days"), ("players", "num_agents"), ("grappling", "grappling"), ("well_being", "well_being"),
+                          ("sanction_mode", "sanction"), ("observation", "observation")):
+            values[name], r.sources[name] = settings[key], "checkpoint"
+    elif "max_days" in settings:
+        values["days"], r.sources["days"] = settings["max_days"], "checkpoint"
+
+
+def _training_config(r, mode, values):
+    """The training config: one file, or its parts; loaded to check it, with each file's hash. A test's must be its checkpoint's"""
+    from src import training_config as tc
+    parts = {k: values.get(k) for k in ("learning", "rewards", "sanction")}
+    path = values.get("training_config")
+    if path and any(parts.values()):
+        r.problems.append("--training-config and --learning/--rewards/--sanction: give one file, or the parts")
+        return
+    try:
+        if path:
+            config = tc.load(_repo(path))
+            values["_hashes"] = {path: _hash(_repo(path))}
+        elif any(parts.values()):
+            if not parts["learning"]:
+                r.problems.append("--rewards/--sanction need --learning (a training config's parts: learning, rewards, sanction)")
+                return
+            sanction = parts["sanction"]
+            sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
+            config = tc.compose(tc.read_part("learning", parts["learning"]),
+                                tc.read_part("rewards", parts["rewards"]) if parts["rewards"] else None,
+                                tc.read_part("sanction", sanction) if sanction is not None else None)
+            values["_hashes"] = {p: _hash(_repo(p)) for p in (parts["learning"], parts["rewards"], parts["sanction"]) if isinstance(p, str)
+                                 and os.path.exists(_repo(p))}
+        else:
+            config = None
+    except (tc.TrainingConfigError, OSError, ValueError) as error:
+        r.problems.append(f"training config: {error}")
+        return
+    if mode == "test" and config is not None:
+        recorded = (values.get("_checkpoint_settings") or {}).get("training_config")
+        trained_with = tc.TrainingConfig(**recorded) if recorded is not None else tc.DEFAULT
+        if values.get("_checkpoint_settings") is not None and config != trained_with:
+            r.problems.append("the training config given isn't the one the checkpoint was trained with (its settings.json)")
+
+
+def read_run_file(path):
+    """A run's --config file: its mode and field values (from a RunConfig's YAML form)"""
+    with open(path) as file:
+        nested = yaml.safe_load(file) or {}
+    return nested.get("mode"), flatten(nested)
+
+
+def validate_file(path):
+    """
+    Every problem with a run file (a RunConfig's YAML), an experiment file or a sweep file, without running anything (python run.py
+    validate). Returns (kind, problems, warnings)
+    """
+    with open(path) as file:
+        raw = yaml.safe_load(file) or {}
+    if not isinstance(raw, dict):
+        return "unknown", [f"{path} doesn't hold a mapping"], []
+    try:
+        if "kind" in raw and raw["kind"] == "final_training":
+            from src import final_runs
+            final_runs.load(path)
+            return "final experiment", [], []
+        if "environment" in raw:
+            from src.sweep.engine import spec
+            spec.load(path)
+            return "learning-parameter sweep", [], []
+        if "step" in raw and "societies" in raw:
+            from src.sweep import harvest
+            harvest.load(path)
+            return "harvest sweep", [], []
+        if "train" in raw and "name" in raw:
+            from src import experiments
+            experiments.plan(experiments.load_experiment(path))
+            return "experiment", [], []
+    except Exception as error:
+        return "file", [str(error)], []
+    try:
+        mode, values = read_run_file(path)
+    except ValueError as error:
+        return "run", [str(error)], []
+    if mode not in ("train", "test"):
+        return "run", [f"{path}: mode must be train or test, not {mode!r}"], []
+    resolution = resolve(mode, file_values=values)
+    return "run", resolution.problems, resolution.warnings
+
+
+def build(mode, values):
+    """The RunConfig of resolved field values"""
+    scenario = scenarios.get(values["scenario"])
+    own = {f.name: f for f in scenario.fields}
+    parts = {"scenario": {}, "society": {}, "seeds": {}, "episodes": {}, "training": {}, "checkpoint": {}, "outputs": {}, "folder": {},
+             "training_options": {}}
+    threads = None
+    for name, value in values.items():
+        if name.startswith("_") or value is None:
+            continue
+        f = own.get(name) or next((g for g in RUN_FIELDS if g.name == name), None)
+        if f is None:
+            continue
+        part, key = f.path
+        if part == "threads":
+            threads = value
+        elif part == "scenario" and key == "name":
+            continue
+        else:
+            parts[part][key] = value
+    kinds = {"society": SocietyConfig, "seeds": SeedConfig, "episodes": EpisodeConfig, "training": TrainingConfigRef,
+             "outputs": OutputConfig, "folder": FolderConfig, "training_options": TrainingOptions}
+    built = {name: kind(**parts[name]) for name, kind in kinds.items()}
+    if values.get("_hashes"):
+        built["training"] = TrainingConfigRef(**{**parts["training"], "hashes": values["_hashes"]})
+    return RunConfig(mode=mode, scenario=ScenarioConfig(scenario.name, parts["scenario"]), checkpoint=(CheckpointRef(**parts["checkpoint"])
+                     if parts["checkpoint"] else None), threads=threads, **built)

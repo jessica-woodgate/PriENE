@@ -1,0 +1,135 @@
+"""From flags, a --config YAML file, a preset, answers and defaults to one RunConfig, with every problem at once (src/runs/resolve.py)"""
+import os
+
+import pytest
+import yaml
+
+from src import training_config as tc
+from src.runs import resolve as rs
+from src.runs import scenarios
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def example(scenario):
+    """A value for each field of scenario that isn't its default, as flags give them (text)"""
+    values = {"scenario": scenario}
+    for f in scenarios.get(scenario).fields:
+        choices = f.choices_for({"num_agents": 6})
+        if f.kind == "bool":
+            values[f.name] = "y" if not f.default_for({}) else "n"
+        elif choices:
+            others = [c for c in choices if c != f.default_for({"num_agents": 6})]
+            values[f.name] = str(others[-1] if f.name != "agent_types" else "maximin")
+        elif f.kind == "int":
+            values[f.name] = "2" if f.name in ("groups", "initial_stock") else "3" if f.name == "season_length" else "20"
+        elif f.kind == "float":
+            values[f.name] = "0.5"
+    if scenario != "fruit_market":
+        values["num_agents"], values["seasons"] = "6", "y"
+        if scenario == "allotment":
+            values["society_mix"] = "heterogeneous"
+    return values
+
+
+@pytest.mark.parametrize("scenario", list(scenarios.SCENARIOS))
+def test_every_field_given_by_flag_by_yaml_or_by_answer_gives_the_same_run(scenario, tmp_path):
+    flags = example(scenario)
+    by_flags = rs.resolve("train", flags=flags)
+    assert not by_flags.problems, by_flags.problems
+    #the same run's YAML, read back
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(by_flags.config.to_dict()))
+    mode, values = rs.read_run_file(str(path))
+    by_file = rs.resolve(mode, file_values=values)
+    assert by_file.config == by_flags.config and set(by_file.sources.values()) <= {"file", "default"}
+    #the same answered at prompts
+    answers = dict(flags)
+    by_answers = rs.resolve("train", flags={"scenario": scenario}, ask=lambda f, values: answers.get(f.name))
+    assert by_answers.config == by_flags.config
+
+
+def test_flags_override_the_file_which_overrides_answers_presets_and_defaults():
+    file_values = {"scenario": "colours", "seed": 5, "num_agents": 6}
+    r = rs.resolve("train", flags={"seed": "9"}, file_values=file_values, preset="paper",
+                   ask=lambda f, values: {"num_agents": "2", "seasons": "y"}.get(f.name))
+    assert r.config.seeds.training == 9 and r.sources["seed"] == "flag"
+    assert r.config.society.num_agents == 6 and r.sources["num_agents"] == "file"
+    assert r.config.scenario.get("seasons") is True and r.sources["seasons"] == "answer"
+    assert r.config.society.agent_types == "all" and r.sources["agent_types"] == "preset"
+    assert r.sources["checkpoint_every"] == "default"
+
+
+def test_the_paper_preset_is_run_pys_defaults():
+    train = rs.resolve("train", preset="paper").config
+    assert (train.scenario.name, train.episodes.days, train.society.mix, train.society.agent_types, train.society.num_agents) == (
+        "basic", 200, "homogeneous", "all", 4)
+    test = rs.resolve("test", preset="paper")
+    assert test.values["scenario"] == "colours" and test.values["checkpoint"] == "200_days" and test.values["norms_module"] == "rule_based"
+
+
+def test_every_problem_is_found_at_once():
+    r = rs.resolve("train", flags={"scenario": "allotment", "society_mix": "heterogeneous", "layout": "separate", "groups": "3",
+                                   "num_agents": "6", "seed": "201", "until_converged": True, "write_data": "n", "steps": "100",
+                                   "purpose": "final", "wind": "3"})
+    found = "\n".join(r.problems)
+    for expected in ("separate allotments need an even number", "--until-converged: needs the run's data written",
+                     "--steps: not a condition of allotment (it is fruit_market's)", "training seed 201 is reserved for sweeps",
+                     "--wind: not a field of any run"):
+        assert expected in found
+    assert r.config is None and len(r.problems) == 5
+
+
+def test_a_reserved_seed_warns_a_direct_run_but_stops_a_final_one():
+    direct = rs.resolve("train", flags={"scenario": "basic", "seed": "201"})
+    assert direct.config is not None and direct.warnings == ["training seed 201 is reserved for sweeps (configs/seeds.yaml)"]
+    final = rs.resolve("train", flags={"scenario": "basic", "seed": "201", "purpose": "final"})
+    assert final.config is None and "reserved for sweeps" in final.problems[0]
+
+
+def test_non_interactive_resolution_never_asks_and_names_what_is_missing():
+    r = rs.resolve("train", flags={})
+    assert r.problems == ["--scenario: needed (basic, colours, capabilities, allotment, commons, fruit_market)"]
+
+
+def test_a_composed_training_config_resolves_as_the_single_file(tmp_path):
+    learning, _, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")))
+    (tmp_path / "learning.yaml").write_text(yaml.safe_dump(learning))
+    single = rs.resolve("train", flags={"scenario": "basic", "training_config": "configs/training/harvest_final.yaml"})
+    parts = rs.resolve("train", flags={"scenario": "basic", "learning": str(tmp_path / "learning.yaml"),
+                                       "rewards": "configs/training/rewards/suggested_s1_penalty10.yaml", "sanction": "1.0"})
+    assert not single.problems and not parts.problems
+    assert tc.load(os.path.join(REPO, single.config.training.path)) == tc.compose(
+        tc.read_part("learning", parts.config.training.learning), tc.read_part("rewards", parts.config.training.rewards), {"sanction": 1.0})
+    assert single.config.training.hashes
+    both = rs.resolve("train", flags={"scenario": "basic", "training_config": "configs/training/harvest_final.yaml", "learning": "x.yaml"})
+    assert "give one file, or the parts" in both.problems[0]
+
+
+def test_a_test_run_takes_its_days_from_its_checkpoint_and_refuses_another_training_config(tmp_path):
+    import json
+    checkpoint = tmp_path / "trained"
+    (checkpoint / "4_agents").mkdir(parents=True)
+    trained = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")).to_dict()
+    (checkpoint / "4_agents" / "settings.json").write_text(json.dumps({"max_days": 50, "training_config": trained}))
+    r = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "agent_types": "maximin"})
+    assert not r.problems and r.config.episodes.days == 50 and r.sources["days"] == "checkpoint"
+    other = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "training_config": "configs/training/harvest.yaml"})
+    assert "isn't the one the checkpoint was trained with" in other.problems[0]
+    missing = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(tmp_path / "nowhere")})
+    assert "not a run's folder" in missing.problems[0]
+
+
+def test_old_flag_names_still_work():
+    assert rs.resolve("train", flags={"scenario": "basic", "agent_type": "veto"}).config.society.agent_types == "veto"
+
+
+def test_validate_finds_a_run_files_problems_and_checks_experiment_and_sweep_files(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(yaml.safe_dump({"mode": "train", "scenario": {"name": "allotment", "fields": {"groups": 9}},
+                                   "society": {"num_agents": 4}}))
+    kind, problems, _ = rs.validate_file(str(bad))
+    assert kind == "run" and problems == ["--groups 9 must be at most 4"]
+    assert rs.validate_file(os.path.join(REPO, "configs", "training", "final_harvest.yaml"))[:2] == ("final experiment", [])
+    assert rs.validate_file(os.path.join(REPO, "configs", "sweeps", "harvest_learning.yaml"))[:2] == ("learning-parameter sweep", [])
+    assert rs.validate_file(os.path.join(REPO, "configs", "experiments", "example.yaml"))[:2] == ("experiment", [])

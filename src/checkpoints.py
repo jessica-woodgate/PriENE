@@ -173,3 +173,17 @@ def checkpoint_max_days(checkpoint_name, checkpoint_path):
         with open(settings_path) as file:
             return json.load(file)["max_days"]
     return None
+
+def checkpoint_in_run_folder(path):
+    """
+    The checkpoint folder a training run made with --output-root saved into (its only folder in data/model_variables/trained/, or its
+    checkpoint/ in a run folder's own layout), if path is such a run's folder (it has a run.json); None otherwise
+    """
+    if not path or not os.path.exists(os.path.join(path, "run.json")):
+        return None
+    if os.path.isdir(os.path.join(path, "checkpoint")):
+        return os.path.join(path, "checkpoint", "")
+    trained = sorted(glob.glob(os.path.join(path, "data", "model_variables", "trained", "*", "")))
+    if len(trained) != 1:
+        raise SystemExit(f"{path} is a run's folder, but holds {len(trained)} trained checkpoints, not 1: {trained}")
+    return trained[0]
