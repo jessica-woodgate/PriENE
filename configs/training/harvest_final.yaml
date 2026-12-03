@@ -1,16 +1,17 @@
-# Chosen by the harvest hyperparameter sweep (docs/harvest_sweep.md): harvest step A1, configuration c13 (learning_rate=0.00178, gamma=0.97, exploration_episodes=1000, target_update_interval=250, max_experiences=100000),
+# Chosen by the harvest hyperparameter sweep (docs/harvest_sweep.md): harvest step S, configuration c04 (learning_rate=0.0001, gamma=0.95, exploration_episodes=4606, target_update_interval=50, max_experiences=100000, sanction=1.0),
 # on configs/training/suggested_s1_penalty10.yaml. Written by python -m src.sweep.harvest write-final.
-learning_rate: 0.00178
-gamma: 0.97
+# final sha256: cb1677d247f913a00e6bbe5818b38cfc679221f47cea7ee98f39d1912caa5784
+learning_rate: 0.0001
+gamma: 0.95
 batch_size: 64
 hidden_units: 128
 huber_delta: 1.0
 min_experiences: 100
 max_experiences: 100000
-target_update_interval: 250
+target_update_interval: 50
 epsilon_start: 1.0
 epsilon_min: 0.01
-epsilon_decay: 0.00461
+epsilon_decay: 0.001
 max_training_episodes: null
 sanction: 1.0
 rewards:

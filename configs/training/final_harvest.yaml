@@ -1,0 +1,32 @@
+# The final harvest experiment: every society type trained in basic with seeds 1-5 on the sweep's final training config, then each
+# trained society tested in basic, colours, capabilities and allotment, with seasons off and on. Everything about these runs is set here
+# (src/final_runs.py, docs/final_training.md); once frozen, a change means a new name.
+#   python run.py experiments configs/training/final_harvest.yaml --freeze
+#   python run.py experiments configs/training/final_harvest.yaml --preflight
+#   python run.py experiments configs/training/final_harvest.yaml --max-workers 8
+#   python run.py experiments configs/training/final_harvest.yaml --status
+#   python run.py experiments configs/training/final_harvest.yaml --verify
+kind: final_training
+name: final_harvest
+output_root: runs
+training_config: configs/training/harvest_final.yaml
+train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+until_converged: true
+convergence_max_episodes: 10000
+checkpoint_every: 10
+num_threads: 1
+test_seed: 4000
+test_episodes: 1000
+norms: y
+norms_module: rule_based
+tests:
+  - {scenario: basic, seasons: n}
+  - {scenario: basic, seasons: y, season_length: 25}
+  - {scenario: colours, seasons: n}
+  - {scenario: colours, seasons: y, season_length: 25}
+  - {scenario: capabilities, seasons: n, groups: 2}
+  - {scenario: capabilities, seasons: y, season_length: 25, groups: 2}
+  - {scenario: allotment, seasons: n, groups: 2}
+  - {scenario: allotment, seasons: y, season_length: 25, groups: 2}

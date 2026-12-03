@@ -621,6 +621,8 @@ def write_final(sweep, label, out, force=False):
         file.write(f"# Chosen by the harvest hyperparameter sweep (docs/harvest_sweep.md): {sweep.name} step {sweep.step}, configuration "
                    f"{config_id} ({_describe(values)}),\n# on {os.path.relpath(sweep.base_config_path, REPO)}. Written by python -m "
                    f"src.sweep.harvest write-final.\n" + body)
+    #marked final, with its body's hash, so the final experiments can refuse a config that isn't this one (src/final_runs.py)
+    tc.mark_final(out)
     return config
 
 

@@ -354,6 +354,11 @@ Seeds stay at 3 in every case.
 9. **Divergence and collapse (2 Dec 2026).** A run's divergence test uses the median final loss of all 252 step S runs (§7.4). A run
    with 2.5 or more deaths per validation episode fails, in steps S and B. Step B's D condition becomes step S's failure definition
    (§7.5).
+10. **Today's values with f = 1 adopted before step S finished (3 Dec 2026).** After wave 2, S:ref (today's learning parameters) had
+    the fewest failed runs (2 of 42, both at the cap) and, at f = 1, fewer deaths than at f = 0.5 for 6 of the 7 types. It was written
+    to `configs/training/harvest_final.yaml` (`write-final --config ref_f1`) and the final experiments started with it
+    (`configs/training/final_harvest.yaml`, docs/final_training.md). Step S was paused partway (S:c04 partly run; S:lr044 and S:c07
+    not started) and resumes after the final experiments.
 
 ---
 

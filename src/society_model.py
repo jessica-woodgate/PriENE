@@ -7,6 +7,7 @@ import tensorflow
 from tensorflow import keras
 from . import seeding
 from .checkpoints import recorded_agent_types
+from .output_paths import results_dir
 from .harvest_exception import FileExistsException
 from .harvest_exception import MixedSocietyException
 from os.path import exists
@@ -147,11 +148,20 @@ class SocietyModel(Model):
         columns (empty in earlier rows for any it didn't have); written beside it and moved over it, so stopping now leaves the report whole
         """
         reports = pd.read_csv(report_path)
-        reports = reports[reports["episode"] < self.episode]
-        if columns is not None and list(reports.columns) != list(columns):
-            reports = reports.reindex(columns=columns)
+        keep = (reports["episode"] < self.episode).to_numpy()
         writing_path = report_path+".writing"
-        reports.to_csv(writing_path, index=False)
+        with open(report_path, newline="") as file:
+            lines = file.read().splitlines(keepends=True)
+        if (columns is None or list(reports.columns) == list(columns)) and len(lines) == len(keep) + 1:
+            #the rows kept as they were written (rewriting them through pandas would change how some numbers are written), so a
+            #continued run's report is the same as an uninterrupted run's
+            with open(writing_path, "w", newline="") as file:
+                file.write(lines[0] + "".join(line for line, kept in zip(lines[1:], keep) if kept))
+        else:
+            reports = reports[keep]
+            if columns is not None and list(reports.columns) != list(columns):
+                reports = reports.reindex(columns=columns)
+            reports.to_csv(writing_path, index=False)
         os.replace(writing_path, report_path)
 
     def _report_row(self, fields, values, extra_values):
@@ -254,7 +264,7 @@ class SocietyModel(Model):
         pd.DataFrame(rows, columns=self._agent_norms_columns()).to_csv(self._agent_norms_csv_filename(), header=None, mode='a', index=False)
 
     def _agent_norms_csv_filename(self):
-        return "data/results/current_run/agent_norms_"+self.filepath+".csv"
+        return results_dir()+"agent_norms_"+self.filepath+".csv"
 
     def _agent_norms_columns(self):
         return ["episode", "agent_id", "agent_type", "end_day", "num_learned_norms", "num_learned_prohibitions",

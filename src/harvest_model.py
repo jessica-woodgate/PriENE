@@ -7,6 +7,7 @@ import csv
 import os
 from tensorflow import keras
 from . import seeding
+from .output_paths import results_dir
 from .society_model import SocietyModel
 from .training_config import DEFAULT as DEFAULT_TRAINING_CONFIG
 from .agent.harvest_agent import HarvestAgent
@@ -171,7 +172,7 @@ class HarvestModel(SocietyModel):
         if self.track_norms and collect_data:
             # record norms before agents' finish_episode(), so any end-of-episode norm update (e.g. decay) is excluded
             if self.norms_module_type == "rule_based":
-                self._append_norm_dict_to_file(self.emerged_norms, "data/results/current_run/"+self.filepath+"_emerged_norms.json")
+                self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")
             else:
                 self._analyse_agent_norms()
         #finish_episode(collect_data=False) is the end of a run (run_simulation), which always saves a checkpoint; the replay buffers
@@ -725,7 +726,7 @@ class HarvestModel(SocietyModel):
         str gives them). The file is opened once and flushed after every row, so the file is always as writing each row with to_csv left it
         """
         if self._agent_report_file is None:
-            self._agent_report_file = open("data/results/current_run/agent_reports_"+self.filepath+".csv", "a", newline="", encoding="utf-8")
+            self._agent_report_file = open(results_dir()+"agent_reports_"+self.filepath+".csv", "a", newline="", encoding="utf-8")
             self._agent_report_writer = csv.writer(self._agent_report_file, lineterminator=os.linesep)
         self._agent_report_writer.writerow([_csv_value(value) for value in values])
         self._agent_report_file.flush()
@@ -736,19 +737,19 @@ class HarvestModel(SocietyModel):
             self._agent_report_file = None
 
     def _init_reporters(self):
-        os.makedirs("data/results/current_run", exist_ok=True)
+        os.makedirs(results_dir(), exist_ok=True)
         #this episode's agent report rows, each a list of values in the report's column order (see agent_reporter)
         self._agent_rows = []
         self._agent_report_file = None
         if self.write_data and not self.training:
-           if exists("data/results/current_run/agent_reports_"+self.filepath+".csv"):
-               raise FileExistsException("data/results/current_run/agent_reports_"+self.filepath+".csv")
-           self.agent_reporter.to_csv("data/results/current_run/agent_reports_"+self.filepath+".csv", mode='a',index=False)
+           if exists(results_dir()+"agent_reports_"+self.filepath+".csv"):
+               raise FileExistsException(results_dir()+"agent_reports_"+self.filepath+".csv")
+           self.agent_reporter.to_csv(results_dir()+"agent_reports_"+self.filepath+".csv", mode='a',index=False)
         self.model_episode_reporter = pd.DataFrame({column: [] for column in self.EPISODE_REPORT_FIELDS})
         for column in self.extra_episode_report_columns():
             self.model_episode_reporter[column] = []
         if self.write_data:
-            self._start_report("data/results/current_run/model_episode_reports_"+self.filepath+".csv", list(self.model_episode_reporter.columns))
+            self._start_report(results_dir()+"model_episode_reports_"+self.filepath+".csv", list(self.model_episode_reporter.columns))
         if self.track_norms and self.norms_module_type == "bayesian":
             if exists(self._agent_norms_csv_filename()):
                 raise FileExistsException(self._agent_norms_csv_filename())
@@ -777,7 +778,7 @@ class HarvestModel(SocietyModel):
                   self.seed]
         new_entry = self._report_row(self.EPISODE_REPORT_FIELDS, values, self.extra_episode_report_values())
         if self.write_data:
-            new_entry.to_csv("data/results/current_run/model_episode_reports_"+self.filepath+".csv", header=None, mode='a',index=False)
+            new_entry.to_csv(results_dir()+"model_episode_reports_"+self.filepath+".csv", header=None, mode='a',index=False)
         return new_entry
 
     def _update_schedule(self):

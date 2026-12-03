@@ -1,5 +1,6 @@
 from src import seeding
 from src.harvest_model import HarvestModel
+from src.output_paths import results_dir
 from src.harvest_exception import RegrowthDelaysNotSupported
 from src.harvest_exception import CommonsParameterException
 from src.harvest_exception import CommonsGridException
@@ -174,14 +175,14 @@ class CommonsHarvest(HarvestModel):
             self._merge_earlier_episode_summaries()
 
     def _model_episode_report_path(self):
-        return "data/results/current_run/model_episode_reports_"+self.filepath+".csv"
+        return results_dir()+"model_episode_reports_"+self.filepath+".csv"
 
     def _merge_earlier_episode_summaries(self):
         """
         Runs started before the episode summary was part of the model episode report wrote it to commons_episodes_<filepath>.csv: a
         continued run fills those episodes' summaries into its report from there (the file is left as it is)
         """
-        earlier_path = "data/results/current_run/commons_episodes_"+self.filepath+".csv"
+        earlier_path = results_dir()+"commons_episodes_"+self.filepath+".csv"
         report_path = self._model_episode_report_path()
         if not (os.path.exists(earlier_path) and os.path.exists(report_path)):
             return

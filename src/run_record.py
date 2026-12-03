@@ -4,8 +4,9 @@ run.py writes to relative paths and runs inside the folder) and:
 
     run.json -- the run's full configuration: mode, settings, seeds, the command, the machine (hostname, CPU and GPU model,
         architecture) and the Python and package versions, and the git commit
-    status.json -- "running" (with the process id and host), "complete" or "failed" (with the error); a run whose status says
-        running but whose process is gone stopped partway, and is "incomplete" (see read_status)
+    status.json -- "running" (with the process id and host), "complete", "failed" (with the error) or "stopped" (asked to stop by a
+        signal, e.g. before a Slurm job's time limit, after saving a checkpoint); a run whose status says running but whose process is
+        gone stopped partway, and is "incomplete" (see read_status)
     run.log -- everything the run printed
 
 Relaunching a run's command continues an incomplete training run from its checkpoint, restarts an incomplete test run, and does
@@ -122,16 +123,35 @@ def _process_alive(pid):
     return True
 
 
-def read_status(folder):
+#a run on another host (e.g. a cluster node) that says running, but has written nothing for this long, was killed partway
+STALE_SECONDS = 3600
+#where a run writes as it goes (training reports every episode, test reports every step)
+ACTIVITY_FOLDERS = ["reports", os.path.join("data", "results", "current_run")]
+
+
+def last_activity(folder):
+    """When the run last wrote anything: its status, log or reports (seconds since the epoch)"""
+    paths = [os.path.join(folder, STATUS_FILE), os.path.join(folder, LOG_FILE)]
+    for activity in ACTIVITY_FOLDERS:
+        if os.path.isdir(os.path.join(folder, activity)):
+            paths += [entry.path for entry in os.scandir(os.path.join(folder, activity))]
+    return max((os.path.getmtime(path) for path in paths if os.path.exists(path)), default=0)
+
+
+def read_status(folder, now=None):
     """
     The run's status: "not started" (no status file), "running", "incomplete" (it says running, but its process on this host is
-    gone: stopped partway), "complete" or "failed"
+    gone, or on another host it has written nothing for STALE_SECONDS: stopped partway), "complete", "failed" or "stopped"
     """
     status = _read_json(os.path.join(folder, STATUS_FILE))
     if status is None:
         return "not started"
-    if status["status"] == "running" and status.get("host") == socket.gethostname() and not _process_alive(status.get("pid")):
-        return "incomplete"
+    if status["status"] == "running":
+        if status.get("host") == socket.gethostname():
+            if not _process_alive(status.get("pid")):
+                return "incomplete"
+        elif (now if now is not None else datetime.datetime.now().timestamp()) - last_activity(folder) > STALE_SECONDS:
+            return "incomplete"
     return status["status"]
 
 

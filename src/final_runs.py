@@ -1,0 +1,865 @@
+"""
+The final experiments: every society type trained with fixed seeds on one fixed, final training config, then tested, all set by one
+experiment file (e.g. configs/training/final_harvest.yaml), frozen before any run starts. See docs/final_training.md.
+
+    python run.py experiments <file> --freeze          # validate, copy the files once, record commit and machine, write manifest.json
+    python run.py experiments <file> --preflight       # check determinism and exact continuation, and time the runs (scratch folder)
+    python run.py experiments <file> --max-workers 8   # run the manifest locally (training, then, once verified, testing)
+    python run.py experiments <file> --job-scripts     # one Slurm script per society, in jobs/ (Isambard)
+    python run.py experiments <file> --status          # status.md, from the run folders only
+    python run.py experiments <file> --verify          # after training: check every run, record checksums, mark training complete
+
+The experiment folder, <output_root>/<name>/:
+    README.md, run.yaml (the frozen experiment file), training_config.yaml (the frozen training config), manifest.json, status.md
+    train/<society>/seed_<s>/                       run.json, status.json, run.log, checkpoint/, reports/
+    test/<condition>/<society>/train_seed_<s>/      the same, for each test condition
+    analysis/, jobs/ (job scripts, and their logs in jobs/logs/)
+Paths in the manifest are relative to the experiment folder, and each run's command is written with {python}, {repo} and {experiment}
+standing for the Python, the repository and the experiment folder of whichever machine runs it, so the folder can be copied between
+machines and still be resumed, verified and analysed.
+
+An experiment file:
+    kind: final_training
+    name: final_harvest                 # the folder under output_root; a changed experiment is a new name, never an edited frozen one
+    output_root: runs                   # relative to the repository, or absolute
+    training_config: configs/training/harvest_final.yaml   # must be marked final by python -m src.sweep.harvest write-final
+    train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}
+    societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+    seeds: [1, 2, 3, 4, 5]              # the only seeds allowed (the sweep's and the reward trials' tuning seeds are refused)
+    until_converged: true
+    convergence_max_episodes: 10000
+    checkpoint_every: 10
+    num_threads: 1
+    test_seed: 4000
+    test_episodes: 1000
+    norms: y
+    norms_module: rule_based
+    tests:                              # each trained society (society x seed) is tested in each
+      - {scenario: colours, seasons: n}
+      - {scenario: allotment, seasons: y, season_length: 25, groups: 2}
+"""
+import datetime
+import glob
+import hashlib
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+import yaml
+from . import training_config as tc
+from .convergence import CONVERGENCE_PREFIX, training_finished
+from .run_record import (LOG_FILE, RUN_FILE, STATUS_FILE, last_activity, machine, package_versions, read_run_record, read_status,
+                         _read_json, _write_json)
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KIND = "final_training"
+AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
+SCENARIOS = ["basic", "colours", "capabilities", "allotment"]
+SEEDS = [1, 2, 3, 4, 5]
+#seeds used to tune what the final experiments run with: the reward trials' training seeds and the hyperparameter sweep's
+TUNING_SEEDS = {101, 102, 103, 201, 202, 203}
+#the test seeds of the reward trials (1000), the reward ablation's validation (2000) and the sweep's validation (3000)
+TUNING_TEST_SEEDS = {1000, 2000, 3000}
+KEYS = {"kind", "name", "output_root", "training_config", "train", "societies", "seeds", "until_converged", "convergence_max_episodes",
+        "checkpoint_every", "num_threads", "test_seed", "test_episodes", "norms", "norms_module", "tests"}
+TRAIN_KEYS = {"scenario", "seasons", "season_length", "days", "num_agents", "society_mix"}
+TEST_KEYS = {"scenario", "seasons", "season_length", "groups"}
+NUM_AGENTS = [2, 4, 6, 20, 50, 100]
+NORMS_MODULES = ["rule_based", "bayesian"]
+MANIFEST = "manifest.json"
+FROZEN_EXPERIMENT = "run.yaml"
+FROZEN_CONFIG = "training_config.yaml"
+CODE_PATHS = ["src", "run.py", os.path.join("configs", "training")]
+PREFLIGHT_EPISODES = 40
+MAX_JOB_HOURS = 24
+STOPPED_EXIT_CODE = 3
+
+
+class FinalRunError(ValueError):
+    pass
+
+
+# --- the experiment file ---
+
+def is_final_experiment(path):
+    with open(path) as file:
+        experiment = yaml.safe_load(file)
+    return isinstance(experiment, dict) and experiment.get("kind") == KIND
+
+
+def _yes(value):
+    return value in ["y", True, "yes"]
+
+
+def load(path):
+    """The experiment file in path, validated (FinalRunError says why not)"""
+    with open(path) as file:
+        experiment = yaml.safe_load(file)
+    if not isinstance(experiment, dict) or experiment.get("kind") != KIND:
+        raise FinalRunError(f"{path} isn't a final experiment file (kind: {KIND})")
+    missing, unknown = KEYS - set(experiment), set(experiment) - KEYS
+    if missing or unknown:
+        raise FinalRunError(f"{path}: " + "; ".join(([f"missing {sorted(missing)}"] if missing else []) +
+                                                     ([f"unknown settings {sorted(unknown)}"] if unknown else [])))
+    seeds = experiment["seeds"]
+    if sorted(seeds) != SEEDS or len(seeds) != len(SEEDS):
+        tuning = sorted(set(seeds) & TUNING_SEEDS)
+        raise FinalRunError(f"seeds {seeds}: the final experiments train with seeds {SEEDS} only" +
+                            (f" ({tuning} were used for tuning)" if tuning else ""))
+    if experiment["test_seed"] in TUNING_TEST_SEEDS:
+        raise FinalRunError(f"test seed {experiment['test_seed']} was used for tuning ({sorted(TUNING_TEST_SEEDS)} were); the final "
+                            "experiments' is 4000")
+    unknown_societies = set(experiment["societies"]) - set(AGENT_TYPES)
+    if unknown_societies or len(set(experiment["societies"])) != len(experiment["societies"]):
+        raise FinalRunError(f"societies {experiment['societies']}: each must be one of {AGENT_TYPES}, once")
+    train = experiment["train"]
+    _check_condition(train, TRAIN_KEYS, "train")
+    if train["scenario"] != "basic":
+        raise FinalRunError(f"train: the final experiments train in basic, not {train['scenario']}")
+    if train.get("society_mix", "homogeneous") != "homogeneous":
+        raise FinalRunError("train: the final experiments train homogeneous societies")
+    if train["num_agents"] not in NUM_AGENTS or not isinstance(train["days"], int) or train["days"] < 1:
+        raise FinalRunError(f"train: num_agents must be one of {NUM_AGENTS} and days a positive whole number")
+    for test in experiment["tests"]:
+        _check_condition(test, TEST_KEYS, "test")
+    names = [test_condition(test) for test in experiment["tests"]]
+    if len(set(names)) != len(names):
+        raise FinalRunError(f"tests repeat a condition: {names}")
+    for key in ["convergence_max_episodes", "checkpoint_every", "num_threads", "test_episodes"]:
+        if not isinstance(experiment[key], int) or experiment[key] < 1:
+            raise FinalRunError(f"{key} must be a positive whole number")
+    if experiment["until_converged"] is not True:
+        raise FinalRunError("until_converged must be true: the final runs train until their learning has converged (or the cap)")
+    if experiment["norms_module"] not in NORMS_MODULES:
+        raise FinalRunError(f"norms_module must be one of {NORMS_MODULES}")
+    config = _repo_path(experiment["training_config"])
+    problem = tc.final_problem(config)
+    if problem is not None:
+        raise FinalRunError(problem)
+    experiment["path"] = os.path.abspath(path)
+    root = experiment["output_root"]
+    experiment["folder"] = os.path.join(root if os.path.isabs(root) else os.path.join(REPO, root), experiment["name"])
+    return experiment
+
+
+def _repo_path(path):
+    return path if os.path.isabs(path) else os.path.join(REPO, path)
+
+
+def _check_condition(condition, allowed, label):
+    if not isinstance(condition, dict):
+        raise FinalRunError(f"{label} condition {condition} must be a mapping")
+    unknown = set(condition) - allowed
+    if unknown:
+        raise FinalRunError(f"{label} condition {condition}: unknown settings {sorted(unknown)} (allowed: {sorted(allowed)})")
+    if condition.get("scenario") not in SCENARIOS:
+        raise FinalRunError(f"{label} condition {condition}: scenario must be one of {SCENARIOS}")
+    if condition.get("seasons") not in ["y", "n", True, False]:
+        raise FinalRunError(f"{label} condition {condition}: seasons must be y or n")
+    if "season_length" in condition and not _yes(condition["seasons"]):
+        raise FinalRunError(f"{label} condition {condition}: season_length is only for seasons")
+    if "groups" in condition and condition["scenario"] not in ["allotment", "capabilities"]:
+        raise FinalRunError(f"{label} condition {condition}: groups is only for allotment and capabilities")
+    if label == "train":
+        for key in ["days", "num_agents"]:
+            if key not in condition:
+                raise FinalRunError(f"train condition {condition} must give {key}")
+
+
+def test_condition(test):
+    """A test condition's folder name, e.g. colours_noseasons, allotment_seasons25_2groups"""
+    parts = [test["scenario"], f"seasons{test.get('season_length', 25)}" if _yes(test["seasons"]) else "noseasons"]
+    if test["scenario"] in ["allotment", "capabilities"]:
+        parts.append(f"{test.get('groups', 2)}groups")
+    return "_".join(parts)
+
+
+# --- the runs ---
+
+def _scenario_flags(condition, num_agents):
+    flags = ["--scenario", condition["scenario"], "--seasons", "y" if _yes(condition["seasons"]) else "n", "--num-agents", str(num_agents)]
+    if _yes(condition["seasons"]):
+        flags += ["--season-length", str(condition.get("season_length", 25))]
+    if condition["scenario"] in ["allotment", "capabilities"]:
+        flags += ["--groups", str(condition.get("groups", 2))]
+    if condition["scenario"] == "allotment":
+        flags += ["--layout", "split"]
+    return flags
+
+
+def plan(experiment):
+    """
+    Every run: its id (its folder, relative to the experiment folder), mode, society, seed, condition and command, with {python},
+    {repo} and {experiment} for the machine running it; a test run also names the training run it tests
+    """
+    train = experiment["train"]
+    common = ["--experiment", experiment["name"], "--num-threads", str(experiment["num_threads"]), "--training-config",
+              "{experiment}/" + FROZEN_CONFIG]
+    runs = []
+    for society in experiment["societies"]:
+        for seed in experiment["seeds"]:
+            run_id = f"train/{society}/seed_{seed}"
+            command = ["{python}", "{repo}/run.py", "train", "--run-folder", "{experiment}/" + run_id, *common, "--seed", str(seed),
+                       "--checkpoint-every", str(experiment["checkpoint_every"]), "--until-converged", "--convergence-max-episodes",
+                       str(experiment["convergence_max_episodes"]), *_scenario_flags(train, train["num_agents"]), "--days",
+                       str(train["days"]), "--society-mix", "homogeneous", "--agent-type", society, "--write-data", "y"]
+            runs.append({"id": run_id, "mode": "train", "society": society, "seed": seed, "condition": "basic_training",
+                         "command": command})
+    norms = (["--norms", "y", "--norms-module", experiment["norms_module"]] if _yes(experiment["norms"]) else ["--norms", "n"])
+    for test in experiment["tests"]:
+        condition = test_condition(test)
+        for society in experiment["societies"]:
+            for seed in experiment["seeds"]:
+                run_id = f"test/{condition}/{society}/train_seed_{seed}"
+                trained = f"train/{society}/seed_{seed}"
+                command = ["{python}", "{repo}/run.py", "test", "--run-folder", "{experiment}/" + run_id, *common, "--seed", str(seed),
+                           "--test-seed", str(experiment["test_seed"]), "--test-episodes", str(experiment["test_episodes"]),
+                           "--checkpoint", "{experiment}/" + trained, *_scenario_flags(test, train["num_agents"]), "--society-mix",
+                           "homogeneous", "--agent-type", society, "--write-data", "y", *norms, "--render", "n"]
+                runs.append({"id": run_id, "mode": "test", "society": society, "seed": seed, "condition": condition,
+                             "command": command, "trained": trained})
+    return runs
+
+
+def expand(command, folder, python=None, repo=REPO):
+    """A manifest command for this machine"""
+    values = {"{python}": python or sys.executable, "{repo}": repo, "{experiment}": folder}
+    expanded = []
+    for part in command:
+        for key, value in values.items():
+            part = part.replace(key, value)
+        expanded.append(part)
+    return expanded
+
+
+# --- freezing ---
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def git_state(repo=REPO):
+    """The repository's commit, and the code files (CODE_PATHS) with uncommitted changes"""
+    def git(*arguments):
+        result = subprocess.run(["git", "-C", repo, *arguments], capture_output=True, text=True)
+        if result.returncode != 0:
+            raise FinalRunError(f"git {' '.join(arguments)} failed in {repo}: {result.stderr.strip()}")
+        return result.stdout
+    commit = git("rev-parse", "HEAD").strip()
+    dirty = [line[3:] for line in git("status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS).splitlines() if line.strip()]
+    return commit, dirty
+
+
+def manifest_path(experiment):
+    return os.path.join(experiment["folder"], MANIFEST)
+
+
+def read_manifest(experiment):
+    manifest = _read_json(manifest_path(experiment))
+    if manifest is None:
+        raise FinalRunError(f"{experiment['name']} isn't frozen: run python run.py experiments {experiment['path']} --freeze first")
+    return manifest
+
+
+def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
+    """Freeze the experiment before any run starts (see the module docstring); returns the manifest"""
+    folder = experiment["folder"]
+    if os.path.exists(os.path.join(folder, MANIFEST)):
+        raise FinalRunError(f"{folder} is already frozen: a changed experiment needs a new name, never an edited frozen one")
+    commit, dirty = git_state(repo)
+    if dirty and not allow_dirty:
+        raise FinalRunError(f"uncommitted changes to code: {dirty}. Commit them first (or pass --allow-dirty, which is recorded)")
+    os.makedirs(folder, exist_ok=True)
+    for sub in ["train", "test", "analysis", "jobs"]:
+        os.makedirs(os.path.join(folder, sub), exist_ok=True)
+    config_source = _repo_path(experiment["training_config"])
+    shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
+    shutil.copyfile(config_source, os.path.join(folder, FROZEN_CONFIG))
+    manifest = {
+        "experiment": experiment["name"], "kind": KIND, "frozen": datetime.datetime.now().isoformat(timespec="seconds"),
+        "git_commit": commit, "allow_dirty": bool(allow_dirty), "dirty_files": dirty,
+        "machine": machine(), "packages": package_versions(), "python_executable": sys.executable,
+        "files": {FROZEN_EXPERIMENT: {"sha256": sha256(os.path.join(folder, FROZEN_EXPERIMENT)),
+                                      "source": os.path.relpath(experiment["path"], repo)},
+                  FROZEN_CONFIG: {"sha256": sha256(os.path.join(folder, FROZEN_CONFIG)), "source": os.path.relpath(config_source, repo)}},
+        "paths": "relative to the experiment folder; in commands {python}, {repo} and {experiment} are the running machine's",
+        "runs": plan(experiment),
+    }
+    _write_json(os.path.join(folder, MANIFEST), manifest)
+    write_readme(experiment, manifest)
+    log(f"Frozen {experiment['name']} at commit {commit[:10]}: {len(manifest['runs'])} runs in {folder}")
+    return manifest
+
+
+def check_frozen(experiment, repo=REPO):
+    """Refuse (FinalRunError) unless the code, the experiment file and the training config are the ones frozen; returns the manifest"""
+    manifest = read_manifest(experiment)
+    folder = experiment["folder"]
+    commit, dirty = git_state(repo)
+    problems = []
+    if commit != manifest["git_commit"]:
+        problems.append(f"the code is at commit {commit[:10]}, not the frozen {manifest['git_commit'][:10]}")
+    if dirty and not manifest["allow_dirty"]:
+        problems.append(f"the code has uncommitted changes {dirty}, and the experiment was frozen without --allow-dirty")
+    for name, record in manifest["files"].items():
+        if sha256(os.path.join(folder, name)) != record["sha256"]:
+            problems.append(f"{name} in {folder} has changed since it was frozen")
+    if sha256(experiment["path"]) != manifest["files"][FROZEN_EXPERIMENT]["sha256"]:
+        problems.append(f"{experiment['path']} differs from the frozen {FROZEN_EXPERIMENT}: a changed experiment needs a new name")
+    if plan(experiment) != manifest["runs"]:
+        problems.append("the experiment's runs differ from the frozen manifest's")
+    if problems:
+        raise FinalRunError("refusing to run: " + "; ".join(problems))
+    return manifest
+
+
+# --- running ---
+
+def run_state(folder, run):
+    """A run's state from its folder: not started, running, incomplete, stopped, failed, or complete (training: and finished learning)"""
+    status = read_status(os.path.join(folder, run["id"]))
+    if status == "complete" and run["mode"] == "train" and not training_finished(os.path.join(folder, run["id"])):
+        return "incomplete"
+    return status
+
+
+class Launcher:
+    """Runs a run's command as a process of its own, passing on a stop signal (SIGTERM, SIGUSR1) to it"""
+    def __init__(self):
+        self.processes = set()
+        self.lock = threading.Lock()
+        self.stopping = False
+
+    def forward(self, signum, frame):
+        self.stopping = True
+        with self.lock:
+            for process in self.processes:
+                process.send_signal(signum)
+
+    def __call__(self, folder, run, log_path):
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        with open(log_path, "a") as log:
+            process = subprocess.Popen(expand(run["command"], folder), cwd=REPO, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            with self.lock:
+                self.processes.add(process)
+            code = process.wait()
+            with self.lock:
+                self.processes.discard(process)
+        state = read_status(os.path.join(folder, run["id"]))
+        if code not in (0, STOPPED_EXIT_CODE) and state not in ["failed", "stopped"]:
+            state = "failed"
+        return state
+
+
+def runner_log(folder, run):
+    return os.path.join(folder, "jobs", "runner_logs", run["id"].replace("/", "__") + ".log")
+
+
+def keep_failed_log(run_folder):
+    """Move a failed run's log aside before it is retried, so it is kept"""
+    log = os.path.join(run_folder, LOG_FILE)
+    if os.path.exists(log):
+        os.replace(log, os.path.join(run_folder, f"run_failed_{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.log"))
+
+
+def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, launch=None, log=print, repo=REPO):
+    """
+    Run the manifest's runs that aren't complete (training first; testing only once --verify has marked training complete), at most
+    max_workers at a time; only: just these run ids. A complete run is skipped, an incomplete or stopped one continued (training) or
+    restarted (testing), a failed one retried only with retry_failed. Returns {run id: state}
+    """
+    manifest = check_frozen(experiment, repo)
+    folder = experiment["folder"]
+    launch = launch or Launcher()
+    if isinstance(launch, Launcher):
+        for stop_signal in (signal.SIGTERM, signal.SIGUSR1):
+            signal.signal(stop_signal, launch.forward)
+    runs = manifest["runs"]
+    if only:
+        unknown = set(only) - {r["id"] for r in runs}
+        if unknown:
+            raise FinalRunError(f"no runs {sorted(unknown)} in the manifest")
+        runs = [r for r in runs if r["id"] in only]
+    outcomes = {}
+
+    def go(r):
+        if getattr(launch, "stopping", False):
+            return r, "not run: stopping"
+        state = run_state(folder, r)
+        if state == "complete":
+            return r, "complete (skipped)"
+        if state == "running":
+            return r, "running (skipped: another process is running it)"
+        if state == "failed":
+            if not retry_failed:
+                return r, "failed (skipped: pass --retry-failed to retry it)"
+            keep_failed_log(os.path.join(folder, r["id"]))
+        log(f"starting {r['id']}" + (f" ({state})" if state != "not started" else ""))
+        return r, launch(folder, r, runner_log(folder, r))
+
+    for mode in ["train", "test"]:
+        if phase not in [mode, "all"]:
+            continue
+        ready = [r for r in runs if r["mode"] == mode]
+        if not ready:
+            continue
+        if mode == "test":
+            manifest = read_manifest(experiment)
+            if not manifest.get("training_complete"):
+                if phase == "all" and not only:
+                    log("Training done: verifying before testing")
+                    problems = verify(experiment, log=log, repo=repo)
+                    manifest = read_manifest(experiment)
+                    if problems:
+                        log("Not testing: training didn't verify")
+                        break
+                else:
+                    raise FinalRunError("testing waits for training to be verified: run --verify first")
+        with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+            for r, state in pool.map(go, ready):
+                outcomes[r["id"]] = state
+                log(f"{r['id']}: {state}")
+        if mode == "train" and any(not s.startswith("complete") for s in outcomes.values()):
+            if phase == "all":
+                log("Not testing: not every training run is complete")
+            break
+    counts = {}
+    for state in outcomes.values():
+        counts[state.split(" (")[0]] = counts.get(state.split(" (")[0], 0) + 1
+    log(f"{len(outcomes)} runs: " + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
+    write_status(experiment)
+    return outcomes
+
+
+# --- status ---
+
+def _report(run_folder):
+    reports = glob.glob(os.path.join(run_folder, "reports", "model_episode_reports_*.csv"))
+    return reports[0] if reports else None
+
+
+def _last_row(path):
+    if path is None or not os.path.exists(path):
+        return None
+    with open(path) as file:
+        lines = [line for line in file.read().splitlines() if line.strip()]
+    if len(lines) < 2:
+        return None
+    return dict(zip(lines[0].split(","), lines[-1].split(",")))
+
+
+def learning(run_folder):
+    """converged (at episode n), capped (at episode n), or "" while training goes on"""
+    for path in glob.glob(os.path.join(run_folder, "reports", CONVERGENCE_PREFIX + "*.json")):
+        record = _read_json(path)
+        if record.get("converged"):
+            return f"converged ({record.get('after_episode')})"
+        if "stopped" in record:
+            return f"capped ({record.get('after_episode')})"
+    return ""
+
+
+def time_used(run_folder):
+    """Seconds the run has run for, over every launch: each from its start in run.log to the next launch, or to its last activity"""
+    log = os.path.join(run_folder, LOG_FILE)
+    if not os.path.exists(log):
+        return None
+    starts = []
+    with open(log) as file:
+        for line in file:
+            if line.startswith("=== "):
+                try:
+                    starts.append(datetime.datetime.fromisoformat(line.split()[1]).timestamp())
+                except (IndexError, ValueError):
+                    pass
+    if not starts:
+        return None
+    ends = starts[1:] + [last_activity(run_folder)]
+    return sum(max(0.0, end - start) for start, end in zip(starts, ends))
+
+
+def _duration(seconds):
+    if seconds is None:
+        return ""
+    hours, rest = divmod(int(seconds), 3600)
+    return f"{hours}h {rest // 60:02d}m"
+
+
+def status_rows(experiment):
+    """One row per run, from its folder only"""
+    folder = experiment["folder"]
+    rows = []
+    for r in plan(experiment):
+        run_folder = os.path.join(folder, r["id"])
+        status = _read_json(os.path.join(run_folder, STATUS_FILE)) or {}
+        row = _last_row(_report(run_folder)) if r["mode"] == "train" else None
+        activity = last_activity(run_folder) if os.path.isdir(run_folder) else 0
+        rows.append({"id": r["id"], "mode": r["mode"], "condition": r["condition"], "society": r["society"], "seed": r["seed"],
+                     "status": read_status(run_folder), "episodes": (row or {}).get("episode", ""),
+                     "epsilon": (row or {}).get("epsilon", ""), "learning": learning(run_folder) if r["mode"] == "train" else "",
+                     "time_used": _duration(time_used(run_folder)),
+                     "last_update": datetime.datetime.fromtimestamp(activity).isoformat(sep=" ", timespec="minutes") if activity else "",
+                     "error": status.get("error", "")})
+    return rows
+
+
+def write_status(experiment):
+    """status.md: every training run, and the test runs by condition"""
+    rows = status_rows(experiment)
+    train = [r for r in rows if r["mode"] == "train"]
+    tests = [r for r in rows if r["mode"] == "test"]
+    columns = ["society", "seed", "status", "episodes", "epsilon", "learning", "time_used", "last_update", "error"]
+    lines = [f"# {experiment['name']}: status", "", f"Written {datetime.datetime.now().isoformat(sep=' ', timespec='minutes')}, from the "
+             "run folders only.", "", "## Training", "", "| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
+    lines += ["| " + " | ".join(str(r[c]) for c in columns) + " |" for r in train]
+    lines += ["", "## Testing", ""]
+    conditions = sorted({r["condition"] for r in tests})
+    states = sorted({r["status"] for r in tests})
+    lines += ["| condition | " + " | ".join(states) + " |", "|---|" + "---|" * len(states)]
+    for condition in conditions:
+        lines.append(f"| {condition} | " + " | ".join(str(sum(r["condition"] == condition and r["status"] == s for r in tests))
+                                                  for s in states) + " |")
+    problems = [r for r in tests if r["status"] in ["failed", "incomplete", "stopped"]]
+    if problems:
+        lines += ["", "Test runs to look at:", ""] + [f"- {r['id']}: {r['status']} {r['error']}".rstrip() for r in problems]
+    path = os.path.join(experiment["folder"], "status.md")
+    os.makedirs(experiment["folder"], exist_ok=True)
+    #written beside it and moved into place, as several runners (a job script's seeds) may write it at once
+    writing = f"{path}.{os.getpid()}.writing"
+    with open(writing, "w") as file:
+        file.write("\n".join(lines) + "\n")
+    os.replace(writing, path)
+    return path
+
+
+# --- verifying ---
+
+def _array_digest(digest, name, value):
+    digest.update(name.encode())
+    digest.update(str((getattr(value, "shape", ()), str(getattr(value, "dtype", type(value))))).encode())
+    digest.update(value.tobytes() if hasattr(value, "tobytes") else repr(value).encode())
+
+
+def content_hash(path):
+    """
+    A checkpoint file's content: a .keras file's model config and weights and an .npz file's arrays (not the times saved inside
+    them), any other file as it is
+    """
+    if path.endswith(".keras"):
+        import h5py
+        digest = hashlib.sha256()
+        with zipfile.ZipFile(path) as archive:
+            digest.update(archive.read("config.json"))
+            with h5py.File(io.BytesIO(archive.read("model.weights.h5")), "r") as weights:
+                def add(name, item):
+                    if isinstance(item, h5py.Dataset):
+                        _array_digest(digest, name, item[()])
+                weights.visititems(add)
+        return digest.hexdigest()
+    if path.endswith(".npz"):
+        import numpy as np
+        digest = hashlib.sha256()
+        with np.load(path, allow_pickle=False) as arrays:
+            for name in sorted(arrays.files):
+                _array_digest(digest, name, arrays[name])
+        return digest.hexdigest()
+    return sha256(path)
+
+
+def load_checkpoint(path):
+    """Load a saved network (raises if it can't be)"""
+    from tensorflow import keras
+    keras.models.load_model(path, compile=False)
+
+
+def verify(experiment, log=print, repo=REPO, loader=load_checkpoint):
+    """
+    After training: every training run is complete and has converged or reached the cap, every agent's checkpoint loads, its code
+    commit and training config are the frozen ones, and every run used the same architecture and devices. Then record every checkpoint
+    file's checksum and mark training complete in the manifest. Returns the problems found (none: verified)
+    """
+    manifest = check_frozen(experiment, repo)
+    folder = experiment["folder"]
+    frozen_config = tc.load(os.path.join(folder, FROZEN_CONFIG)).to_dict()
+    problems, machines, checksums, outcomes = [], {}, {}, {"converged": 0, "capped": 0}
+    for r in [r for r in manifest["runs"] if r["mode"] == "train"]:
+        run_folder = os.path.join(folder, r["id"])
+        state = run_state(folder, r)
+        if state != "complete":
+            problems.append(f"{r['id']}: {state}")
+            continue
+        outcome = learning(run_folder)
+        outcomes[outcome.split(" ")[0]] = outcomes.get(outcome.split(" ")[0], 0) + 1
+        record = read_run_record(run_folder)
+        if record.get("git_commit") != manifest["git_commit"]:
+            problems.append(f"{r['id']}: trained at commit {str(record.get('git_commit'))[:10]}, not the frozen {manifest['git_commit'][:10]}")
+        if record["configuration"].get("training_config") != frozen_config:
+            problems.append(f"{r['id']}: trained with a training config other than the frozen one")
+        machines[r["id"]] = (record["machine"].get("architecture"), tuple(record["machine"].get("gpus") or ()))
+        agents = sorted(glob.glob(os.path.join(run_folder, "checkpoint", "*_agents", r["society"], "agent_*", "")))
+        if not agents:
+            problems.append(f"{r['id']}: no agent checkpoints in checkpoint/")
+        for agent in agents:
+            for network in ["q_model_variables.keras", "target_model_variables.keras"]:
+                try:
+                    loader(os.path.join(agent, network))
+                except Exception as error:
+                    problems.append(f"{r['id']}: {os.path.relpath(os.path.join(agent, network), run_folder)} doesn't load ({error})")
+        checksums[r["id"]] = {os.path.relpath(path, run_folder): content_hash(path)
+                              for path in sorted(glob.glob(os.path.join(run_folder, "checkpoint", "**", "*"), recursive=True))
+                              if os.path.isfile(path)}
+    if len(set(machines.values())) > 1:
+        problems.append(f"runs used different architectures or devices: {sorted(set(machines.values()))}")
+    if problems:
+        for problem in problems:
+            log(f"  {problem}")
+        log(f"Not verified: {len(problems)} problems")
+        return problems
+    manifest["checkpoint_checksums"] = checksums
+    architecture, gpus = next(iter(machines.values()))
+    manifest["training_complete"] = {"verified": datetime.datetime.now().isoformat(timespec="seconds"), **outcomes,
+                                     "architecture": architecture, "gpus": list(gpus)}
+    _write_json(manifest_path(experiment), manifest)
+    log(f"Training complete: {len(checksums)} runs verified ({outcomes['converged']} converged, {outcomes['capped']} capped)")
+    return []
+
+
+# --- Slurm job scripts ---
+
+def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None, partition=None, setup=(), repo=REPO, python=None):
+    """
+    One Slurm script per society in jobs/ (submitted by hand from the experiment folder: sbatch jobs/<society>.sh): its seeds as
+    concurrent job steps, each launched through the runner (so the frozen files and commit are checked and a complete seed skipped).
+    Slurm sends SIGUSR1 ten minutes before the time limit; the script passes it on, and each run stops at the end of its episode
+    with a checkpoint, so resubmitting the script continues the incomplete seeds. Returns the scripts' paths
+    """
+    read_manifest(experiment)
+    hours, minutes, seconds = (int(part) for part in time_limit.split(":"))
+    if hours * 3600 + minutes * 60 + seconds > MAX_JOB_HOURS * 3600:
+        raise FinalRunError(f"--time {time_limit} is over {MAX_JOB_HOURS}:00:00")
+    folder = experiment["folder"]
+    os.makedirs(os.path.join(folder, "jobs", "logs"), exist_ok=True)
+    python = python or sys.executable
+    frozen = os.path.join(folder, FROZEN_EXPERIMENT)
+    paths = []
+    for society in experiment["societies"]:
+        lines = ["#!/bin/bash", f"#SBATCH --job-name={experiment['name']}_{society}", "#SBATCH --nodes=1",
+                 f"#SBATCH --ntasks={len(experiment['seeds'])}", f"#SBATCH --cpus-per-task={cpus_per_task}", f"#SBATCH --time={time_limit}",
+                 "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600"]
+        if account:
+            lines.append(f"#SBATCH --account={account}")
+        if partition:
+            lines.append(f"#SBATCH --partition={partition}")
+        lines += ["", f"# {society}'s training runs, seeds {experiment['seeds']}, as concurrent job steps. Submit from the experiment folder:",
+                  f"#   cd {folder} && sbatch jobs/{society}.sh", "# Resubmitting continues incomplete seeds and skips complete ones.",
+                  "set -u", *setup, f"REPO={repo}", f"PYTHON={python}", f"EXPERIMENT_FILE={frozen}", "",
+                  "# ten minutes before the time limit: ask every run to stop at the end of its episode, after saving a checkpoint",
+                  "trap 'echo \"$(date): time limit near, stopping the runs\"; kill -TERM $(jobs -p) 2>/dev/null' USR1", ""]
+        for seed in experiment["seeds"]:
+            lines.append(f"srun --ntasks=1 --cpus-per-task={cpus_per_task} --exclusive \"$PYTHON\" \"$REPO/run.py\" experiments "
+                         f"\"$EXPERIMENT_FILE\" --only train/{society}/seed_{seed} &")
+        lines += ["", "# wait returns early when the trap runs; wait again for the runs to save and stop", "wait", "wait", ""]
+        path = os.path.join(folder, "jobs", f"{society}.sh")
+        with open(path, "w") as file:
+            file.write("\n".join(lines))
+        os.chmod(path, 0o755)
+        paths.append(path)
+    return paths
+
+
+# --- preflight ---
+
+def _outputs(run_folder):
+    """Every file a run wrote (reports and checkpoint) and its content"""
+    files = {}
+    for sub in ["reports", "checkpoint"]:
+        for path in sorted(glob.glob(os.path.join(run_folder, sub, "**", "*"), recursive=True)):
+            if os.path.isfile(path):
+                files[os.path.relpath(path, run_folder)] = content_hash(path)
+    return files
+
+
+def _differences(a, b):
+    return sorted({name for name in set(a) | set(b) if a.get(name) != b.get(name)})
+
+
+def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
+    """
+    Before the real runs, in a scratch folder (not the experiment's): the training config is the one marked final; the first society
+    with the first seed, trained for a few episodes twice in separate processes, gives identical outputs; a run stopped partway and
+    continued gives the same outputs as one that wasn't; and how long a run and a job may take. Returns (problems, report lines)
+    """
+    problems, lines = [], []
+    config_path = _repo_path(experiment["training_config"])
+    problem = tc.final_problem(config_path)
+    lines.append(f"Training config {experiment['training_config']}: " + ("marked final, unedited" if problem is None else problem))
+    if problem is not None:
+        problems.append(problem)
+    scratch = scratch or os.path.join(os.path.dirname(experiment["folder"]), experiment["name"] + "_preflight",
+                                      datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    os.makedirs(scratch, exist_ok=True)
+    short = tc.load(config_path).with_values({"max_training_episodes": episodes})
+    tc.save(short, os.path.join(scratch, FROZEN_CONFIG))
+    society, seed = experiment["societies"][0], experiment["seeds"][0]
+    template = [r for r in plan(experiment) if r["mode"] == "train" and r["society"] == society and r["seed"] == seed][0]["command"]
+    #without --until-converged, so the run stops at its few episodes; checkpoints often, so a stop partway has one to continue from
+    base = [part for part in template if part not in ["--until-converged"]]
+    i = base.index("--convergence-max-episodes")
+    base = base[:i] + base[i + 2:]
+    base[base.index("--checkpoint-every") + 1] = "5"
+
+    def command(name):
+        return [part.replace("{experiment}/train/" + f"{society}/seed_{seed}", "{experiment}/" + name) for part in base]
+
+    timings = {}
+    for name in ["first", "second"]:
+        start = time.time()
+        result = subprocess.run(expand(command(name), scratch), cwd=REPO, capture_output=True, text=True)
+        timings[name] = time.time() - start
+        if result.returncode != 0:
+            problems.append(f"the {name} run failed: see {os.path.join(scratch, name, LOG_FILE)}")
+    same = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "second")))
+    lines.append(f"Determinism ({society}, seed {seed}, {episodes} episodes, two processes): " +
+                 ("identical outputs" if not same else f"{len(same)} files differ: {same}"))
+    if same:
+        problems.append(f"two runs with the same seed differ: {same}")
+    #stopped partway (SIGTERM once a checkpoint has been saved) and continued
+    process = subprocess.Popen(expand(command("stopped"), scratch), cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    progress = os.path.join(scratch, "stopped", "checkpoint")
+    stopped_at = None
+    while process.poll() is None:
+        saved = glob.glob(os.path.join(progress, "**", "progress.json"), recursive=True)
+        if saved:
+            stopped_at = min(_read_json(path)["episode"] for path in saved)
+            if stopped_at >= 5:
+                process.send_signal(signal.SIGTERM)
+                break
+        time.sleep(0.05)
+    process.wait()
+    state = read_status(os.path.join(scratch, "stopped"))
+    if state != "stopped":
+        problems.append(f"the run to stop partway ended {state} before it could be stopped: raise --preflight-episodes")
+        lines.append(f"Stopping and continuing: not checked (the run ended {state} before it could be stopped)")
+    else:
+        stopped_episode = _last_row(_report(os.path.join(scratch, "stopped")))
+        subprocess.run(expand(command("stopped"), scratch), cwd=REPO, capture_output=True, text=True)
+        differ = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "stopped")))
+        lines.append(f"Stopping and continuing (stopped after episode {(stopped_episode or {}).get('episode')}, continued to {episodes}): "
+                     + ("the same outputs as the uninterrupted run" if not differ else f"{len(differ)} files differ: {differ}"))
+        if differ:
+            problems.append(f"a stopped and continued run differs from an uninterrupted one: {differ}")
+    #time per agent-day, from the uninterrupted run's report
+    report = _report(os.path.join(scratch, "first"))
+    agent_days = 0
+    if report is not None:
+        import pandas as pd
+        frame = pd.read_csv(report)
+        agent_days = float((frame["end_day"] * experiment["train"]["num_agents"]).sum())
+    if agent_days:
+        per_agent_day = timings["first"] / agent_days
+        full = experiment["train"]["days"] * experiment["train"]["num_agents"]
+        cap_hours = per_agent_day * full * experiment["convergence_max_episodes"] / 3600
+        lines.append(f"Timing: {per_agent_day * 1000:.2f} ms per agent-day on {machine()['hostname']} (one run alone, startup included), "
+                     f"so a run reaching the cap of {experiment['convergence_max_episodes']} episodes with every episode full length "
+                     f"({experiment['train']['days']} days, every agent alive) would take up to {cap_hours:.1f} h; early episodes are "
+                     "shorter (agents die), and runs sharing a machine are slower")
+        suggested = min(MAX_JOB_HOURS, max(1, int(cap_hours * 1.25) + 1))
+        lines.append(f"Job --time: {suggested:02d}:00:00 suggested" + (f"; a run may take over {MAX_JOB_HOURS} h, and then continues when the "
+                                                                    "job script is resubmitted" if cap_hours * 1.25 > MAX_JOB_HOURS else ""))
+    lines.append(f"Preflight outputs: {scratch}")
+    for line in lines:
+        log(line)
+    log("Preflight passed" if not problems else f"Preflight found {len(problems)} problems")
+    return problems, lines
+
+
+# --- README ---
+
+def write_readme(experiment, manifest):
+    train = experiment["train"]
+    config = tc.load(os.path.join(experiment["folder"], FROZEN_CONFIG))
+    file = os.path.relpath(experiment["path"], REPO)
+    tests = [test_condition(t) for t in experiment["tests"]]
+    lines = [
+        f"# {experiment['name']}", "",
+        "Generated when the experiment was frozen (src/final_runs.py); see docs/final_training.md for the procedure.", "",
+        "## What was trained", "",
+        f"- Societies: {', '.join(experiment['societies'])} (homogeneous), each with training seeds {experiment['seeds']}: "
+        f"{len(experiment['societies']) * len(experiment['seeds'])} training runs.",
+        f"- Scenario: {train['scenario']}, {train['num_agents']} agents, {train['days']} days, "
+        f"{'seasons' if _yes(train['seasons']) else 'no seasons'}.",
+        f"- Training config: `{FROZEN_CONFIG}` (frozen copy of `{manifest['files'][FROZEN_CONFIG]['source']}`, sha256 "
+        f"{manifest['files'][FROZEN_CONFIG]['sha256'][:16]}...): learning rate {config.learning_rate}, gamma {config.gamma}, epsilon "
+        f"decay {config.epsilon_decay}, target update every {config.target_update_interval} steps, replay buffer "
+        f"{config.max_experiences}, batch {config.batch_size}, {config.hidden_units} hidden units, sanction {config.sanction}.",
+        f"- Training stops when learning has converged (src/convergence.py), or at episode {experiment['convergence_max_episodes']}; "
+        f"checkpoints every {experiment['checkpoint_every']} episodes; {experiment['num_threads']} thread per run.",
+        f"- Tests (after training is verified): {', '.join(tests)}; test seed {experiment['test_seed']}, "
+        f"{experiment['test_episodes']} episodes, norms {'on (' + experiment['norms_module'] + ')' if _yes(experiment['norms']) else 'off'}.",
+        f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + ".",
+        f"- Frozen {manifest['frozen']} on {manifest['machine']['hostname']} ({manifest['machine']['architecture']}, "
+        f"Python {manifest['packages']['python']}, TensorFlow {manifest['packages'].get('tensorflow')}).", "",
+        "## How to", "",
+        f"- Run locally (from the repository): `python run.py experiments {file} --max-workers 8`. Complete runs are skipped, incomplete "
+        "ones continued from their checkpoints; failed ones are retried only with `--retry-failed` (their log kept).",
+        f"- Run on Isambard: `python run.py experiments {file} --job-scripts [--time HH:MM:SS --account A --partition P --setup FILE]`, then "
+        f"from this folder `sbatch jobs/<society>.sh` for each society; resubmit a script to continue its incomplete seeds.",
+        f"- Status: `python run.py experiments {file} --status` writes `status.md`.",
+        f"- Verify, once training is done: `python run.py experiments {file} --verify` (marks training complete; testing waits for it).",
+        f"- Every run's exact command is in `manifest.json` ({{python}}, {{repo}} and {{experiment}} stand for the machine's own).", "",
+        "## Where everything is", "",
+        "- `train/<society>/seed_<s>/`: `run.json` (settings, machine, versions, commit), `status.json`, `run.log`, `checkpoint/` (networks, "
+        "replay buffers, progress), `reports/` (episode reports and the convergence record).",
+        "- `test/<condition>/<society>/train_seed_<s>/`: the same for each test run (agent and episode reports, norms).",
+        "- `analysis/`: analyses of this experiment. `jobs/`: job scripts, their logs (`jobs/logs/`) and the local runner's logs.",
+    ]
+    with open(os.path.join(experiment["folder"], "README.md"), "w") as file:
+        file.write("\n".join(lines) + "\n")
+
+
+# --- command line (python run.py experiments <file> ...) ---
+
+def main(path, args):
+    experiment = load(path)
+    try:
+        if args.freeze:
+            freeze(experiment, allow_dirty=args.allow_dirty)
+            return 0
+        if args.preflight:
+            problems, _ = preflight(experiment, episodes=args.preflight_episodes)
+            return 1 if problems else 0
+        if args.status:
+            path = write_status(experiment)
+            print(open(path).read())
+            return 0
+        if args.verify:
+            return 1 if verify(experiment) else 0
+        if args.job_scripts:
+            setup = []
+            if args.setup:
+                with open(args.setup) as file:
+                    setup = [line.rstrip("\n") for line in file]
+            for script in job_scripts(experiment, args.time, args.cpus_per_task, args.account, args.partition, setup):
+                print(script)
+            return 0
+        if args.list:
+            manifest = read_manifest(experiment)
+            for r in manifest["runs"]:
+                print(" ".join(expand(r["command"], experiment["folder"])))
+            return 0
+        outcomes = run(experiment, args.max_workers, args.phase, args.only, args.retry_failed)
+        return 1 if any(s.startswith("failed") for s in outcomes.values()) else 0
+    except FinalRunError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1

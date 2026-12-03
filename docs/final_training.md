@@ -1,0 +1,88 @@
+# Final training and testing
+
+The final experiments train every society type with fixed seeds on one fixed training config, then test each trained society. One
+experiment file sets everything about them; it is frozen before any run starts, and every run is checked against the frozen copy.
+The code is `src/final_runs.py`; `configs/training/final_harvest.yaml` is the harvest experiment.
+
+## 1. The experiment file
+
+An experiment file has `kind: final_training` and gives the experiment's name, output root, training config, training scenario,
+societies, seeds, stopping rule (`until_converged` with `convergence_max_episodes`), checkpoint frequency, threads, test seed, test
+episodes, norms and test conditions (see the docstring of `src/final_runs.py`). It is refused if:
+
+- a seed list isn't exactly 1–5 (the tuning seeds 101–103 and 201–203 are named), or the test seed was used for tuning (1000, 2000, 3000);
+- a society, scenario or setting is unknown, or a setting doesn't apply (e.g. `groups` outside allotment and capabilities,
+  `season_length` without seasons);
+- the training config isn't marked final by `python -m src.sweep.harvest write-final`, or has been edited since (its header records
+  the SHA-256 of its body).
+
+## 2. Freeze
+
+    python run.py experiments <file> --freeze [--allow-dirty]
+
+Validates the file, then, once: copies it to `<output_root>/<name>/run.yaml` and the training config to `training_config.yaml`, with
+their hashes; records the git commit (refusing uncommitted changes to `src/`, `run.py` or `configs/training/` unless `--allow-dirty`,
+which is recorded), the Python and package versions and the machine; and writes `manifest.json` (every run, its folder and its exact
+command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml` or the
+experiment file differ from the frozen ones. A frozen experiment is never edited: a change is a new experiment, with a new name.
+
+## 3. Preflight
+
+    python run.py experiments <file> --preflight [--preflight-episodes 40]
+
+In a scratch folder (`<output_root>/<name>_preflight/<time>/`, not the experiment): checks the training config is marked final;
+trains the first society with the first seed for a few episodes twice, in separate processes, and checks the outputs (reports, and
+checkpoints by content) are identical; trains it again, stops it partway with SIGTERM, continues it, and checks the outputs match the
+uninterrupted run (or says which files differ); and times it, estimating a run's length at the cap and the job `--time` to ask for.
+
+## 4. Run
+
+Locally:
+
+    python run.py experiments <file> --max-workers 8
+
+runs the manifest's training runs, skipping complete ones and continuing incomplete or stopped ones from their checkpoints. Failed
+runs are retried only with `--retry-failed` (their earlier `run.log` is kept as `run_failed_<time>.log`). When every training run is
+complete, training is verified (step 6) and, if it passes, the test runs start. `--phase train` or `--phase test` runs one phase;
+`--only <run id> ...` runs just those runs. A run asked to stop (SIGTERM or SIGUSR1) stops at the end of its current episode, saves a
+checkpoint and is recorded as stopped; relaunching it continues it.
+
+On Isambard 3:
+
+    python run.py experiments <file> --job-scripts --time 20:00:00 --account <account> --partition <partition> --setup <file>
+    cd <output_root>/<name> && sbatch jobs/<society>.sh        # for each society
+
+writes one Slurm script per society (one node, 5 tasks of 1 CPU, no `--exclusive` for the job), running the society's 5 seeds as
+concurrent `srun --exclusive` steps through the runner, so each step checks the frozen files and skips a complete seed. The setup file's
+lines (e.g. `module load cray-python`, activating the environment) are run first. Slurm sends SIGUSR1 ten minutes before the time
+limit and the script passes it on, so each run saves and stops; resubmitting the script continues the incomplete seeds. A run killed
+without warning on another node counts as incomplete once it has written nothing for an hour.
+
+## 5. Status
+
+    python run.py experiments <file> --status
+
+writes `status.md` from the run folders only (never from Slurm): for each training run its status, episodes, epsilon, whether it
+converged or reached the cap, time used, last update and any error; and the test runs' states by condition.
+
+## 6. Verify
+
+    python run.py experiments <file> --verify
+
+after training: checks every training run is complete and converged or reached the cap, every agent's networks load, each run's commit
+and training config are the frozen ones, and every run used the same architecture and devices; then records every checkpoint file's
+checksum in `manifest.json` and marks training complete. Testing waits for this.
+
+## The experiment folder
+
+    <output_root>/<name>/
+      README.md, run.yaml, training_config.yaml, manifest.json, status.md
+      train/<society>/seed_<s>/                    run.json, status.json, run.log, checkpoint/, reports/
+      test/<condition>/<society>/train_seed_<s>/   run.json, status.json, run.log, reports/
+      analysis/
+      jobs/                                        job scripts, jobs/logs/, jobs/runner_logs/
+
+Every output is in one place: a run given `--run-folder` writes its checkpoint only to its `checkpoint/` and its reports only to its
+`reports/`. Paths in the manifest are relative to the experiment folder, and commands use `{python}`, `{repo}` and `{experiment}` for
+the running machine's, so the folder can be copied between machines (e.g. from Isambard to a laptop) and still be resumed, verified and
+analysed.

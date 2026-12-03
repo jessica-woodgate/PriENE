@@ -181,3 +181,18 @@ def test_a_new_run_still_refuses_an_existing_report(in_tmp_dir):
     train_until(build("basic", checkpoint_path), 1)
     with pytest.raises(FileExistsException):
         build("basic", str(in_tmp_dir / "other") + "/")
+
+
+def test_a_continued_report_keeps_its_earlier_rows_exactly_as_they_were_written(tmp_path):
+    from types import SimpleNamespace
+    from src.society_model import SocietyModel
+    path = str(tmp_path / "report.csv")
+    #as written one row at a time: numbers pandas would write differently if it read and rewrote them (0 as 0.0, 17 digits as 16)
+    text = "episode,mean_loss,variance_health\n1,0,0.054193548387096765\n2,1.5,0.25\n3,2.0,0.5\n"
+    with open(path, "w") as file:
+        file.write(text)
+    SocietyModel._continue_report(SimpleNamespace(episode=3), path, ["episode", "mean_loss", "variance_health"])
+    assert open(path).read() == "episode,mean_loss,variance_health\n1,0,0.054193548387096765\n2,1.5,0.25\n"
+    #with a column the report didn't have, its rows are rewritten with it (empty)
+    SocietyModel._continue_report(SimpleNamespace(episode=2), path, ["episode", "mean_loss", "variance_health", "new"])
+    assert list(pd.read_csv(path).columns) == ["episode", "mean_loss", "variance_health", "new"] and len(pd.read_csv(path)) == 1

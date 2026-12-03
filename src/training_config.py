@@ -5,6 +5,7 @@ values each scenario trains with, and run.py's --training-config swaps in anothe
 src/sweep/). Only these parameters can be set this way; the scenario's own (substrate) parameters are refused.
 """
 from dataclasses import dataclass, asdict, field, fields
+import hashlib
 import json
 import math
 import os
@@ -129,6 +130,40 @@ def load(path):
 def save(config, path):
     with open(path, "w") as file:
         yaml.safe_dump(config.to_dict(), file, sort_keys=False)
+
+#the line python -m src.sweep.harvest write-final puts in the header of the training config it writes, with the SHA-256 of everything
+#after the header (its comment lines): a final config, unedited since it was written
+FINAL_MARKER = "# final sha256: "
+
+def body_hash(text):
+    """SHA-256 of a config file's text after its leading comment lines"""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))
+    return hashlib.sha256("".join(lines[start:]).encode()).hexdigest()
+
+def mark_final(path):
+    """Add FINAL_MARKER, with the hash of the body, as the last line of the header of the config in path"""
+    with open(path) as file:
+        text = file.read()
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))
+    lines.insert(start, f"{FINAL_MARKER}{body_hash(text)}\n")
+    with open(path, "w") as file:
+        file.write("".join(lines))
+
+def final_problem(path):
+    """Why the config in path isn't a final config written by the sweep and unedited since, or None if it is one"""
+    if not os.path.exists(path):
+        return f"{path} doesn't exist"
+    with open(path) as file:
+        text = file.read()
+    marks = [line[len(FINAL_MARKER):].strip() for line in text.splitlines() if line.startswith(FINAL_MARKER)]
+    if not marks:
+        return f"{path} isn't marked final (python -m src.sweep.harvest write-final writes the mark)"
+    if marks[0] != body_hash(text):
+        return f"{path} has been edited since python -m src.sweep.harvest write-final wrote it (its hash no longer matches its mark)"
+    load(path)
+    return None
 
 def config_name(path):
     """

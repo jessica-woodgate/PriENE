@@ -115,9 +115,11 @@ def training_finished(run_folder):
     """
     Whether a training run's folder (run.py --output-root) says its training is done with --until-converged: it has a convergence file
     for every model episode report, and each says converged or stopped at max_episodes. The files are where run.py writes them
-    (data/results/current_run/), or moved up into data/results/ once the run is done
+    (data/results/current_run/, or reports/ in a run folder's own layout, src/output_paths.py), or moved up into data/results/ once the
+    run is done
     """
-    for results in [os.path.join(run_folder, "data", "results", "current_run"), os.path.join(run_folder, "data", "results")]:
+    for results in [os.path.join(run_folder, "reports"), os.path.join(run_folder, "data", "results", "current_run"),
+                    os.path.join(run_folder, "data", "results")]:
         reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv"))
         if reports:
             names = [os.path.basename(report)[len("model_episode_reports_"):-len(".csv")] for report in reports]

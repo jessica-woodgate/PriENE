@@ -20,14 +20,18 @@ TRAINED_CHECKPOINTS_ABS = os.path.abspath(TRAINED_CHECKPOINTS) + "/"
 # mode that changes only the utilitarian agents' reward and mean_reward, not what they do. And again when well-being was
 # rounded before the sanction measures it, so float error no longer gives a false sanction: one step's reward in each
 # scenario changes by 0.4 (and so mean_reward); every other column is unchanged. And again when health and days left to live were
-# rounded whenever they change, so floating point error no longer stops an agent at 0.6 health throwing or keeps one at 0 health alive
+# rounded whenever they change, so floating point error no longer stops an agent at 0.6 health throwing or keeps one at 0 health alive.
+# Remade (3 Dec 2026) for four later changes, each of which accounts for every hash it changed: every draw from a stream of its own
+# (ebb2eb11), other agents observed in id order (79f9d706), no survive reward for an agent that dies on the last day (23ead75e; colours
+# and capabilities), and allotment agents always throwing between allotments (0e78f3fd). With this test's legacy allotments (instant
+# regrowth, fixed allocations) and throwing no longer limited to an allotment, allotment's reports are the same as capabilities'
 REFERENCE_REPORT_HASHES = {
-    "agent_reports_allotment.csv": "86c7e72a2fc9e0b7419363e56e150023667fc29459f188286429582483637ca7",
-    "agent_reports_capabilities.csv": "b13ba293cf9a6e9cc9ca1dc1759573aff8d342c2b070dc1bbac4e286a59acf51",
-    "agent_reports_colours.csv": "4e991f9162120c643e2a5be50e7fccdf2946d9007222514f51cf89f6f1d58eab",
-    "model_episode_reports_allotment.csv": "b2f3f2c19eae33a56fdc18d6c4515960f486ef4a0db5422c6e8b657f67080405",
-    "model_episode_reports_capabilities.csv": "d23d9c7fd21d3bca03961bab7116c6df35465a267f67f253db6d5b0540b16dd3",
-    "model_episode_reports_colours.csv": "810be9e3bd9e81e1c984e945d9158b06862ed2575255e4edd87a1db59f274fa3",
+    "agent_reports_allotment.csv": "61203280f308634206c94c538d5a5a96621863fc6834c177ff4e21acffe440b6",
+    "agent_reports_capabilities.csv": "61203280f308634206c94c538d5a5a96621863fc6834c177ff4e21acffe440b6",
+    "agent_reports_colours.csv": "1e764bb56b175dee60c615acbb0aadde3c9bda63be237cb52333f1c20752fb04",
+    "model_episode_reports_allotment.csv": "6e6792cb4bac1134245ddf528fa98309695b662091b7a90eac512aebd9b2d1dd",
+    "model_episode_reports_capabilities.csv": "6e6792cb4bac1134245ddf528fa98309695b662091b7a90eac512aebd9b2d1dd",
+    "model_episode_reports_colours.csv": "1fc04cf21577eb2435df0d0e0d9da29f70102ba297a67cbc50982c90ec2f2037",
 }
 
 needs_trained_checkpoints = pytest.mark.skipif(not os.path.isdir(TRAINED_CHECKPOINTS), reason="needs the trained 200_days checkpoints")
