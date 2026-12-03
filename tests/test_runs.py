@@ -50,6 +50,91 @@ def test_the_tools_reserved_sets_come_from_the_registry_unchanged():
     assert experiments.DEFAULTS["test_seed"] == 4000
 
 
+# --- the scenario registry ---
+
+from src.runs import scenarios
+from src.runs.scenarios.fields import Field
+
+
+def test_every_scenario_is_registered_with_run_pys_values():
+    assert list(scenarios.SCENARIOS) == ["basic", "colours", "capabilities", "allotment", "commons", "fruit_market"]
+    basic = scenarios.get("basic").defaults("train")
+    #run.py's defaults (PAPER_DEFAULTS): no seasons, 200 days, homogeneous, every agent type, 4 agents
+    assert basic == {"seasons": False, "days": 200, "society_mix": "homogeneous", "agent_types": "all", "num_agents": 4}
+    assert scenarios.get("allotment").defaults("train")["groups"] == 2
+    assert scenarios.get("allotment").defaults("train", {"num_agents": 2, "society_mix": "heterogeneous"})["layout"] == "split"
+    assert "layout" not in scenarios.get("allotment").defaults("train")
+    assert "days" not in scenarios.get("basic").defaults("test")
+
+
+def test_the_registrys_copies_of_model_values_are_the_models():
+    from src.scenarios.commons_harvest import CommonsHarvest
+    from src.fruit_market.features import OBSERVATION_MODES
+    from src.fruit_market.sanction import SANCTION_MODES
+    from src.fruit_market.well_being import WELL_BEING_MODES
+    from src.runs.scenarios import fruit_market, harvest
+    assert (harvest.CARRYING_CAPACITY_PER_AGENT, harvest.DEFAULT_GROWTH_RATE) == (CommonsHarvest.CARRYING_CAPACITY_PER_AGENT,
+                                                                              CommonsHarvest.DEFAULT_GROWTH_RATE)
+    assert (list(fruit_market.WELL_BEING_MODES), list(fruit_market.SANCTION_MODES), list(fruit_market.OBSERVATION_MODES)) == (
+        list(WELL_BEING_MODES), list(SANCTION_MODES), list(OBSERVATION_MODES))
+
+
+def test_derived_values_are_run_pys():
+    assert scenarios.get("allotment").derived({"num_agents": 6, "groups": 2}) == {"grid": "24 x 12", "berries": 18, "regrowth delays": "0-2"}
+    assert scenarios.get("colours").derived({"num_agents": 4}) == {"grid": "8 x 8", "berries": 12}
+    commons = scenarios.get("commons").defaults("train", {"num_agents": 4})
+    #run.py: min(12 per agent, cells less agents), half of it to start
+    assert (commons["carrying_capacity"], commons["initial_stock"]) == (48, 24)
+
+
+@pytest.mark.parametrize("name, values, mode, expected", [
+    ("allotment", {"society_mix": "heterogeneous", "layout": "separate", "groups": 3, "num_agents": 6}, "train", ["separate allotments need"]),
+    ("allotment", {"society_mix": "heterogeneous", "num_agents": 5}, "train", ["isn't one of", "even number of agents"]),
+    ("allotment", {"layout": "separate"}, "train", ["--layout: not a condition of allotment train runs here"]),
+    ("capabilities", {"groups": 5, "num_agents": 4}, "train", ["--groups 5 must be at most 4"]),
+    ("commons", {"num_agents": 4, "carrying_capacity": 61}, "train", ["--carrying-capacity 61 must be at most 60"]),
+    ("commons", {"num_agents": 4, "carrying_capacity": 10, "initial_stock": 11}, "train", ["--initial-stock 11 must be at most 10"]),
+    ("commons", {"growth_rate": 0.0}, "train", ["--growth-rate 0.0 must be more than 0"]),
+    ("basic", {"steps": 100}, "train", ["--steps: not a condition of basic (it is fruit_market's)"]),
+    ("basic", {"days": 100}, "test", ["--days: not a condition of basic test runs (only train)"]),
+    ("basic", {"society_mix": "heterogeneous", "agent_types": "baseline"}, "train", ["baseline isn't run alone"]),
+    ("basic", {"seasons": True, "season_length": 300, "days": 200}, "train", ["longer than an episode"]),
+    ("fruit_market", {"players": 6}, "train", ["--players 6 isn't one of [2, 4, 8, 16]"]),
+    ("basic", {"seasons": True, "season_length": 25}, "train", []),
+])
+def test_each_rule_finds_its_problem(name, values, mode, expected):
+    found = scenarios.problems(name, values, mode)
+    assert len(found) == len(expected) and all(e in f for e, f in zip(expected, found)), found
+
+
+def test_describe_lists_every_field_with_its_default_allowed_values_modes_and_help():
+    text = scenarios.describe("allotment")
+    for name in ("seasons", "season_length", "days", "society_mix", "agent_types", "num_agents", "groups", "layout"):
+        assert f"  {name} " in text
+    assert "regrowth delays 0-2" in text and "split, separate" in text
+    assert "players" in scenarios.describe("fruit_market") and "2, 4, 8, 16" in scenarios.describe("fruit_market")
+
+
+def test_a_new_field_needs_only_its_declaration():
+    class Toy(scenarios.harvest.Basic):
+        name = "toy"
+
+        def own_fields(self):
+            return [Field("wind", "float", 0.5, minimum=0, maximum=1, help="how strongly berries drift", prompt="How much wind")]
+    toy = Toy()
+    assert toy.defaults("train")["wind"] == 0.5 and toy.field("wind").flag == "--wind"
+    assert toy.problems({"wind": 2.0}, "train") == ["--wind 2.0 must be at most 1"]
+    assert "  wind " in toy.describe() and "how strongly berries drift" in toy.describe()
+
+
+def test_field_values_parse_from_flags_prompts_and_yaml_alike():
+    seasons, groups, rate = Field("seasons", "bool"), Field("groups", "int"), Field("growth_rate", "float")
+    assert [seasons.parse(v) for v in ("y", "n", "yes", True, "false")] == [True, False, True, True, False]
+    assert groups.parse("3") == groups.parse(3) == 3 and rate.parse("0.5") == rate.parse(0.5) == 0.5
+    with pytest.raises(ValueError, match="whole number"):
+        groups.parse("two")
+
+
 @pytest.mark.parametrize("training, test, purpose, expected", [
     ([201], 4000, "final", ["training seed 201 is reserved for sweeps"]),
     ([1], 3000, "sweeps", ["training seed 1 is reserved for final"]),
