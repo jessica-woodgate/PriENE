@@ -62,6 +62,7 @@ RUN_FIELDS = [
     Field("norms_module", "str", "rule_based", choices=("rule_based", "bayesian"), modes=("test",), part="outputs",
           applies=lambda v: v.get("norms", True), help="the norms module", prompt="Norms module"),
     Field("render", "bool", False, modes=("test",), part="outputs", help="render the run", prompt="Render"),
+    Field("log", "str", None, part="outputs", key="wandb_project", help="log to this Weights & Biases project"),
     Field("output_root", "str", None, part="folder", help="make the run's own folder in <output_root>/<experiment>/..."),
     Field("experiment", "str", "default", part="folder", help="the first folder under --output-root"),
     Field("run_folder", "str", None, part="folder", help="the run's own folder, named outright (checkpoint/ and reports/ in it)"),

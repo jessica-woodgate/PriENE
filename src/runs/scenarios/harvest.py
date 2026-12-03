@@ -40,6 +40,21 @@ class HarvestScenario(Scenario):
     def own_fields(self):
         return []
 
+    def model_class(self):
+        raise NotImplementedError
+
+    def build_model(self, m):
+        """
+        The scenario's model (src/scenarios/), from named arguments m: society_mix, num_agents, num_start_berries, num_allocations,
+        agent_type, max_width, max_height, max_episodes, max_days, training, checkpoint_path, write_data, track_norms, file_string, seed,
+        norms_module_type, seasons, season_length, allotment_regrowth_delays, mixed_allotments, start_episode, commons_parameters,
+        training_config. Its constructor's own order, as run.py called it
+        """
+        return self.model_class()(m["society_mix"], m["num_agents"], m["num_start_berries"], m["agent_type"], m["max_width"], m["max_height"],
+                                  m["max_episodes"], m["max_days"], m["training"], m["checkpoint_path"], m["write_data"], m["track_norms"],
+                                  m["file_string"], m["seed"], m["norms_module_type"], m["seasons"], m["season_length"],
+                                  m["allotment_regrowth_delays"], start_episode=m["start_episode"], training_config=m["training_config"])
+
     def derived(self, values):
         n = values.get("num_agents", 4)
         width, height = n * self.width_per_agent, n * 2
@@ -62,10 +77,18 @@ class Basic(HarvestScenario):
     name = "basic"
     description = "a grid of berries every agent can forage"
 
+    def model_class(self):
+        from src.scenarios.basic_harvest import BasicHarvest
+        return BasicHarvest
+
 
 class Colours(HarvestScenario):
     name = "colours"
     description = "each agent can forage only the berries of its own colour"
+
+    def model_class(self):
+        from src.scenarios.colours_harvest import ColoursHarvest
+        return ColoursHarvest
 
 
 def _groups(label):
@@ -80,6 +103,14 @@ class Capabilities(HarvestScenario):
     def own_fields(self):
         return [_groups("capabilities")]
 
+    def build_model(self, m):
+        from src.scenarios.capabilities_harvest import CapabilitiesHarvest
+        return CapabilitiesHarvest(m["society_mix"], m["num_agents"], m["num_start_berries"], m["num_allocations"], m["agent_type"],
+                                   m["max_width"], m["max_height"], m["max_episodes"], m["max_days"], m["training"], m["checkpoint_path"],
+                                   m["write_data"], m["track_norms"], m["file_string"], m["seed"], m["norms_module_type"], m["seasons"],
+                                   m["season_length"], m["allotment_regrowth_delays"], start_episode=m["start_episode"],
+                                   training_config=m["training_config"])
+
 
 class Allotment(HarvestScenario):
     name = "allotment"
@@ -92,6 +123,14 @@ class Allotment(HarvestScenario):
                       applies=lambda v: v.get("society_mix") == "heterogeneous",
                       help="how a mixed society shares the allotments: split (both types in each) or separate (each type its own)",
                       prompt="How the two agent types share the allotments")]
+
+    def build_model(self, m):
+        from src.scenarios.allotment_harvest import AllotmentHarvest
+        return AllotmentHarvest(m["society_mix"], m["num_agents"], m["num_start_berries"], m["num_allocations"], m["agent_type"],
+                                m["max_width"], m["max_height"], m["max_episodes"], m["max_days"], m["training"], m["checkpoint_path"],
+                                m["write_data"], m["track_norms"], m["file_string"], m["seed"], m["norms_module_type"], m["seasons"],
+                                m["season_length"], m["allotment_regrowth_delays"], m["mixed_allotments"], start_episode=m["start_episode"],
+                                training_config=m["training_config"])
 
     def derived(self, values):
         from src.scenarios.allotment_harvest import AllotmentHarvest
@@ -124,3 +163,12 @@ class Commons(HarvestScenario):
                   maximum=lambda v: v.get("carrying_capacity"), help="berries the commons starts each episode with",
                   prompt="Berries the commons starts each episode with"),
         ]
+
+    def build_model(self, m):
+        from src.scenarios.commons_harvest import CommonsHarvest
+        commons = m["commons_parameters"]
+        return CommonsHarvest(m["society_mix"], m["num_agents"], commons["carrying_capacity"], commons["growth_rate"], m["agent_type"],
+                              m["max_width"], m["max_height"], m["max_episodes"], m["max_days"], m["training"], m["checkpoint_path"],
+                              m["write_data"], m["track_norms"], m["file_string"], m["seed"], m["norms_module_type"], m["seasons"],
+                              m["season_length"], m["allotment_regrowth_delays"], start_episode=m["start_episode"],
+                              initial_stock=commons["initial_stock"], training_config=m["training_config"])

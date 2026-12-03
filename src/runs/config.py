@@ -79,6 +79,8 @@ class OutputConfig:
     norms: bool = True
     norms_module: str = "rule_based"
     render: bool = False
+    #log to this Weights & Biases project (run.py -l), or None
+    wandb_project: str = None
 
 
 @dataclass(frozen=True)
