@@ -449,6 +449,9 @@ def run_fruit_market(training, seed, log=None, training_config=None):
         training_config = training_config or scenario_config
         checkpoint_path = training_checkpoint_path(fruit_market_checkpoint_name(settings["max_days"], settings["grappling"], settings["well_being"], settings["sanction"],
                                                                                 settings["observation"], seed, society_mix), settings["num_agents"])
+        if run_folder_layout():
+            #the run folder's checkpoint/ holds this run's checkpoint alone (--run-folder)
+            checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(settings["num_agents"])+"_agents/"
         start_episodes = get_continue_training_input(checkpoint_path, agent_types, society_mix,
                                                      {t: fruit_market_file_string(True, settings, society_mix, t) for t in agent_types}, report_prefix="fm_model_episode_reports_")
         #the training config is recorded only when it isn't the scenario's own, so runs trained with other parameters can't share a checkpoint
@@ -632,7 +635,7 @@ def write_data_input(data_type, default=None):
     write_data = get_input(f"Do you want to write {data_type} to file? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], default)
     if write_data == "y":
         write_data = True
-        print(f"{data_type} will be written into data/results/current_run.")
+        print(f"{data_type} will be written into {results_dir().rstrip('/')}.")
     elif write_data == "n":
         write_data = False
     return write_data
@@ -778,8 +781,6 @@ if args.option == "test" or args.option == "train":
     #the training parameters: the scenario's own file in configs/training/, unless --training-config gives another
     training_config = load_training_config(args.training_config) if args.training_config else training_config_for_scenario(scenario)
     if scenario == "fruit_market":
-        if args.run_folder is not None:
-            raise SystemExit("--run-folder is for the harvest scenarios; a Fruit Market run's own folder is made with --output-root")
         #Fruit Market has its own options (see run_fruit_market); none of the harvest scenarios' are asked
         run_fruit_market(training, args.seed, args.log, None if args.training_config is None else training_config)
         raise SystemExit(0)

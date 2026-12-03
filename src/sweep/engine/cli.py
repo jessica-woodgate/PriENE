@@ -106,6 +106,7 @@ def run_one(spec, name, log=print):
 def smoke_spec(environment, folder):
     """The whole pipeline with tiny budgets: 3 configurations x 2 seeds, 30 training episodes, 5 validation episodes"""
     tiny = copy.copy(environment)
+    tiny.training_settings = {**environment.training_settings, **environment.smoke_settings}
     tiny.budget = {"episodes": 30}
     tiny.validation_episodes = 5
     tiny.ranges = {"learning_rate": {"log_uniform": [1.0e-4, 1.0e-3]}, "gamma": [0.9, 0.95], "exploration_episodes": [10, 20],

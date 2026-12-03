@@ -14,7 +14,7 @@ import os
 import numpy as np
 import pandas as pd
 from .spec import load, scenario_report
-from .engine import report
+from .engine import report, selection
 from .runner import read_status, report_frame
 
 MOVING_AVERAGE = 20
@@ -120,23 +120,8 @@ def rank_step_a(sweep, results):
             excluded.append("loss blew up")
         row["excluded"] = "; ".join(excluded)
         rows.append(row)
-    table = pd.DataFrame(rows)
-    eligible = table[(table["excluded"] == "") & table["score"].notna()]
-    if eligible.empty:
-        return table.assign(rank=np.nan, tied_with_best=False)
-    best = eligible.loc[eligible["score"].idxmax()]
-    n = max(int(best["seeds_done"]), 1)
-    def standard_error(row):
-        return math.sqrt((best["sd"] if not np.isnan(best["sd"]) else 0) ** 2 / n + (row["sd"] if not np.isnan(row["sd"]) else 0) ** 2 / n)
-    table["tied_with_best"] = [bool(row["excluded"] == "" and not np.isnan(row["score"]) and best["score"] - row["score"] <= standard_error(row))
-                               for _, row in table.iterrows()]
-    tied = table[table["tied_with_best"]].sort_values(["sd", "never_trades", "convergence_episode", "changes", "hidden_units", "batch_size"],
-                                                      na_position="last")
-    rest = (table[~table["tied_with_best"]].assign(is_excluded=lambda frame: frame["excluded"] != "")
-            .sort_values(["is_excluded", "score"], ascending=[True, False]).drop(columns="is_excluded"))
-    ranked = pd.concat([tied, rest], ignore_index=True)
-    ranked["rank"] = range(1, len(ranked) + 1)
-    return ranked
+    #ranked by the engine's rule set for it (src/sweep/engine/selection.py)
+    return selection.rank_fruit_market_step_a_2026_11(pd.DataFrame(rows))
 
 def rank_step_b(sweep, results):
     """

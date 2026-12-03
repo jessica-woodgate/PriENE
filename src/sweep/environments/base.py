@@ -8,8 +8,9 @@ class Environment:
     #what it is called, and its flag in python run.py sweep
     name = None
     flag = None
-    #its training scenario and fixed settings (run.py's flags for them: train_flags, validate_flags)
+    #its training scenario and fixed settings (run.py's flags for them: train_flags, validate_flags); the smoke run's changes to them
     training_settings = {}
+    smoke_settings = {}
     #c00's learning parameters (the learning part of this training config), and the fixed rewards and sanction parts (src/training_config.py
     #compose; rewards_config None for an environment whose rewards are its own)
     learning_config = None

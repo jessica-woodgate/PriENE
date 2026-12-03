@@ -91,6 +91,28 @@ def test_existing_harvest_rankings_are_reproduced(step):
             assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
 
 
+@pytest.mark.parametrize("pilot", ["pilot_A", "pilot_B"])
+def test_fruit_market_pilot_rankings_are_reproduced_through_the_engines_rule_set(pilot):
+    from src.sweep import spec as fm_spec, summarise
+    saved_path = os.path.join(REPO, "sweeps", "fruit_market", pilot, "ranking.csv")
+    if not os.path.exists(saved_path):
+        pytest.skip(f"needs Fruit Market's {pilot} results (sweeps/fruit_market/{pilot})")
+    import pandas as pd
+    sweep = fm_spec.load(os.path.join(REPO, "configs", "sweeps", f"fruit_market_{pilot}.yaml"))
+    results, _ = summarise.collect(sweep)
+    rule = (sweep.selection or {}).get("rule", "step_a")
+    if rule != "step_a":
+        pytest.skip(f"{pilot} uses rule {rule} (Fruit Market's step B), which isn't the engine's")
+    ranking = summarise.rank_step_a(sweep, results)
+    saved = pd.read_csv(saved_path)
+    assert list(ranking["config_id"]) == list(saved["config_id"])
+    for column in saved.columns:
+        if pd.api.types.is_numeric_dtype(saved[column]) and saved[column].dtype != bool:
+            assert np.allclose(pd.to_numeric(ranking[column], errors="coerce"), saved[column], rtol=1e-9, equal_nan=True), column
+        else:
+            assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
+
+
 def test_refining_harvest_a1s_winner_through_the_shared_rule_gives_a2s_configurations(tmp_path):
     from src.sweep import harvest as hs
     a1 = hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))
@@ -144,6 +166,47 @@ def test_the_harvest_plugin_gives_its_episode_table_and_measures_in_either_layou
         table = metrics.check_episode_table(harvest.episode_table(str(folder)), harvest.primary_metrics)
         assert list(table["episode"]) == [1, 2, 3] and (table["M5_robustness"] == 100).all() and (table["M4_total"] == 40).all()
         assert {"max_action_share", "eat_share", "move_share", "carried", "deaths_with_berries"} <= set(harvest.measures(str(folder)))
+
+
+def fake_fruit_market_validation(folder, players=4, steps=20, episodes=3, grapple=0.1, actions=(0, 1, 2, 3)):
+    """A Fruit Market validation's reports in a run folder's own layout: 2 hungry agent-steps an episode, env reward 5"""
+    import pandas as pd
+    reports = os.path.join(folder, "reports")
+    os.makedirs(reports, exist_ok=True)
+    pd.DataFrame({"episode": range(1, episodes + 1), "end_step": steps, "mean_env_reward": 5.0, "steps_hungry": 2, "total_fruit_eaten": 7,
+                  "total_trades": 1, "grapple_share": grapple, "mean_stamina": 0.9}).to_csv(
+        os.path.join(reports, "fm_model_episode_reports_fruit_market_baseline.csv"), index=False)
+    rows = [actions[i % len(actions)] for i in range(players * steps * episodes)]
+    pd.DataFrame({"action": rows}).to_csv(os.path.join(reports, "fm_agent_reports_fruit_market_baseline.csv"), index=False)
+    with open(os.path.join(folder, "run.json"), "w") as file:
+        json.dump({"configuration": {"num_agents": players}}, file)
+
+
+def test_the_fruit_market_plugin_gives_its_metrics_and_finds_grappling_and_one_action(tmp_path):
+    fruit_market = ENVIRONMENTS["fruit_market"]
+    fake_fruit_market_validation(str(tmp_path / "fine"))
+    table = metrics.check_episode_table(fruit_market.episode_table(str(tmp_path / "fine")), fruit_market.primary_metrics)
+    assert (table["env_reward"] == 5.0).all() and np.allclose(table["not_hungry"], 1 - 2 / (4 * 20))
+    measures = fruit_market.measures(str(tmp_path / "fine"))
+    assert measures["max_action_share"] == pytest.approx(0.25) and degeneracy.reasons(fruit_market, measures, None) == []
+    fake_fruit_market_validation(str(tmp_path / "grapples"), grapple=0.6)
+    assert fruit_market.degenerate(fruit_market.measures(str(tmp_path / "grapples"))) == ["grapples"]
+    #Fruit Market's one-action threshold is its own approved 80%, not the shared 95%
+    fake_fruit_market_validation(str(tmp_path / "one"), actions=(0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+    assert degeneracy.reasons(fruit_market, fruit_market.measures(str(tmp_path / "one")), None) == ["one action"]
+
+
+def test_the_fruit_market_plugin_stops_early_half_way_through_the_greedy_part_below_the_random_policy():
+    import pandas as pd
+    fruit_market = ENVIRONMENTS["fruit_market"]
+    assert [fruit_market.check_episode(e) for e in (150, 210)] == [225, 255]
+    assert ENVIRONMENTS["harvest"].check_episode(1000) == 1500
+    report = pd.DataFrame({"episode": range(1, 226), "mean_env_reward": 30.0, "mean_loss": 0.1})
+    random_reward = fruit_market.random_policy_reward()
+    assert fruit_market.failure(report, 225) is None
+    if random_reward is not None:
+        assert "random policy" in fruit_market.failure(report.assign(mean_env_reward=random_reward - 1), 225)
+    assert "NaN" in fruit_market.failure(report.assign(mean_loss=float("nan")), 225)
 
 
 @pytest.mark.parametrize("kind, expected", [("fine", []), ("never eats", ["never eats"]), ("hoards", ["hoards"])])

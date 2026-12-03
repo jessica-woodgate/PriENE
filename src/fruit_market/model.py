@@ -5,6 +5,7 @@ from .. import seeding
 from ..society_model import SocietyModel, gini
 from ..agent.learning_agent import NORMS_MODULE_TYPES
 from ..harvest_exception import NumAgentsException, UnrecognisedNormsModule, FileExistsException
+from ..output_paths import results_dir
 from . import substrate as fm
 from .agent import FruitMarketAgent
 from .features import (observation, observation_size, compatible, within_radius, hungry_players_nearby, FEATURE_INDEX,
@@ -225,7 +226,7 @@ class FruitMarketModel(SocietyModel):
     def finish_episode(self, collect_data=True):
         if self.track_norms and collect_data:
             if self.norms_module_type == "rule_based":
-                self._append_norm_dict_to_file(self.emerged_norms, "data/results/current_run/"+self.filepath+"_emerged_norms.json")
+                self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")
             else:
                 self._analyse_agent_norms()
         #see HarvestModel.finish_episode: the end of a run always saves a checkpoint, replay buffers before the agents
@@ -274,14 +275,14 @@ class FruitMarketModel(SocietyModel):
     # ── reports ─────────────────────────────────────────────────
 
     def _agent_report_path(self):
-        return "data/results/current_run/fm_agent_reports_"+self.filepath+".csv"
+        return results_dir()+"fm_agent_reports_"+self.filepath+".csv"
 
     def _episode_report_path(self):
-        return "data/results/current_run/fm_model_episode_reports_"+self.filepath+".csv"
+        return results_dir()+"fm_model_episode_reports_"+self.filepath+".csv"
 
     def _init_reporters(self):
         import os
-        os.makedirs("data/results/current_run", exist_ok=True)
+        os.makedirs(results_dir(), exist_ok=True)
         if self.write_data and not self.training:
             if exists(self._agent_report_path()):
                 raise FileExistsException(self._agent_report_path())

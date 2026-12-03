@@ -108,4 +108,5 @@ def run_policy(policy, episodes, seed, folder_name="check"):
     while model.episode <= episodes:
         model.step()
     model.backend.close()
-    return pd.read_csv(f"data/results/current_run/fm_model_episode_reports_check_{policy}.csv")
+    from ..output_paths import results_dir
+    return pd.read_csv(f"{results_dir()}fm_model_episode_reports_check_{policy}.csv")
