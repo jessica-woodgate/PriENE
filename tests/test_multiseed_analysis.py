@@ -1,5 +1,5 @@
 """
-The multi-seed analysis (src/analysis/multiseed_analysis.py) on a synthetic experiment with a known difference: society "kind" gives
+The multi-seed analysis (src/data_handling/multiseed_analysis.py) on a synthetic experiment with a known difference: society "kind" gives
 every agent 2 more berries than "baseline" in every episode, on top of a training-seed effect and a test-episode effect shared by both
 (as when both are tested on the same test episodes). The aggregation levels, the mixed model, the paired tests, consistency, norms,
 learning curves and the report of incomplete runs and mixed machines are checked.
@@ -9,7 +9,7 @@ import os
 import numpy as np
 import pandas as pd
 import pytest
-from src.analysis import multiseed_analysis as msa
+from src.data_handling import multiseed_analysis as msa
 from src.run_record import write_status
 
 SEEDS = [1, 2, 3, 4, 5]

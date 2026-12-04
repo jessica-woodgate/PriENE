@@ -14,8 +14,8 @@ import math
 import os
 import numpy as np
 import pandas as pd
-from ..analysis.multiseed_analysis import episode_metrics
-from ..analysis.run_manifest import learning
+from ..data_handling.multiseed_analysis import episode_metrics
+from ..data_handling.run_manifest import learning
 from ..run_record import _read_json, find_report
 from .engine import report, selection
 from .harvest import (load, training_report, train_state, validation_state, DONE, STOPPED_EARLY, EXPLORATION, _absolute, SweepError,
@@ -45,7 +45,7 @@ def _agent_report(folder):
 
 
 def validation_metrics(folder, max_days):
-    """A validation run's means over its episodes: M1-M5 and deaths (as src/analysis/multiseed_analysis.py), action shares, and the
+    """A validation run's means over its episodes: M1-M5 and deaths (as src/data_handling/multiseed_analysis.py), action shares, and the
     degenerate-policy and sanction measures"""
     episodes = episode_metrics(folder)
     agents = _agent_report(folder)

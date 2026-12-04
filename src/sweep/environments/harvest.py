@@ -2,7 +2,7 @@
 The harvest plug-in (docs/learning_sweep.md §4.1, docs/harvest_sweep.md): basic, 4 agents, 200 days, no seasons, homogeneous baseline
 societies, with the reward ablation's rewards (configs/training/rewards/suggested_s1_penalty10.yaml, fixed).
 
-Metrics, per validation episode, from each agent's last row (src/analysis/multiseed_analysis.py): M4_total (the society's berries, held
+Metrics, per validation episode, from each agent's last row (src/data_handling/multiseed_analysis.py): M4_total (the society's berries, held
 plus eaten) and M5_robustness (the mean number of days the agents live) are primary; M1-M3 are reported.
 Degenerate policies (the approved thresholds): never eats (eat under 1% of actions, or under 1 berry eaten per agent-episode); never moves
 (move under 1%); hoards (more than 3 berries carried on average, or more than 25% of deaths with 2 or more berries in the bag); and the
@@ -14,7 +14,7 @@ import json
 import math
 import os
 import pandas as pd
-from ...analysis.multiseed_analysis import episode_metrics
+from ...data_handling.multiseed_analysis import episode_metrics
 from ..harvest_summary import DEGENERATE, validation_metrics
 from .base import Environment
 

@@ -287,7 +287,7 @@ def collect(spec, step, configurations):
 
 
 def _converged(train_folder):
-    from ...analysis.run_manifest import learning
+    from ...data_handling.run_manifest import learning
     return learning(train_folder).get("learning") == "converged"
 
 

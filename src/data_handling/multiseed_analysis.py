@@ -1,8 +1,8 @@
 """
 Analysis of a multi-seed experiment (src/experiments.py), with the training seed as the unit of replication:
 
-    python -m src.analysis.multiseed_analysis runs/example                         # an experiment's folder
-    python -m src.analysis.multiseed_analysis configs/experiments/example.yaml     # or its file (which also says which runs are missing)
+    python -m src.data_handling.multiseed_analysis runs/example                         # an experiment's folder
+    python -m src.data_handling.multiseed_analysis configs/experiments/example.yaml     # or its file (which also says which runs are missing)
 
 writes into <experiment folder>/analysis/:
     episodes.csv -- one row per society x training seed x test condition x test episode, with every metric (the long table)
