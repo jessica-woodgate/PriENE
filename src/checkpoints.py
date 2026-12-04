@@ -9,9 +9,9 @@ import re
 RUN_OPTIONS = ["current_run", "50_days", "200_days"]
 DEFAULT_CHECKPOINT = "200_days"
 CHECKPOINTS_DIR = "data/model_variables/"
-#results and checkpoints made before multi-seed runs, moved out of the way (data/archive/<date>/results and .../model_variables): read,
-#never written to. The paper's runs (ARCHIVED_RUNS) are read from there
-ARCHIVE_DIR = "data/archive/harvest/2026-11-17/"
+#results and checkpoints made before multi-seed runs, moved out of the way (archive_data/<environment>/<date>/results and
+#.../model_variables): read, never written to. The paper's runs (ARCHIVED_RUNS) are read from there
+ARCHIVE_DIR = "archive_data/harvest/2026-11-17/"
 ARCHIVED_CHECKPOINTS_DIR = ARCHIVE_DIR+"model_variables/"
 ARCHIVED_RESULTS_DIR = ARCHIVE_DIR+"results/"
 ARCHIVED_RUNS = ["50_days", "200_days"]

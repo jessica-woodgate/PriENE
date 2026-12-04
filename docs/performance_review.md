@@ -23,7 +23,7 @@ Where training and testing spend their time, and how to make them faster **witho
 built as `run.py`'s `create_and_run_model` builds it (the same grid, berries and commons parameters) and run as `run_simulation` runs
 it, stopped after a set number of episodes.
 
-- **Testing** loads the paper's agents (`data/archive/harvest/2026-11-17/model_variables/200_days/`), so test episodes last as long as in the
+- **Testing** loads the paper's agents (`archive_data/harvest/2026-11-17/model_variables/200_days/`), so test episodes last as long as in the
   paper's tests. The commons adds an observation feature, so its test uses a checkpoint the harness trains first, whose agents die
   within about 8 days.
 - **Early training** starts from scratch. Agents exploring at random die within about 12 days.

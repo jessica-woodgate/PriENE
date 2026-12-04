@@ -9,5 +9,5 @@ tests/reference_data/outputs/
 /runs/
 #the archived reward ablation's allotment tests with throwing between allotments: agent reports and emerged norms kept locally (too large
 #to push); their episode reports are kept
-/data/archive/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv
-/data/archive/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/allotment_throwbetween_*_emerged_norms.json
+/archive_data/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv
+/archive_data/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/allotment_throwbetween_*_emerged_norms.json
