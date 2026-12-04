@@ -55,36 +55,11 @@ class Harvest(Environment):
 
     def measure_random_policy(self, episodes=200, seed=3000):
         """
-        The random policy's mean reward per agent per episode under the fixed rewards (what a training run's mean_reward is), from a
-        scripted random policy (src/harvest/scripted_decision_module.py) on episodes episodes at the validation seed, scored offline
-        by the reward checks (src/harvest/reward_checks/). Written to the plug-in's data file
+        Not measurable any more: it ran the offline scripted-policy check, removed on 4 Dec 2026. The value it measured (a scripted
+        random policy, every agent, basic, 200 episodes at seed 3000, under the fixed rewards) stays in the plug-in's data file
         """
-        import datetime
-        import yaml
-        from src.harvest.reward_checks.evaluate import returns
-        from src.harvest.reward_checks.rewards import RewardFunction
-        from src.harvest.reward_checks.simulate import simulate
-        from src import training_config as tc
-        settings = self.training_settings
-        log = simulate(settings["scenario"], {i: "random" for i in range(settings["num_agents"])}, episodes, settings["days"],
-                       settings["num_agents"], seed)
-        log.insert(0, "setup", "homogeneous")
-        log.insert(0, "run", "homogeneous_random")
-        log.insert(0, "scenario", settings["scenario"])
-        for column in ["died", "last_day"]:
-            log[column] = log[column].astype(bool)
-        with open(os.path.join(tc.REPO, self.rewards_config)) as file:
-            part = yaml.safe_load(file)
-        reward_function = RewardFunction("fixed", dict(part["rewards"]), dict(part.get("ethics_rewards") or {}), 0.0)
-        totals = returns(log, [reward_function], tc.load(os.path.join(tc.REPO, self.learning_config)).gamma, agent_types=["baseline"])
-        record = {"random_policy_mean_reward": float(totals["total_return"].mean()), "episodes": episodes, "seed": seed,
-                  "rewards": self.rewards_config, "measured": datetime.datetime.now().isoformat(timespec="seconds"),
-                  "how": "a scripted random policy, every agent, basic; mean over agent-episodes of the undiscounted total reward "
-                         "(src/harvest/sweep/plugin.py measure_random_policy)"}
-        os.makedirs(os.path.dirname(self.data_file), exist_ok=True)
-        with open(self.data_file, "w") as file:
-            json.dump(record, file, indent=2)
-        return record
+        raise SystemExit(f"Harvest's random-policy reward was measured by the scripted-policy check, since removed; its value stays in "
+                         f"{os.path.relpath(self.data_file)}")
 
     def random_policy_reward(self):
         if not os.path.exists(self.data_file):

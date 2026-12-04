@@ -1,5 +1,9 @@
 # Reward checks: scripted policies under candidate reward functions
 
+> **Record only (4 Dec 2026).** The scripted-policy check's code (`src/harvest/reward_checks/`, `src/harvest/scripted_decision_module.py`),
+> its candidate reward functions (`configs/rewards/`) and its results (`data/reward_checks/`) were removed; they remain in git history
+> (before commit "Removed the offline scripted-policy check"). This document is kept as the record of how the rewards were chosen.
+
 Step 1 of the reward ablation: before any training, scripted policies (src/harvest/scripted_decision_module.py) are run in the basic scenario and every step's outcome is logged (src/harvest/reward_checks/simulate.py); each candidate reward function (configs/rewards/) is then evaluated offline on those logs, for every agent type (src/harvest/reward_checks/evaluate.py).
 
 ## Discounting

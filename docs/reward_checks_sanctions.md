@@ -1,5 +1,8 @@
 # Reward checks: varying the ethics sanction
 
+> **Record only (4 Dec 2026).** The check's code, reward functions and results were removed (see docs/reward_checks.md); this document is
+> kept as the record of its findings.
+
 The scripted-policy check (docs/reward_checks.md) with every reward function in configs/rewards/ at each sanction 0, 0.1, 0.2, 0.4, 0.8, 1, 2, 5 (the reward functions named <file>_s<sanction>). The scripted policies don't depend on the rewards, so the same logs (basic, 200 validation episodes per set-up) are evaluated afresh for each.
 
 Gamma is 0.95; a reward on day 200 is worth 3.69e-05 of one on the first day.
