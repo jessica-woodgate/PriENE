@@ -5,8 +5,8 @@ folder (entered and recorded), the model (built through the scenario registry), 
 
 Harvest scenarios run in execute, Fruit Market in execute_fruit_market.
 
-Every run works in a run folder of its own (src/run_record.py; docs/data_layout.md), its outputs in reports/ and checkpoint/, its
-description in run_config.yaml and its output in run.log: --run-folder names it; --output-root (and --experiment) put it in
+Every run works in a run folder of its own (src/run_record.py; docs/data_layout.md), its outputs in reports/ and checkpoint/, its record
+in run.json (with its RunConfig, which --config reads to run it again) and its output in run.log: --run-folder names it; --output-root (and --experiment) put it in
 <output-root>/<experiment>/<mode>/<condition>/<seed>/<society>/; a run given neither goes to runs/<environment>/<environment>_adhoc/
 under the current directory, the same way. A complete run stops there (a complete training run continues only if --continue y says so,
 or the prompt does), an incomplete or stopped training run continues from its checkpoint, an incomplete test run restarts with its earlier
@@ -17,8 +17,6 @@ import glob
 import os
 import signal
 import time
-
-import yaml
 
 from src import training_config as tc
 from src.checkpoints import (CheckpointExistsException, checkpoint_in_run_folder, checkpoint_max_days, checkpoint_training_config,
@@ -240,10 +238,8 @@ def enter_run_folder(config, condition, configuration, flags, ask_continue=None)
                               "checkpoint_every": options.checkpoint_every, "num_threads": config.threads, "folder": folder,
                               **({"until_converged": True, "convergence_max_episodes": options.convergence_max_episodes}
                                  if mode == "train" and until_converged else {}),
+                              #the run's description (a RunConfig), which --config reads from run.json to run it again
                               "run_config": config.to_dict()})
-    #the run's description, as --config reads it (a RunConfig)
-    with open(os.path.join(folder, RUN_CONFIG_FILE), "w") as file:
-        yaml.safe_dump(config.to_dict(), file, sort_keys=False)
     write_status(folder, "running")
     return folder
 
@@ -260,7 +256,6 @@ def recorded(config):
     return config.folder.output_root is not None or config.folder.run_folder is not None
 
 
-RUN_CONFIG_FILE = "run_config.yaml"
 in_a_run_folder = naming.in_a_run_folder
 
 

@@ -300,9 +300,19 @@ def _training_config(r, mode, values):
 
 
 def read_run_file(path):
-    """A run's --config file: its mode and field values (from a RunConfig's YAML form)"""
+    """
+    A run's --config: its mode and field values, from a RunConfig in YAML, or from a run that has run (its folder, or its run.json,
+    which records its RunConfig under run_config)
+    """
+    if os.path.isdir(path):
+        path = os.path.join(path, "run.json")
     with open(path) as file:
         nested = yaml.safe_load(file) or {}
+    if os.path.basename(path) == "run.json":
+        #src/run_record.py keeps what the run was given under configuration
+        nested = (nested.get("configuration") or {}).get("run_config")
+        if nested is None:
+            raise SystemExit(f"{path} was recorded before runs recorded their RunConfig: it can't be run again with --config")
     return nested.get("mode"), flatten(nested)
 
 

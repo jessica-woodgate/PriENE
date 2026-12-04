@@ -33,8 +33,7 @@ Each holds:
 
 | File or folder | What |
 |---|---|
-| `run_config.yaml` | the run's description (a RunConfig): `python run.py <mode> --config <it> --yes` runs it again |
-| `run.json` | everything about the run: settings, command, machine, package versions, commit |
+| `run.json` | everything about the run: its description (a RunConfig, under `configuration.run_config`), settings, command, machine, package versions, commit. `python run.py <mode> --config <the run's folder> --yes` runs it again |
 | `status.json` | running, complete, incomplete, stopped or failed |
 | `run.log` | what the run printed |
 | `reports/` | its reports (harvest's named `<mode>_<scenario>_…`, Fruit Market's `fm_…`) |

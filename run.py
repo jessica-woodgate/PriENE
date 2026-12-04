@@ -404,7 +404,7 @@ sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
 sweep.add_argument("--dry-run", action="store_true", help="Only say what would run")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
 sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
-sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig, as each run folder's run_config.yaml keeps it); sweep "
+sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig), or a run's folder or run.json, to run it again; sweep "
                                                    "--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
 sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")
 sweep.add_argument("--smoke", action="store_true", help="The whole pipeline with tiny budgets, in runs/<environment>/<environment>_sweep_smoke/")
@@ -440,7 +440,7 @@ runs.add_argument("--convergence-max-episodes", type=int, default=CONVERGENCE_MA
 described = parser.add_argument_group("described runs", "Give --config, --yes or --preset: the run is resolved from its flags, the file, "
                                       "the preset and the defaults, every problem listed at once, its summary printed, then run (asking "
                                       "only on a terminal without --yes)")
-#--config (a run's YAML, a RunConfig as each run folder's run_config.yaml keeps it) is the sweep group's --config until subcommands separate them (step 8)
+#--config (a run's YAML, a RunConfig, or a run's folder or run.json, which records it) is the sweep group's --config until subcommands separate them (step 8)
 described.add_argument("--yes", action="store_true", help="Never ask: a missing or invalid condition is an error")
 described.add_argument("--preset", default=None, help="Conditions to start from, e.g. paper (run.py's defaults)")
 described.add_argument("--purpose", default=None, help="What the run is for (configs/seeds.yaml): adhoc, final, reward_trials, sweeps, reference")

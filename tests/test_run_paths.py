@@ -25,7 +25,7 @@ def run_py(cwd, args):
 
 
 #a run folder's own record (times, the machine, the directory) is left out
-RECORD = {"run.json", "status.json", "run.log", "run_config.yaml"}
+RECORD = {"run.json", "status.json", "run.log"}
 
 
 def outputs(folder):

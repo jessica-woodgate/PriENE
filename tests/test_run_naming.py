@@ -116,7 +116,9 @@ def test_every_reference_runs_checkpoint_and_reports_are_named_as_they_are():
     assert len(runs) >= 25
     for name, config in runs.items():
         files = hashes[name]
-        checkpoint = f"data/model_variables/trained/{naming.checkpoint_name(config)}/{config.society.num_agents}_agents/"
+        #a direct run's folder (runs/harvest/harvest_adhoc/<mode>/<condition>/<seed>/<society>/), named from its condition
+        checkpoint = (f"runs/harvest/harvest_adhoc/train/{naming.condition(config)}/seed_42/{config.society.agent_types}/checkpoint/"
+                      f"{config.society.num_agents}_agents/")
         assert any(path.startswith(checkpoint) for path in files), (name, checkpoint)
         train_report = f"model_episode_reports_{naming.file_string(config, config.society.agent_types)}.csv"
         assert any(path.endswith("/" + train_report) for path in files), (name, train_report)

@@ -2,8 +2,8 @@
 Interactive runs, and every run's summary (docs/run_interface.md §2.5, §2.8): prompts generated from the fields (only for fields that
 apply given earlier answers, with each default and the allowed values, each answer checked at once), then the summary of every condition
 with where it came from, the derived values, the seeds and their purposes, the training config, the checkpoint, the run folder, the
-commit and what the run will do; then confirmation and the equivalent command. The resolved YAML is saved with the run, in its run
-folder's run_config.yaml (src/run_interface/execute.py).
+commit and what the run will do; then confirmation and the equivalent command. The resolved RunConfig is recorded with the run, in its
+run folder's run.json (src/run_interface/execute.py), from which --config runs it again.
 """
 import os
 import shlex
@@ -139,8 +139,7 @@ def session(mode, flags=None, file_values=None, preset="paper", read=input, writ
         return resolution
     config = resolution.config
     folder = naming.run_folder(naming.in_a_run_folder(config), config.society.agent_types, naming.config_name(config))
-    path = os.path.join(folder, "run_config.yaml")
-    write(f"Saved with the run: {path}")
-    write(f"Same run: python run.py {mode} --config {path} --yes")
+    write(f"Recorded with the run: {os.path.join(folder, 'run.json')}")
+    write(f"Same run: python run.py {mode} --config {folder} --yes")
     write(f"     or: {command(resolution)}")
     return resolution

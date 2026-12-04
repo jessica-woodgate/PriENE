@@ -161,7 +161,10 @@ def test_a_run_given_every_flag_runs_in_its_own_folder_records_itself_and_is_rel
     assert "--output-root" in record["command"]
     assert os.path.exists(os.path.join(folder, "run.log"))
     assert os.path.exists(f"{folder}/checkpoint/4_agents/maximin/agent_0/q_model_variables.keras")
-    assert os.path.exists(os.path.join(folder, "run_config.yaml"))
+    #its folder is a --config: the run it records
+    from src.run_interface import resolve as rs
+    mode, values = rs.read_run_file(folder)
+    assert mode == "train" and values["seed"] == 3 and values["scenario"] == "colours" and not os.path.exists(f"{folder}/run_config.yaml")
     # relaunching a complete run does nothing
     before = os.path.getmtime(f"{folder}/checkpoint/4_agents/maximin/agent_0/progress.json")
     again = run_py(train_args(root, short_config))

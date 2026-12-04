@@ -13,7 +13,7 @@ Allotment regrowth delays have no prompt, so they are run directly (see DIRECT_R
 Each run is in a temporary directory of its own (run.py writes to relative paths: each run's own folder in runs/, docs/data_layout.md;
 the direct runs write to data/); every file written under runs/ and data/ is hashed: CSVs and JSONs as they are, checkpoints (.keras
 zips) by their model config and weights, since their metadata records the time saved. A run folder's own record (run.json, status.json,
-run.log, run_config.yaml) isn't: it records times, the machine and the directory.
+run.log) isn't: it records times, the machine and the directory.
 """
 import argparse
 import csv
@@ -89,7 +89,7 @@ def test_step(scenario, seasons, mix, agent_type, checkpoint, norms="rule_based"
 #a test step's checkpoint answer: the folder of its run's training run (found when the step runs)
 TRAINED = "{trained}"
 #a run folder's own record, not hashed (it records times, the machine and the directory)
-RUN_RECORD_FILES = {"run.json", "status.json", "run.log", "run_config.yaml"}
+RUN_RECORD_FILES = {"run.json", "status.json", "run.log"}
 
 
 def build_runs():
