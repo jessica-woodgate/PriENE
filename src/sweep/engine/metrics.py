@@ -17,9 +17,6 @@ import pandas as pd
 from ...run_record import find_report
 from . import SweepError
 
-STANDARD_MEASURES = ["max_action_share", "loss_nonfinite", "final_loss", "training_episodes", "converged"]
-
-
 def training_report(folder):
     """A training run's episode report so far (None before it has one)"""
     path = find_report(folder, "model_episode_reports_") or find_report(folder, "fm_model_episode_reports_")

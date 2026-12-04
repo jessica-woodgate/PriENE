@@ -280,9 +280,6 @@ def collect(spec, step, configurations):
                "changes": changes(environment, run.values), "stopped": state == STOPPED_EARLY,
                **metrics.training_measures(run.train_folder, final, converged)}
         row["episodes"] = row.pop("training_episodes")
-        report = metrics.training_report(run.train_folder)
-        if report is not None:
-            row["final_reward"] = report.tail(final)["mean_reward"].mean()
         row["validation"] = validation_state(run)
         row["validated"] = row["validation"] == DONE
         if row["validated"]:
@@ -307,7 +304,7 @@ def _converged(train_folder):
 def rank_step(spec, results, reference):
     environment = spec["environment"]
     scored = selection.scores(results, environment.primary_metrics, reference)
-    return scored, selection.rank(scored, "learning_sweep", carried=PARAMETERS, means=environment.primary_metrics)
+    return scored, selection.rank(scored, carried=PARAMETERS, means=environment.primary_metrics)
 
 
 def summarise_step(spec, step, configurations, reference, plots=True):

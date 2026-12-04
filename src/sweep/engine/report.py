@@ -1,4 +1,4 @@
-"""Summaries' tables, as every sweep summary writes them (the engine's, harvest's steps and Fruit Market's)"""
+"""Summaries' tables, as the sweep's summaries write them"""
 import math
 
 
