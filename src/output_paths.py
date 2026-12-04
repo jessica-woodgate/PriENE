@@ -1,9 +1,10 @@
 """
 Where a run writes its reports and checkpoints, relative to the folder it runs in.
 
-By default reports go to data/results/current_run/ and training checkpoints to data/model_variables/trained/<name>/ (see
-src/checkpoints.py). A run given run.py's --run-folder (the final experiments, src/final_runs.py) uses its folder's own layout instead:
-reports/ and checkpoint/. Paths are read when they are used (results_dir()), so a run switches layout once, before its model is built.
+Every run through run.py works in a run folder of its own (src/run_interface/execute.py, docs/data_layout.md) and uses its layout:
+reports/ and checkpoint/. A model built directly (as the tests and benchmarks do) writes, by default, reports to data/results/current_run/
+and training checkpoints to data/model_variables/trained/<name>/ (see src/checkpoints.py), relative to the folder it runs in. Paths are
+read when they are used (results_dir()), so a run switches layout once, before its model is built.
 """
 RESULTS_DIR = "data/results/current_run/"
 RUN_FOLDER_RESULTS_DIR = "reports/"

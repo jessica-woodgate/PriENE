@@ -3,12 +3,14 @@ Running a run (docs/run_interface.md §2.10): execute(config) does everything ru
 and nothing else (no module state read from run.py): the training config and its name, the checkpoint (prepared, or continued), the run
 folder (entered and recorded), the model (built through the scenario registry), the run loop, convergence, and stopping on a signal.
 
-Harvest scenarios run here; Fruit Market keeps run.py's own flow until docs/run_interface.md §8 step 7.
+Harvest scenarios run in execute, Fruit Market in execute_fruit_market.
 
-The run loop, the stop handling and the run-folder handling are run.py's, moved:
-    a recorded run (--output-root or --run-folder) works in its own folder (src/run_record.py), its output in run.log; a complete run
-    stops there, an incomplete or stopped training run continues from its checkpoint, an incomplete test run restarts with its earlier
-    outputs moved aside; SIGTERM or SIGUSR1 stop a training run at the end of its episode (with a checkpoint) and a test run at once.
+Every run works in a run folder of its own (src/run_record.py; docs/data_layout.md), its outputs in reports/ and checkpoint/, its
+description in run_config.yaml and its output in run.log: --run-folder names it; --output-root (and --experiment) put it in
+<output-root>/<experiment>/<mode>/<condition>/<seed>/<society>/; a run given neither goes to runs/<environment>/<environment>_adhoc/
+under the current directory, the same way. A complete run stops there (a complete training run continues only if --continue y says so,
+or the prompt does), an incomplete or stopped training run continues from its checkpoint, an incomplete test run restarts with its earlier
+outputs moved aside; SIGTERM or SIGUSR1 stop a training run at the end of its episode (with a checkpoint) and a test run at once.
 """
 import datetime
 import glob
@@ -16,10 +18,12 @@ import os
 import signal
 import time
 
+import yaml
+
 from src import training_config as tc
 from src.checkpoints import (CheckpointExistsException, checkpoint_in_run_folder, checkpoint_max_days, checkpoint_training_config,
                              finished_episode, loading_checkpoint_path, prepare_training_checkpoints, record_agent_types,
-                             resolve_checkpoint, society_checkpoint_path, training_checkpoint_path, training_folder)
+                             resolve_checkpoint, society_checkpoint_path, training_folder)
 from src.convergence import CONVERGENCE_PREFIX, ConvergenceMonitor, training_finished
 from src.output_paths import RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR, results_dir, run_folder_layout, use_run_folder_layout
 from src.run_record import log_to_folder, read_status, write_run_record, write_status
@@ -176,7 +180,7 @@ def _mixed_allotments(config):
 
 # --- the run folder ---
 
-def enter_run_folder(config, condition, configuration, flags):
+def enter_run_folder(config, condition, configuration, flags, ask_continue=None):
     """
     With --output-root or --run-folder, work in the run's own folder (src/run_record.py) and record the run there: everything the run
     writes lands in it, and its output is logged to run.log. A complete run stops here (relaunching it does nothing); an incomplete or
@@ -198,6 +202,18 @@ def enter_run_folder(config, condition, configuration, flags):
         #a training run that stopped when exploration decayed (or before converging) trains on from its checkpoint until converged
         print(f"{folder} is complete, but its learning hasn't converged: continuing it from its checkpoint until it has.")
         flags["continue_run"] = True
+    elif (status == "complete" and mode == "train" and config.folder.experiment.endswith("_" + naming.ADHOC)
+          and _continue_complete(folder, flags, ask_continue)):
+        #a complete direct training run (no experiment) trains on from its checkpoint only when asked to (--continue y, or the prompt)
+        flags["continue_run"] = True
+    elif status == "complete" and mode == "test" and config.folder.experiment.endswith("_" + naming.ADHOC):
+        #a direct test run (no experiment) is run again when asked again, e.g. with other norms: its earlier outputs moved aside
+        earlier = f"earlier_{len(glob.glob('earlier_*')) + 1}"
+        os.makedirs(earlier)
+        for output in [RUN_FOLDER_RESULTS_DIR.rstrip("/")]:
+            if os.path.isdir(output):
+                os.replace(output, os.path.join(earlier, output))
+        print(f"{folder} is complete: running it again; its earlier outputs are in {earlier}/.")
     elif status == "complete":
         print(f"{folder} is complete: nothing to do.")
         raise SystemExit(0)
@@ -225,12 +241,27 @@ def enter_run_folder(config, condition, configuration, flags):
                               **({"until_converged": True, "convergence_max_episodes": options.convergence_max_episodes}
                                  if mode == "train" and until_converged else {}),
                               "run_config": config.to_dict()})
+    #the run's description, as --config reads it (a RunConfig)
+    with open(os.path.join(folder, RUN_CONFIG_FILE), "w") as file:
+        yaml.safe_dump(config.to_dict(), file, sort_keys=False)
     write_status(folder, "running")
     return folder
 
 
+def _continue_complete(folder, flags, ask_continue):
+    """Whether a complete training run is continued: --continue says, else the prompt (ask_continue), else not"""
+    prompt = f"The training run in {folder} is complete. Do you want to continue it, training on from its checkpoint (stopped after episode)? (y, n): "
+    if flags.get("continue_run") is not None:
+        return bool(flags["continue_run"])
+    return bool(ask_continue(prompt)) if ask_continue is not None else False
+
+
 def recorded(config):
     return config.folder.output_root is not None or config.folder.run_folder is not None
+
+
+RUN_CONFIG_FILE = "run_config.yaml"
+in_a_run_folder = naming.in_a_run_folder
 
 
 def run_recorded(config, run, stop):
@@ -342,8 +373,6 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         return
     scenario = scenarios.get("fruit_market")
     training = config.mode == "train"
-    if config.folder.run_folder is not None:
-        use_run_folder_layout()
     set_threads(config.threads)
     mix, agent_type = config.society.mix, config.society.agent_types
     agent_types = agent_types_to_run(mix) if agent_type == "all" else [agent_type]
@@ -366,20 +395,15 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         else:
             training_config = tc.TrainingConfig(**settings["training_config"]) if "training_config" in settings else scenario_config
     flags = {"continue_run": config.training_options.continue_run}
-    if recorded(config):
-        enter_run_folder(config, naming.fruit_market_file_string(False, settings, mix, "x")[:-len("_x")],
-                         {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
-                          "write_data": config.outputs.write_data, "max_episodes": max_episodes,
-                          "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags)
+    enter_run_folder(config, naming.fruit_market_file_string(False, settings, mix, "x")[:-len("_x")],
+                     {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
+                      "write_data": config.outputs.write_data, "max_episodes": max_episodes,
+                      "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags, ask_continue)
     start_episodes = {}
     track_norms, norms_module_type = False, "rule_based"
     if training:
-        checkpoint_path = training_checkpoint_path(naming.fruit_market_checkpoint_name(
-            settings["max_days"], settings["grappling"], settings["well_being"], settings["sanction"], settings["observation"],
-            config.seeds.training, mix), settings["num_agents"])
-        if run_folder_layout():
-            #the run folder's checkpoint/ holds this run's checkpoint alone (--run-folder)
-            checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(settings["num_agents"])+"_agents/"
+        #the run folder's checkpoint/ holds this run's checkpoint alone
+        checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(settings["num_agents"])+"_agents/"
         start_episodes = continued_episodes(checkpoint_path, agent_types, mix,
                                             {t: naming.fruit_market_file_string(True, settings, mix, t) for t in agent_types}, flags,
                                             ask_continue, report_prefix="fm_model_episode_reports_")
@@ -424,13 +448,13 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
     folder (None: --continue must say); ask_days(): a test run's days when neither its checkpoint's name nor its settings say (None: an
     error)
     """
+    config = in_a_run_folder(config)
+    #before any model is built, so every report and checkpoint path is the run folder's own
+    use_run_folder_layout()
     if config.scenario.name == "fruit_market":
         return execute_fruit_market(config, checkpoint, ask_continue)
     scenario = scenarios.get(config.scenario.name)
     training = config.mode == "train"
-    if config.folder.run_folder is not None:
-        #before any model is built, so every report and checkpoint path is the run folder's own
-        use_run_folder_layout()
     set_threads(config.threads)
     num_agents = config.society.num_agents
     num_allocations = _groups(config)
@@ -443,13 +467,8 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
     if training:
         max_days = config.episodes.days
         training_config, config_name = training_config_of(config)
-        delays = naming.default_regrowth_delays(num_allocations) if config.scenario.name == "allotment" else None
-        checkpoint_path = training_checkpoint_path(naming.training_checkpoint_name(
-            config.scenario.name, seasons, season_length, num_allocations, delays, max_days, config.seeds.training, config.society.mix,
-            mixed_allotments, commons_parameters, config_name), num_agents)
-        if run_folder_layout():
-            #the run folder's checkpoint/ holds this run's checkpoint alone; its settings are in run.json and checkpoint's settings.json
-            checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(num_agents)+"_agents/"
+        #the run folder's checkpoint/ holds this run's checkpoint alone; its settings are in run.json and checkpoint's settings.json
+        checkpoint_path = RUN_FOLDER_CHECKPOINT_DIR+str(num_agents)+"_agents/"
         max_episodes = 0
     else:
         root, name = checkpoint or checkpoint_root(config)
@@ -463,15 +482,14 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
         max_episodes = config.episodes.test_episodes or DEFAULT_TEST_EPISODES
     write_data = config.outputs.write_data
     agent_type = config.society.agent_types
-    if recorded(config):
-        condition = naming.harvest_condition(config.scenario.name, seasons, season_length, num_allocations, mixed_allotments,
-                                             config.society.mix, num_agents, max_days, commons_parameters, config_name)
-        enter_run_folder(config, condition,
-                         {"scenario": config.scenario.name, "seasons": seasons, "season_length": season_length if seasons else None,
-                          "max_days": max_days, "society_mix": config.society.mix, "agent_type": agent_type, "num_agents": num_agents,
-                          "num_allocations": num_allocations, "mixed_allotments": mixed_allotments, "commons_parameters": commons_parameters,
-                          "write_data": write_data, "max_episodes": max_episodes, "checkpoint": None if training else checkpoint_path,
-                          "training_config": training_config.to_dict()}, flags)
+    condition = naming.harvest_condition(config.scenario.name, seasons, season_length, num_allocations, mixed_allotments,
+                                         config.society.mix, num_agents, max_days, commons_parameters, config_name)
+    enter_run_folder(config, condition,
+                     {"scenario": config.scenario.name, "seasons": seasons, "season_length": season_length if seasons else None,
+                      "max_days": max_days, "society_mix": config.society.mix, "agent_type": agent_type, "num_agents": num_agents,
+                      "num_allocations": num_allocations, "mixed_allotments": mixed_allotments, "commons_parameters": commons_parameters,
+                      "write_data": write_data, "max_episodes": max_episodes, "checkpoint": None if training else checkpoint_path,
+                      "training_config": training_config.to_dict()}, flags, ask_continue)
     start_episodes = {}
     if training:
         training_types = agent_types_to_run(config.society.mix) if agent_type == "all" else [agent_type]

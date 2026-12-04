@@ -184,6 +184,28 @@ def condition(config, config_name=None):
                              h["num_agents"], h["max_days"], h["commons_parameters"], config_name)
 
 
+ADHOC = "adhoc"
+
+
+def environment_of(scenario_name):
+    """The environment a scenario belongs to: fruit_market, or harvest (its five scenarios)"""
+    return "fruit_market" if scenario_name == "fruit_market" else "harvest"
+
+
+def in_a_run_folder(config):
+    """
+    The config with its run folder (docs/data_layout.md): as given (--run-folder, or --output-root and --experiment), else
+    runs/<environment>/<environment>_adhoc/ under the current directory
+    """
+    import dataclasses
+    if config.folder.run_folder is not None or config.folder.output_root is not None:
+        return config
+    environment = environment_of(config.scenario.name)
+    folder = dataclasses.replace(config.folder, output_root=os.path.abspath(os.path.join("runs", environment)),
+                                 experiment=f"{environment}_{ADHOC}")
+    return dataclasses.replace(config, folder=folder)
+
+
 def run_folder(config, agent_type, config_name=None):
     """A run's own folder: the one named outright (--run-folder), or <output_root>/<experiment>/<mode>/<condition>/<seed label>/<type>"""
     from src.run_record import run_folder as folder_of

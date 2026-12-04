@@ -1,3 +1,4 @@
+import pytest
 from src.harvest.model import HarvestModel
 from src.harvest.scenarios.basic_harvest import BasicHarvest
 from src.harvest.scenarios.colours_harvest import ColoursHarvest
@@ -18,6 +19,15 @@ AGENT_TYPES = [
 ]
 
 SCENARIOS = ["basic", "colours", "allotment", "capabilities"]
+
+
+@pytest.fixture(autouse=True)
+def default_output_layout():
+    """A run through run.py switches this process to a run folder's layout (src/output_paths.py); every test starts and ends without it"""
+    from src import output_paths
+    output_paths.use_run_folder_layout(False)
+    yield
+    output_paths.use_run_folder_layout(False)
 # scenarios with berry allocations, which take seasons
 TEST_SCENARIOS = ["colours", "allotment", "capabilities"]
 

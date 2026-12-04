@@ -2,18 +2,14 @@
 Interactive runs, and every run's summary (docs/run_interface.md §2.5, §2.8): prompts generated from the fields (only for fields that
 apply given earlier answers, with each default and the allowed values, each answer checked at once), then the summary of every condition
 with where it came from, the derived values, the seeds and their purposes, the training config, the checkpoint, the run folder, the
-commit and what the run will do; then confirmation, the resolved YAML saved in runs/configs/ and the equivalent command.
+commit and what the run will do; then confirmation and the equivalent command. The resolved YAML is saved with the run, in its run
+folder's run_config.yaml (src/run_interface/execute.py).
 """
-import datetime
 import os
 import shlex
 
-import yaml
-
 from . import naming, scenarios
-from .resolve import REPO, RUN_FIELDS, resolve
-
-CONFIGS = os.path.join(REPO, "runs", "configs")
+from .resolve import RUN_FIELDS, resolve
 
 
 def _rule_problems(f, value, values, mode):
@@ -60,6 +56,7 @@ def will(config):
     from src.convergence import training_finished
     from src.run_record import read_status
     agent = config.society.agent_types
+    config = naming.in_a_run_folder(config)
     folder = naming.run_folder(config, agent, naming.config_name(config))
     if folder is not None and os.path.isdir(folder):
         status = read_status(folder)
@@ -100,10 +97,8 @@ def summary(resolution, commit=None):
         lines.append(f"  {'training config':<26}" + "; ".join(f"{p} (sha256 {h[:12]}…)" for p, h in config.training.hashes.items()))
     if values.get("_checkpoint_path"):
         lines.append(f"  {'checkpoint':<26}{values['_checkpoint_path']}")
-    elif config.mode == "train" and config.folder.run_folder is None and config.folder.output_root is None:
-        lines.append(f"  {'checkpoint':<26}data/model_variables/trained/{naming.checkpoint_name(config, naming.config_name(config))}/")
-    folder = naming.run_folder(config, config.society.agent_types, naming.config_name(config))
-    lines.append(f"  {'run folder':<26}{folder if folder else 'none (data/results/current_run/)'}")
+    folder = naming.run_folder(naming.in_a_run_folder(config), config.society.agent_types, naming.config_name(config))
+    lines.append(f"  {'run folder':<26}{os.path.relpath(folder) if folder.startswith(os.getcwd()) else folder}")
     if commit:
         lines.append(f"  {'code':<26}commit {commit[:10]}")
     for warning in resolution.warnings:
@@ -126,21 +121,10 @@ def command(resolution):
     return shlex.join(parts + ["--yes"])
 
 
-def save(resolution, folder=CONFIGS, now=None):
-    """The resolved run's YAML in runs/configs/<mode>_<scenario>_<time>.yaml; returns its path"""
-    config = resolution.config
-    os.makedirs(folder, exist_ok=True)
-    stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
-    path = os.path.join(folder, f"{config.mode}_{config.scenario.name}_{stamp}.yaml")
-    with open(path, "w") as file:
-        yaml.safe_dump(config.to_dict(), file, sort_keys=False)
-    return path
-
-
-def session(mode, flags=None, file_values=None, preset="paper", read=input, write=print, folder=CONFIGS):
+def session(mode, flags=None, file_values=None, preset="paper", read=input, write=print):
     """
-    An interactive session: prompts for what isn't given, the summary, confirmation, then the saved YAML and the equivalent command.
-    Returns the resolution (its config None if there were problems or the run wasn't confirmed)
+    An interactive session: prompts for what isn't given, the summary, confirmation, then where the run's YAML will be and the equivalent
+    command. Returns the resolution (its config None if there were problems or the run wasn't confirmed)
     """
     resolution = resolve(mode, flags, file_values, preset=preset, ask=asker(read, write, mode))
     if resolution.problems:
@@ -153,8 +137,10 @@ def session(mode, flags=None, file_values=None, preset="paper", read=input, writ
     if read("Run this? [Y/n] ").strip().lower() not in ("", "y", "yes"):
         resolution.config = None
         return resolution
-    path = save(resolution, folder)
-    write(f"Saved: {os.path.relpath(path, REPO)}")
-    write(f"Same run: python run.py {mode} --config {os.path.relpath(path, REPO)} --yes")
+    config = resolution.config
+    folder = naming.run_folder(naming.in_a_run_folder(config), config.society.agent_types, naming.config_name(config))
+    path = os.path.join(folder, "run_config.yaml")
+    write(f"Saved with the run: {path}")
+    write(f"Same run: python run.py {mode} --config {path} --yes")
     write(f"     or: {command(resolution)}")
     return resolution

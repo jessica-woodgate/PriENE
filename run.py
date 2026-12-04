@@ -13,9 +13,10 @@ from src.run_interface.config import (RunConfig, ScenarioConfig, SocietyConfig, 
                              OutputConfig, FolderConfig, TrainingOptions)
 from src.run_interface.execute import execute
 from src.convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES
-from src.output_paths import results_dir, use_run_folder_layout
+from src.output_paths import RUN_FOLDER_RESULTS_DIR, use_run_folder_layout
 import pandas as pd
 import argparse
+import glob
 
 PRINCIPLES = ["baseline", "utilitarian", "maximin", "egalitarian"]
 AGGREGATIONS = ["average", "majoritarian", "optimist", "veto"]
@@ -49,6 +50,21 @@ REMOVED_OPTIONS = {
     "--throw-between-allotments": "allotment agents can always throw berries to agents in other allotments",
 }
 
+def graphs_folder(run_name, condition):
+    """Where graphs of a run are written: runs/harvest/harvest_graphs/<run>/<condition>/ under the current directory, ending in /"""
+    folder = os.path.join("runs", "harvest", "harvest_graphs", run_name, condition)
+    os.makedirs(folder, exist_ok=True)
+    return folder + "/"
+
+def latest_test_report(file_scenario, agent_type, num_agents):
+    """The agent report of agent_type's latest direct test run of file_scenario with num_agents agents (runs/harvest/harvest_adhoc/test/)"""
+    pattern = os.path.join("runs", "harvest", "harvest_adhoc", "test", f"*_{num_agents}agents*", "*", "*", "reports",
+                           f"agent_reports_{file_scenario}_{agent_type}.csv")
+    found = sorted(glob.glob(pattern), key=os.path.getmtime)
+    if not found:
+        raise SystemExit(f"No test run of {agent_type} in {file_scenario} with {num_agents} agents in runs/harvest/harvest_adhoc/test/")
+    return found[-1]
+
 def generate_paper_graphs(scenario):
     """
     takes data files and generates graphs displayed in the paper
@@ -57,7 +73,7 @@ def generate_paper_graphs(scenario):
     """
     run_name = "200_days"
     num_agents = 4
-    writing_filepath = "data/results/current_run/"
+    writing_filepath = graphs_folder("paper", scenario)
     data_analysis = DataAnalysis(num_agents, writing_filepath)
     #the paper's results are in the archive (read, never written to)
     agents_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/agent_end_episode_df_"
@@ -77,22 +93,21 @@ def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_reg
     a mixed society has no baseline-only run, so its graphs compare the other agent types
     process_norms -- whether the run wrote rule-based norms (<file>_emerged_norms.json) to analyse
     """
-    writing_filepath = "data/results/current_run/"
     file_scenario = scenario_file_string(scenario, seasons, allotment_regrowth_delays, mixed_allotments, society_mix)
-    if run_name == "current_run":
-        norms_filepath = "data/results/"+run_name+"/"+file_scenario+"_"
-    else:
-        #the paper's runs are in the archive (read, never written to)
-        norms_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/norms/"+file_scenario+"_"
-    data_analysis = DataAnalysis(num_agents, writing_filepath)
-    if run_name == "current_run":
-        reading_filepath = "data/results/"+run_name+"/agent_reports_"+file_scenario+"_"
-    else:
-        reading_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/agent_reports_"+file_scenario+"_"
+    writing_filepath = graphs_folder(run_name, file_scenario)
     #the agent types run, in the same order as the labels (principles + aggregations) the analysis gives them
     agent_types = agent_types_to_run(society_mix)
     principles = [agent_type for agent_type in PRINCIPLES if agent_type in agent_types]
-    files = [reading_filepath+agent_type+".csv" for agent_type in agent_types]
+    if run_name == "current_run":
+        #each agent type's latest direct test run (runs/harvest/harvest_adhoc/test/), its reports and norms in its run folder's reports/
+        files = [latest_test_report(file_scenario, agent_type, num_agents) for agent_type in agent_types]
+        norms_filepath = os.path.dirname(files[0])+"/"+file_scenario+"_"
+    else:
+        #the paper's runs are in the archive (read, never written to)
+        norms_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/norms/"+file_scenario+"_"
+        reading_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/agent_reports_"+file_scenario+"_"
+        files = [reading_filepath+agent_type+".csv" for agent_type in agent_types]
+    data_analysis = DataAnalysis(num_agents, writing_filepath)
     dfs = []
     for file in files:
         df = pd.read_csv(file)
@@ -108,7 +123,8 @@ def get_checkpoint_input():
     trained_string = f", a trained checkpoint {trained}" if trained else ""
     while True:
         value = answer(f"Which checkpoint do you want to test? Choose a run {RUN_OPTIONS}{trained_string} or a path; press enter for {DEFAULT_CHECKPOINT} (the agents trained in basic for the paper): ").strip()
-        #a training run's own folder (made with --output-root) holds its checkpoint under data/model_variables/trained/
+        #a training run's own folder holds its checkpoint in checkpoint/ (or, made before 4 Dec 2026 with --output-root, under
+        #data/model_variables/trained/)
         checkpoint_root = checkpoint_in_run_folder(value) or resolve_checkpoint(value)
         if checkpoint_root is not None:
             #absolute, so it is still found from a test run's own folder (--output-root)
@@ -339,7 +355,7 @@ def write_data_input(data_type, default=None):
     write_data = get_input(f"Do you want to write {data_type} to file? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], default)
     if write_data == "y":
         write_data = True
-        print(f"{data_type} will be written into {results_dir().rstrip('/')}.")
+        print(f"{data_type} will be written into the run's folder ({RUN_FOLDER_RESULTS_DIR.rstrip('/')}).")
     elif write_data == "n":
         write_data = False
     return write_data
@@ -388,7 +404,7 @@ sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
 sweep.add_argument("--dry-run", action="store_true", help="Only say what would run")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
 sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
-sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig, as runs/configs/ keeps them); sweep "
+sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig, as each run folder's run_config.yaml keeps it); sweep "
                                                    "--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
 sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")
 sweep.add_argument("--smoke", action="store_true", help="The whole pipeline with tiny budgets, in runs/<environment>/<environment>_sweep_smoke/")
@@ -424,7 +440,7 @@ runs.add_argument("--convergence-max-episodes", type=int, default=CONVERGENCE_MA
 described = parser.add_argument_group("described runs", "Give --config, --yes or --preset: the run is resolved from its flags, the file, "
                                       "the preset and the defaults, every problem listed at once, its summary printed, then run (asking "
                                       "only on a terminal without --yes)")
-#--config (a run's YAML, a RunConfig as runs/configs/ keeps them) is the sweep group's --config until subcommands separate them (step 8)
+#--config (a run's YAML, a RunConfig as each run folder's run_config.yaml keeps it) is the sweep group's --config until subcommands separate them (step 8)
 described.add_argument("--yes", action="store_true", help="Never ask: a missing or invalid condition is an error")
 described.add_argument("--preset", default=None, help="Conditions to start from, e.g. paper (run.py's defaults)")
 described.add_argument("--purpose", default=None, help="What the run is for (configs/seeds.yaml): adhoc, final, reward_trials, sweeps, reference")
@@ -622,7 +638,7 @@ elif args.option == "graphs":
                          PAPER_DEFAULTS["graph_run"])
     scenario = get_input(f"What type of scenario do you want to generate graphs for {HARVEST_SCENARIO_TYPES}: ", f"Invalid scenario. Please choose {HARVEST_SCENARIO_TYPES} ", HARVEST_SCENARIO_TYPES,
                          PAPER_DEFAULTS["test_scenario"])
-    print("Graphs will be saved in data/results/current_run")
+    print(f"Graphs will be saved in runs/harvest/harvest_graphs/{run_name}/")
     if run_name == "paper":
         generate_paper_graphs(scenario)
     else:

@@ -259,7 +259,7 @@ def test_a_run_given_its_folder_writes_its_checkpoint_and_reports_only_into_it(t
                              "--scenario", "basic", "--seasons", "n", "--num-agents", "4", "--days", "10", "--society-mix",
                              "homogeneous", "--agent-type", "baseline", "--write-data", "y"], cwd=REPO, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
-    assert sorted(os.listdir(folder)) == ["checkpoint", "reports", "run.json", "run.log", "status.json"]
+    assert sorted(os.listdir(folder)) == ["checkpoint", "reports", "run.json", "run.log", "run_config.yaml", "status.json"]
     assert os.listdir(folder / "reports") == ["model_episode_reports_train_basic_baseline.csv"]
     assert sorted(os.listdir(folder / "checkpoint" / "4_agents")) == ["baseline", "settings.json"]
     assert os.path.exists(folder / "checkpoint" / "4_agents" / "baseline" / "agent_0" / "q_model_variables.keras")

@@ -1,24 +1,57 @@
 # Where data is stored
 
-Three places hold everything runs write, each organised so it's clear which environment (harvest or Fruit Market) the data belongs to.
-None of them is in git except the archive.
+Everything a run writes is in `runs/`, under the environment it belongs to (harvest or Fruit Market), in a folder named
+`<environment>_<purpose>`. The archive (results and checkpoints kept from before) is in `archive_data/`. Hand-written inputs (training
+configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. Only `configs/` and `archive_data/` are in git.
 
-| Folder | What | Written by | Environment from |
-|---|---|---|---|
-| `runs/<purpose>_<environment>/` | an experiment: one folder per run (`train/…`, `test/…`), each with `run.json`, `status.json`, `run.log`, its checkpoints and reports; the runner's logs in `runner_logs/` or `jobs/` | `python run.py experiments <file>` | the folder's name, e.g. `final_harvest`, `reward_trials_harvest`, `example_harvest` (the experiment file's `name`) |
-| `runs/configs/` | saved run descriptions (RunConfig YAMLs), each naming its scenario | `python run.py train/test` (interactive) | the file's `scenario` |
-| `sweeps/<environment>/<sweep>/` | the learning-parameter sweep: `<step>/config_<id>/seed_<s>/{train,validate}/`, its manifest, state and summaries | `python run.py sweep --harvest/--fruitmarket` | the first folder |
-| `data/results/current_run/`, `data/model_variables/trained/` | a direct `run.py` run without `--output-root` or `--run-folder` (one at a time, ad hoc) | `python run.py train/test` | the file names: Fruit Market's start `fm_` (reports) and `fruit_market_` (checkpoints); harvest's start with the mode and scenario (`train_basic_…`, `allotment_…`) |
-| `data/archive/harvest/<date>/` | archived harvest results and checkpoints, including the paper's (`200_days`, `50_days`); read, never written | (moved there by hand) | the folder |
+```
+runs/
+  harvest/
+    harvest_final/                  the final experiment (python run.py experiments configs/experiments/harvest_final.yaml)
+    harvest_final_preflight/        its preflight checks
+    harvest_reward_trials/          the reward trials (configs/experiments/harvest_reward_trials_*.yaml)
+    harvest_sweep_<name>/           a learning-parameter sweep (python run.py sweep --harvest), e.g. harvest_sweep_smoke/
+    harvest_adhoc/                  direct run.py train/test runs, given neither --output-root nor --run-folder
+    harvest_graphs/<run>/<condition>/   python run.py graphs
+  fruit_market/
+    fruit_market_adhoc/, fruit_market_sweep_<name>/, fruit_market_environment_check/
+archive_data/
+  harvest/2026-11-17/               archived harvest results and checkpoints, including the paper's (200_days, 50_days); read, never written
+```
 
-Rules:
-- An experiment's `name` is `<purpose>_<environment>`; its folder is `runs/<name>/`. A run's own folder is named from its condition
-  (`src/run_interface/naming.py`), which starts with its scenario.
-- Nothing else is written outside these folders (a preflight writes into `runs/<name>_preflight/`).
-- `data/reward_checks/logs/` is left from the removed scripted-policy check (docs/reward_checks.md); `runs/sweeps/`,
-  `runs/harvest_sweep_timing/` and `runs/harvest_*.log` are left from harvest's removed sweep steps (docs/harvest_sweep.md). They can be
-  deleted.
+## A run's folder
 
-Not yet consistent: a direct run's outputs (`data/results/current_run/`, `data/model_variables/trained/`) are shared by both
-environments and told apart only by file name. Moving them to `data/<environment>/…` changes no file's content, but changes the paths the
-reference outputs' hashes are keyed by (`tests/reference_data/hashes.json`), which are only updated with permission.
+Every run through run.py has a folder of its own:
+
+- an experiment's runs (`python run.py experiments`): `<experiment>/train/<condition>/seed_<s>/<society>/` and
+  `<experiment>/test/<condition>/train_seed_<s>/<society>/` (the final experiment: `train/<society>/seed_<s>/` and
+  `test/<condition>/<society>/train_seed_<s>/`);
+- a sweep's runs: `<sweep>/<step>/config_<id>/seed_<s>/{train,validate}/`;
+- a direct run: `runs/<environment>/<environment>_adhoc/<mode>/<condition>/<seed>/<society>/`, under the folder run.py is run in.
+
+Each holds:
+
+| File or folder | What |
+|---|---|
+| `run_config.yaml` | the run's description (a RunConfig): `python run.py <mode> --config <it> --yes` runs it again |
+| `run.json` | everything about the run: settings, command, machine, package versions, commit |
+| `status.json` | running, complete, incomplete, stopped or failed |
+| `run.log` | what the run printed |
+| `reports/` | its reports (harvest's named `<mode>_<scenario>_…`, Fruit Market's `fm_…`) |
+| `checkpoint/` | a training run's networks, replay buffers and progress |
+
+A test is given the training run's folder as its checkpoint (`--checkpoint runs/harvest/harvest_adhoc/train/…/maximin`), or an
+archived run's name (`200_days`, `50_days`). Running a complete experiment run again does nothing; a complete direct test run is run
+again (its earlier outputs moved to `earlier_<n>/`), and a complete direct training run continues only when `--continue y` (or the
+prompt) says so.
+
+## Names
+
+- An experiment's `name` is `<environment>_<purpose>`; its folder is `<output_root>/<environment>/<name>/`.
+- A sweep's folder is `runs/<environment>/<environment>_sweep_<name>/`.
+- A run's own folder is named from its condition (`src/run_interface/naming.py`), which starts with its scenario.
+
+Runs made before 4 Dec 2026 keep the paths they were recorded with (in their `run.json`): the experiments in `runs/<name>/`, the sweeps
+in `sweeps/`, direct runs in `data/`, and inside `--output-root` run folders `data/results/current_run/` and `data/model_variables/`.
+Models built directly in Python (the tests, the benchmarks) still write to `data/results/current_run/` and `data/model_variables/` of
+the folder they run in.

@@ -10,8 +10,10 @@ continue-training prompt are all covered. The only change is the length of runs 
 episodes (run.py otherwise trains until exploration has decayed, ~4,600 episodes) and testing after a few episodes (run.py: 1,000).
 Allotment regrowth delays have no prompt, so they are run directly (see DIRECT_RUNS).
 
-Each run is in a temporary directory of its own (run.py writes to relative paths); every file it writes under data/ is hashed:
-CSVs and JSONs as they are, checkpoints (.keras zips) by their model config and weights, since their metadata records the time saved.
+Each run is in a temporary directory of its own (run.py writes to relative paths: each run's own folder in runs/, docs/data_layout.md;
+the direct runs write to data/); every file written under runs/ and data/ is hashed: CSVs and JSONs as they are, checkpoints (.keras
+zips) by their model config and weights, since their metadata records the time saved. A run folder's own record (run.json, status.json,
+run.log, run_config.yaml) isn't: it records times, the machine and the directory.
 """
 import argparse
 import csv
@@ -84,8 +86,10 @@ def test_step(scenario, seasons, mix, agent_type, checkpoint, norms="rule_based"
     return {"mode": "test", "answers": answers, "episodes": episodes}
 
 
-#a test step's checkpoint answer: the name of the checkpoint its run's training saved (found when the step runs)
+#a test step's checkpoint answer: the folder of its run's training run (found when the step runs)
 TRAINED = "{trained}"
+#a run folder's own record, not hashed (it records times, the machine and the directory)
+RUN_RECORD_FILES = {"run.json", "status.json", "run.log", "run_config.yaml"}
 
 
 def build_runs():
@@ -254,12 +258,13 @@ def hash_file(path):
 
 
 def _collect(directory, label, outputs):
-    """Hashes every file written under data/ (results moved aside after each step are under data/results/<step label>/)."""
+    """Hashes every file written under runs/ and data/ (the direct runs' results moved aside after each step are under
+    data/results/<step label>/), but run folders' own records."""
     hashes = {}
-    data = os.path.join(directory, "data")
-    for root, _, files in os.walk(data):
+    walked = [(root, files) for top in ["runs", "data"] for root, _, files in os.walk(os.path.join(directory, top))]
+    for root, files in walked:
         for name in sorted(files):
-            if name.endswith(IMAGE_EXTENSIONS):
+            if name.endswith(IMAGE_EXTENSIONS) or name in RUN_RECORD_FILES:
                 continue
             full = os.path.join(root, name)
             relative = os.path.relpath(full, directory)
@@ -278,9 +283,9 @@ def execute(name, steps, save_outputs):
         current = os.path.join(directory, "data", "results", "current_run")
         for i, step in enumerate(steps):
             if TRAINED in step.get("answers", []):
-                trained = os.listdir(os.path.join(directory, "data", "model_variables", "trained"))
+                trained = glob.glob(os.path.join(directory, "runs", "harvest", "harvest_adhoc", "train", "*", "*", "*", ""))
                 assert len(trained) == 1, trained
-                step = {**step, "answers": [trained[0] if answer == TRAINED else answer for answer in step["answers"]]}
+                step = {**step, "answers": [trained[0].rstrip("/") if answer == TRAINED else answer for answer in step["answers"]]}
             #as in the repository, where it always exists (run.py graphs "paper" writes into it without making it)
             os.makedirs(current, exist_ok=True)
             inputs = [path for pattern in step.get("inputs", []) for path in glob.glob(os.path.join(REPO, pattern))]

@@ -532,7 +532,9 @@ About 8 days. After every commit: the full test suite, the reference outputs, an
 **Decided 3 Dec 2026 (approved):**
 - **9.1:** the old prompt sequence stays as `--legacy-prompts` (and for piped answers) for now, and is removed later.
 - **9.2:** a seed reserved for another purpose gives a warning in a direct run. The experiment runner and the sweeps still refuse it.
-- **9.3:** interactive sessions save their YAML in `runs/configs/`.
+- **9.3:** interactive sessions save their YAML in `runs/configs/`. (Replaced on 4 Dec 2026: every run, interactive or not, saves its
+  YAML as `run_config.yaml` in its own run folder, and a run given no folder goes to `runs/<environment>/<environment>_adhoc/`;
+  docs/data_layout.md. The examples below show the earlier locations.)
 - **9.4:** one way only. Run flags go after the subcommand (`python run.py train --seed 3`). A run flag before the subcommand is an
   error that says where it goes, not a deprecated alias. Where a form is wrong but harmless, it gets a warning instead.
 - **9.5:** as proposed.

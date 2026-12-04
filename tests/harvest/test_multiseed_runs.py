@@ -160,12 +160,13 @@ def test_a_run_given_every_flag_runs_in_its_own_folder_records_itself_and_is_rel
     assert {"hostname", "cpu", "gpus", "architecture"} <= set(record["machine"]) and record["packages"]["tensorflow"]
     assert "--output-root" in record["command"]
     assert os.path.exists(os.path.join(folder, "run.log"))
-    assert glob.glob(f"{folder}/data/model_variables/trained/*/4_agents/maximin/agent_0/q_model_variables.keras")
+    assert os.path.exists(f"{folder}/checkpoint/4_agents/maximin/agent_0/q_model_variables.keras")
+    assert os.path.exists(os.path.join(folder, "run_config.yaml"))
     # relaunching a complete run does nothing
-    before = os.path.getmtime(glob.glob(f"{folder}/data/model_variables/trained/*/4_agents/maximin/agent_0/progress.json")[0])
+    before = os.path.getmtime(f"{folder}/checkpoint/4_agents/maximin/agent_0/progress.json")
     again = run_py(train_args(root, short_config))
     assert again.returncode == 0 and "is complete: nothing to do" in again.stdout
-    assert os.path.getmtime(glob.glob(f"{folder}/data/model_variables/trained/*/4_agents/maximin/agent_0/progress.json")[0]) == before
+    assert os.path.getmtime(f"{folder}/checkpoint/4_agents/maximin/agent_0/progress.json") == before
     # a test run of it, from its folder, seeded from the test seed
     test = run_py(["test", "--output-root", root, "--experiment", "x", "--seed", "3", "--test-episodes", "2", "--checkpoint", folder,
                    "--scenario", "capabilities", "--seasons", "n", "--society-mix", "homogeneous", "--agent-type", "maximin", "--num-agents", "4",
@@ -173,7 +174,7 @@ def test_a_run_given_every_flag_runs_in_its_own_folder_records_itself_and_is_rel
     assert test.returncode == 0, test.stdout + test.stderr
     (tested,) = glob.glob(f"{root}/x/test/*/train_seed_3/maximin")
     assert read_status(tested) == "complete"
-    episodes = pd.read_csv(f"{tested}/data/results/current_run/model_episode_reports_capabilities_maximin.csv")
+    episodes = pd.read_csv(f"{tested}/reports/model_episode_reports_capabilities_maximin.csv")
     assert list(episodes["episode"]) == [1, 2] and set(episodes["seed"]) == {1000}
     # relaunching it as if it had stopped partway (its status says running, but its process is gone) continues it from its checkpoint
     write_status(folder, "running", pid=999999)

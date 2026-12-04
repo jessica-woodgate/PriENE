@@ -24,9 +24,20 @@ def run_py(cwd, args):
     return result.stdout
 
 
+#a run folder's own record (times, the machine, the directory) is left out
+RECORD = {"run.json", "status.json", "run.log", "run_config.yaml"}
+
+
 def outputs(folder):
-    return {os.path.relpath(path, folder): content_hash(path) for path in sorted(glob.glob(os.path.join(folder, "data", "**", "*"), recursive=True))
-            if os.path.isfile(path)}
+    return {os.path.relpath(path, folder): content_hash(path) for path in sorted(glob.glob(os.path.join(folder, "runs", "**", "*"), recursive=True))
+            if os.path.isfile(path) and os.path.basename(path) not in RECORD}
+
+
+def training_run(folder, environment="harvest"):
+    """The one training run's folder a direct run.py train made (runs/<environment>/<environment>_adhoc/train/...)"""
+    found = glob.glob(str(folder / "runs" / environment / f"{environment}_adhoc" / "train" / "*" / "*" / "*" / ""))
+    assert len(found) == 1, found
+    return found[0].rstrip("/")
 
 
 def test_prompted_and_described_runs_give_the_same_outputs(tmp_path):
@@ -37,9 +48,7 @@ def test_prompted_and_described_runs_give_the_same_outputs(tmp_path):
         folder = tmp_path / way
         folder.mkdir()
         run_py(folder, ["train", "-s", "42", "--days", "10", "--training-config", str(config), *CONDITION, *extra])
-        trained = glob.glob(str(folder / "data" / "model_variables" / "trained" / "*"))
-        assert len(trained) == 1
-        out = run_py(folder, ["test", "-s", "42", "--checkpoint", trained[0], "--test-episodes", "2", "--norms", "y", "--norms-module",
+        out = run_py(folder, ["test", "-s", "42", "--checkpoint", training_run(folder), "--test-episodes", "2", "--norms", "y", "--norms-module",
                               "rule_based", "--render", "n", *CONDITION, *extra])
         if way == "described":
             assert "Run (test)" in out and "will" in out
@@ -61,13 +70,12 @@ def test_prompted_and_described_fruit_market_runs_give_the_same_outputs(tmp_path
         run_py(folder, ["train", "-s", "42", "--steps", "3", "--players", "2", "--grappling", "n", "--well-being", "need",
                         "--sanction-mode", "attributed", "--observation", "global", "--training-config", str(config),
                         *FRUIT_MARKET, *extra])
-        trained = glob.glob(str(folder / "data" / "model_variables" / "trained" / "*"))
-        assert len(trained) == 1
-        run_py(folder, ["test", "-s", "42", "--checkpoint", trained[0], "--test-episodes", "2", "--norms", "y", "--norms-module",
+        trained = training_run(folder, "fruit_market")
+        run_py(folder, ["test", "-s", "42", "--checkpoint", trained, "--test-episodes", "2", "--norms", "y", "--norms-module",
                         "rule_based", *FRUIT_MARKET, *extra])
         #Melting Pot's substrate isn't reproducible run to run (the same command twice writes different reports), so the two ways are
         #compared by the files they write and the settings recorded beside the checkpoint
-        with open(os.path.join(trained[0], "2_agents", "settings.json")) as file:
+        with open(os.path.join(trained, "checkpoint", "2_agents", "settings.json")) as file:
             made[way] = (sorted(outputs(folder)), file.read())
     assert made["prompted"][0] and made["prompted"] == made["described"]
 
