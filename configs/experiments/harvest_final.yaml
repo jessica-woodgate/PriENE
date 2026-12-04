@@ -1,13 +1,13 @@
 # The final harvest experiment: every society type trained in basic with seeds 1-5 on the sweep's final training config, then each
 # trained society tested in basic, colours, capabilities and allotment, with seasons off and on. Everything about these runs is set here
 # (src/final_runs.py, docs/final_training.md); once frozen, a change means a new name.
-#   python run.py experiments configs/training/final_harvest.yaml --freeze
-#   python run.py experiments configs/training/final_harvest.yaml --preflight
-#   python run.py experiments configs/training/final_harvest.yaml --max-workers 8
-#   python run.py experiments configs/training/final_harvest.yaml --status
-#   python run.py experiments configs/training/final_harvest.yaml --verify
+#   python run.py experiments configs/experiments/harvest_final.yaml --freeze
+#   python run.py experiments configs/experiments/harvest_final.yaml --preflight
+#   python run.py experiments configs/experiments/harvest_final.yaml --max-workers 8
+#   python run.py experiments configs/experiments/harvest_final.yaml --status
+#   python run.py experiments configs/experiments/harvest_final.yaml --verify
 kind: final_training
-name: final_harvest
+name: harvest_final
 output_root: runs
 training_config: configs/training/harvest_final.yaml
 train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}

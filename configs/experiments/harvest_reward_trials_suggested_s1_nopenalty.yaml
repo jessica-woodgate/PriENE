@@ -1,13 +1,13 @@
-# Reward trials: configs/training/suggested_s1_penalty04.yaml (sanction 1.0, -0.4 penalties), every society, training seeds
+# Reward trials: configs/training/suggested_s1_nopenalty.yaml (sanction 1.0, no -0.1 penalties), every society, training seeds
 # 101-103, trained until converged and tested in colours, capabilities and allotment. Baseline is trained too: its rewards differ
-# from the other trials' (-0.4 penalties).
-#   python run.py experiments configs/experiments/reward_trials_suggested_s1_penalty04.yaml --max-workers 2
-name: reward_trials_harvest
+# from the other trials' (no penalties).
+#   python run.py experiments configs/experiments/harvest_reward_trials_suggested_s1_nopenalty.yaml --max-workers 2
+name: harvest_reward_trials
 output_root: runs
 seeds: [101, 102, 103]
 societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]
 society_mix: homogeneous
-training_config: configs/training/suggested_s1_penalty04.yaml
+training_config: configs/training/suggested_s1_nopenalty.yaml
 checkpoint_every: 10
 #training trains on at the exploration floor until learning has converged (src/convergence.py), up to episode 10000
 until_converged: true

@@ -25,7 +25,7 @@ def final_config(tmp_path, **values):
 
 
 def experiment_file(tmp_path, config=None, **changes):
-    values = {"kind": "final_training", "name": "final_test", "output_root": str(tmp_path / "runs"),
+    values = {"kind": "final_training", "name": "harvest_final_test", "output_root": str(tmp_path / "runs"),
               "training_config": config or final_config(tmp_path),
               "train": {"scenario": "basic", "seasons": "n", "days": 200, "num_agents": 4, "society_mix": "homogeneous"},
               "societies": SOCIETIES, "seeds": [1, 2, 3, 4, 5], "until_converged": True, "convergence_max_episodes": 10000,
@@ -74,7 +74,7 @@ def test_the_experiment_file_gives_every_society_trained_with_seeds_1_to_5_and_t
 
 
 def test_the_shipped_final_harvest_experiment_file_is_valid():
-    experiment = fr.load(os.path.join(REPO, "configs", "training", "final_harvest.yaml"))
+    experiment = fr.load(os.path.join(REPO, "configs", "experiments", "harvest_final.yaml"))
     assert experiment["seeds"] == [1, 2, 3, 4, 5] and experiment["test_seed"] == 4000
     assert len(fr.plan(experiment)) == 40 + 40 * 8
 
@@ -209,6 +209,38 @@ def test_refreezing_refuses_uncommitted_code_the_same_commit_and_changed_files(t
     assert fr.read_manifest(experiment) == before
 
 
+def renamed_file(experiment, name, **changes):
+    with open(experiment["path"]) as file:
+        values = yaml.safe_load(file)
+    path = os.path.join(os.path.dirname(experiment["path"]), f"{name}.yaml")
+    with open(path, "w") as file:
+        yaml.safe_dump({**values, "name": name, **changes}, file, sort_keys=False)
+    return path
+
+
+def test_relocating_moves_the_frozen_experiment_and_its_runs_to_its_new_name(tmp_path):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    old_folder = experiment["folder"]
+    run_folder = os.path.join(old_folder, "train", "baseline", "seed_1")
+    fake_training(run_folder, "complete")
+    moved = fr.load(renamed_file(experiment, "harvest_moved"))
+    fr.relocate(moved, old_folder, "renamed", repo=repo, log=lambda *a: None)
+    assert not os.path.exists(old_folder) and os.path.exists(os.path.join(moved["folder"], "train", "baseline", "seed_1", "status.json"))
+    manifest = fr.check_frozen(moved, repo)
+    assert manifest["experiment"] == "harvest_moved" and manifest["relocations"][0]["from_name"] == experiment["name"]
+    assert all(r["command"][r["command"].index("--experiment") + 1] == "harvest_moved" for r in manifest["runs"])
+    assert fr.run_state(moved["folder"], next(r for r in manifest["runs"] if r["id"] == "train/baseline/seed_1")) == "complete"
+
+
+@pytest.mark.parametrize("change", [{"checkpoint_every": 20}, {"test_episodes": 5}])
+def test_relocating_refuses_any_other_change_to_the_experiment(tmp_path, change):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    moved = fr.load(renamed_file(experiment, "harvest_moved", **change))
+    with pytest.raises(fr.FinalRunError, match="not relocated"):
+        fr.relocate(moved, experiment["folder"], "renamed", repo=repo, log=lambda *a: None)
+    assert os.path.exists(os.path.join(experiment["folder"], "manifest.json"))
+
+
 def test_runs_need_the_experiment_frozen_first(tmp_path):
     experiment = fr.load(experiment_file(tmp_path))
     with pytest.raises(fr.FinalRunError, match="isn't frozen"):
@@ -253,7 +285,7 @@ def test_one_job_script_per_society_runs_its_five_seeds_as_concurrent_steps(tmp_
     assert sorted(os.path.basename(s) for s in scripts) == sorted(f"{s}.sh" for s in SOCIETIES)
     text = open(os.path.join(experiment["folder"], "jobs", "maximin.sh")).read()
     for line in ["#SBATCH --nodes=1", "#SBATCH --ntasks=5", "#SBATCH --cpus-per-task=1", "#SBATCH --time=20:00:00",
-                 "#SBATCH --job-name=final_test_maximin", "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --account=acct",
+                 "#SBATCH --job-name=harvest_final_test_maximin", "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --account=acct",
                  "#SBATCH --partition=grace", "#SBATCH --signal=B:USR1@600", "module load cray-python", "source env/bin/activate"]:
         assert line in text.splitlines()
     assert "#SBATCH --exclusive" not in text

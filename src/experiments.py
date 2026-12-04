@@ -2,9 +2,9 @@
 Experiments: every training and test run of an experiment file (configs/experiments/*.yaml), each one self-contained run.py command
 in a process of its own (TensorFlow's seeding and determinism are process-wide, so one process trains or tests exactly one seed):
 
-    python run.py experiments configs/experiments/example.yaml --max-workers 4    # run them, at most 4 at a time
-    python run.py experiments configs/experiments/example.yaml --list             # just print the commands (e.g. to run elsewhere)
-    python run.py experiments configs/experiments/example.yaml --status           # how far each run has got
+    python run.py experiments configs/experiments/harvest_example.yaml --max-workers 4    # run them, at most 4 at a time
+    python run.py experiments configs/experiments/harvest_example.yaml --list             # just print the commands (e.g. to run elsewhere)
+    python run.py experiments configs/experiments/harvest_example.yaml --status           # how far each run has got
 
 Training runs come first: one per training condition x society type x seed. Then, for each training run that completed, one test run
 per test condition, loading that run's checkpoints and seeded from the test seed, so every trained society faces the same test
@@ -12,7 +12,7 @@ episodes. A complete run is skipped; a run stopped partway is continued (trainin
 run is reported, and the test runs of a training run that didn't complete aren't launched.
 
 An experiment file:
-    name: example                     # the folder under output_root
+    name: harvest_example             # <environment>_<purpose>: the folder is <output_root>/harvest/<name>/
     output_root: runs                 # relative to the repository, or absolute
     seeds: [1, 2, 3, 4, 5]            # training seeds (default 1-5)
     societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
@@ -52,6 +52,8 @@ from .convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES, training_fini
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
+#the runner runs harvest's scenarios only (Fruit Market's runs are launched with run.py)
+ENVIRONMENT = "harvest"
 DEFAULTS = {"seeds": [1, 2, 3, 4, 5], "societies": AGENT_TYPES, "society_mix": "homogeneous", "training_config": None, "checkpoint_every": 10,
             #test seed 4000: the final experiments' test episodes, which nothing was tuned on (the reward trials were tested at 1000, the
             #hyperparameter sweep validated at 3000; docs/harvest_sweep.md)
@@ -99,8 +101,12 @@ def load_experiment(path):
     unknown = set(experiment["societies"]) - set(AGENT_TYPES)
     if unknown:
         raise ExperimentError(f"unknown societies {sorted(unknown)}; they are {AGENT_TYPES}")
+    if not str(experiment["name"]).startswith(ENVIRONMENT + "_"):
+        raise ExperimentError(f"name {experiment['name']}: an experiment is named <environment>_<purpose>, here {ENVIRONMENT}_<purpose> "
+                              f"(docs/data_layout.md)")
+    #its folder is <output_root>/<environment>/<name>/ (docs/data_layout.md): output_root is kept with the environment added
     root = experiment["output_root"]
-    experiment["output_root"] = root if os.path.isabs(root) else os.path.join(REPO, root)
+    experiment["output_root"] = os.path.join(root if os.path.isabs(root) else os.path.join(REPO, root), ENVIRONMENT)
     return experiment
 
 

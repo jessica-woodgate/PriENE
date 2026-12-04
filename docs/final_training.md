@@ -2,7 +2,7 @@
 
 The final experiments train every society type with fixed seeds on one fixed training config, then test each trained society. One
 experiment file sets everything about them; it is frozen before any run starts, and every run is checked against the frozen copy.
-The code is `src/final_runs.py`; `configs/training/final_harvest.yaml` is the harvest experiment.
+The code is `src/final_runs.py`; `configs/experiments/harvest_final.yaml` is the harvest experiment, in `runs/harvest/harvest_final/`.
 
 ## 1. The experiment file
 

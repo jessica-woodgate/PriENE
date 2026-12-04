@@ -1,12 +1,12 @@
-# Reward trials (control): the current rewards (configs/training/harvest.yaml), every society, training seeds 101-103, trained
-# until converged and tested in colours, capabilities and allotment.
-#   python run.py experiments configs/experiments/reward_trials_current.yaml --max-workers 2
-name: reward_trials_harvest
+# Reward trials: configs/training/suggested_death5_s1.yaml (death -5, sanction 1.0), every society, training seeds 101-103,
+# trained until converged and tested in colours, capabilities and allotment.
+#   python run.py experiments configs/experiments/harvest_reward_trials_suggested_death5_s1.yaml --max-workers 2
+name: harvest_reward_trials
 output_root: runs
 seeds: [101, 102, 103]
 societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]
 society_mix: homogeneous
-training_config: null
+training_config: configs/training/suggested_death5_s1.yaml
 checkpoint_every: 10
 #training trains on at the exploration floor until learning has converged (src/convergence.py), up to episode 10000
 until_converged: true

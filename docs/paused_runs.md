@@ -30,8 +30,8 @@ be resumed. Its results were deleted.
 ## 3. Still running (not paused)
 
 Nothing. The reward trial with +0.5 throwing and +0.7 foraging was stopped on 3 Dec: its ethics runs (both sanctions) at about 13:20,
-partway through training, their folders and runner logs kept in `runs/reward_trials_harvest/to_remove/throw05_forage07_ethics/`; its baseline
+partway through training, their folders and runner logs kept in `runs/harvest/harvest_reward_trials/to_remove/throw05_forage07_ethics/`; its baseline
 runs at about 15:00 (around episode 5,000, before any test), their folders and runner logs deleted. Its experiment files
-(`configs/experiments/reward_trials_suggested_penalty10_throw05_forage07_s*.yaml`), reward files
-(`runs/reward_trials_harvest/reward_functions/suggested_penalty10_throw05_forage07_s*.yaml`) and comparison script
-(`runs/reward_trials_harvest/comparisons/throw05_forage07/compare.py`) are kept.
+(`configs/experiments/harvest_reward_trials_suggested_penalty10_throw05_forage07_s*.yaml`), reward files
+(`runs/harvest/harvest_reward_trials/reward_functions/suggested_penalty10_throw05_forage07_s*.yaml`) and comparison script
+(`runs/harvest/harvest_reward_trials/comparisons/throw05_forage07/compare.py`) are kept.

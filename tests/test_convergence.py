@@ -86,7 +86,7 @@ def test_a_training_run_is_finished_once_its_convergence_file_says_so(tmp_path):
 @pytest.mark.parametrize("until_converged", [False, True])
 def test_the_runner_relaunches_complete_training_runs_that_havent_converged(tmp_path, until_converged):
     path = tmp_path / "experiment.yaml"
-    path.write_text(f"name: exp\noutput_root: {tmp_path / 'runs'}\nseeds: [1, 2]\nsocieties: [maximin]\nuntil_converged: {str(until_converged).lower()}\n"
+    path.write_text(f"name: harvest_exp\noutput_root: {tmp_path / 'runs'}\nseeds: [1, 2]\nsocieties: [maximin]\nuntil_converged: {str(until_converged).lower()}\n"
                     "convergence_max_episodes: 7000\ntrain:\n  - {scenario: basic, seasons: n, days: 10, num_agents: 4}\n")
     experiment = ex.load_experiment(str(path))
     runs = ex.plan(experiment)

@@ -1,7 +1,7 @@
 # Reward trials: configs/training/suggested.yaml (sanction 0.4), every society, training seeds 101-103, trained until converged and tested in colours, capabilities and allotment. Baseline
 # agents get no sanction, so these baseline runs also stand for the suggested_s06 and suggested_positive_s14 trials.
-#   python run.py experiments configs/experiments/reward_trials_suggested.yaml --max-workers 2
-name: reward_trials_harvest
+#   python run.py experiments configs/experiments/harvest_reward_trials_suggested.yaml --max-workers 2
+name: harvest_reward_trials
 output_root: runs
 seeds: [101, 102, 103]
 societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]

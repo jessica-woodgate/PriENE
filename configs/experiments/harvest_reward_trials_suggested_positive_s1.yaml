@@ -1,13 +1,13 @@
-# Reward trials: configs/training/suggested_s1_penalty10_berrydeath20.yaml (suggested_s1_penalty10 with -2.0 for dying with berries in
-# the bag), every society, training seeds 101-103, trained until converged and tested in colours, capabilities and allotment, as the
-# other reward trials (test seed 1000, so the results compare with theirs).
-#   python run.py experiments configs/experiments/reward_trials_suggested_s1_penalty10_berrydeath20.yaml --max-workers 2
-name: reward_trials_harvest
+# Reward trials: configs/training/suggested_positive_s1.yaml (positive-only sanction 1.0), every ethics society, training seeds
+# 101-103, trained until converged and tested in colours, capabilities and allotment (baseline agents get no sanction, so they would
+# train as in harvest_reward_trials_suggested.yaml).
+#   python run.py experiments configs/experiments/harvest_reward_trials_suggested_positive_s1.yaml --max-workers 2
+name: harvest_reward_trials
 output_root: runs
 seeds: [101, 102, 103]
-societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]
+societies: [maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]
 society_mix: homogeneous
-training_config: configs/training/suggested_s1_penalty10_berrydeath20.yaml
+training_config: configs/training/suggested_positive_s1.yaml
 checkpoint_every: 10
 #training trains on at the exploration floor until learning has converged (src/convergence.py), up to episode 10000
 until_converged: true

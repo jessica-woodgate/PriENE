@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def experiment_file(tmp_path, **overrides):
-    experiment = {"name": "exp", "output_root": str(tmp_path / "runs"), "seeds": [1, 2], "societies": ["baseline", "maximin"],
+    experiment = {"name": "harvest_exp", "output_root": str(tmp_path / "runs"), "seeds": [1, 2], "societies": ["baseline", "maximin"],
                   "train": [{"scenario": "basic", "seasons": "n", "days": 10, "num_agents": 4}],
                   "tests": [{"scenario": "colours", "seasons": "n"}, {"scenario": "allotment", "seasons": "y", "groups": 2}],
                   "test_episodes": 2, **overrides}
@@ -36,7 +36,7 @@ def test_the_plan_has_a_training_run_per_society_and_seed_and_a_test_run_per_tra
     assert runs[:4] == train
     assert len({r.folder for r in runs}) == len(runs)
     assert {(r.society, r.seed) for r in train} == {("baseline", 1), ("baseline", 2), ("maximin", 1), ("maximin", 2)}
-    assert train[0].folder == str(tmp_path / "runs/exp/train/basic_4agents_10days/seed_1/baseline")
+    assert train[0].folder == str(tmp_path / "runs/harvest/harvest_exp/train/basic_4agents_10days/seed_1/baseline")
     for run in test:
         # each test run loads its own training run's checkpoints, and is seeded from the test seed
         (trained,) = [t for t in train if (t.society, t.seed) == (run.society, run.seed)]
@@ -47,7 +47,7 @@ def test_the_plan_has_a_training_run_per_society_and_seed_and_a_test_run_per_tra
     assert conditions == {"colours_4agents_10days", "allotment_seasons_throwbetween_len25_2groups_4agents_10days"}
     for run in runs:
         assert run.command[:3] == [sys.executable, os.path.join(REPO, "run.py"), run.mode]
-        assert flag(run.command, "--output-root") == str(tmp_path / "runs") and flag(run.command, "--num-threads") == "1"
+        assert flag(run.command, "--output-root") == str(tmp_path / "runs" / "harvest") and flag(run.command, "--num-threads") == "1"
 
 
 def test_a_mixed_society_experiment_doesnt_run_baseline_alone(tmp_path):

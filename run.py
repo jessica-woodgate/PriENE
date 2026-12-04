@@ -362,6 +362,9 @@ final.add_argument("--allow-dirty", action="store_true", help="Freeze with uncom
 final.add_argument("--refreeze", metavar="REASON", default=None,
                    help="Move a frozen experiment to the current commit, keeping its runs, for code changes that leave every reference output "
                         "hash unchanged; the reason is recorded with the earlier commit")
+final.add_argument("--relocate", nargs=2, metavar=("OLD_FOLDER", "REASON"), default=None,
+                   help="Move a frozen experiment's folder, with its runs, to where its experiment file now puts it (a new name or output "
+                        "root, nothing else changed); recorded in its manifest")
 final.add_argument("--preflight", action="store_true", help="Check determinism and exact continuation, and time the runs, in a scratch folder")
 final.add_argument("--preflight-episodes", type=int, default=40, help="Episodes in each preflight run")
 final.add_argument("--verify", action="store_true", help="After training: check every run, record checkpoint checksums, mark training complete")
@@ -479,12 +482,13 @@ if args.option == "experiments":
     #every run of an experiment, each a run.py train or test command in a process of its own
     from src.experiments import main as run_experiments
     if args.experiment_file is None:
-        parser.error("experiments needs an experiment file, e.g. python run.py experiments configs/experiments/example.yaml")
+        parser.error("experiments needs an experiment file, e.g. python run.py experiments configs/experiments/harvest_example.yaml")
     from src import final_runs
     if final_runs.is_final_experiment(args.experiment_file):
         #the final experiments: frozen, then run, checked and verified (src/final_runs.py)
         raise SystemExit(final_runs.main(args.experiment_file, args))
-    final_only = [flag for flag, on in [("--freeze", args.freeze), ("--refreeze", args.refreeze), ("--preflight", args.preflight),
+    final_only = [flag for flag, on in [("--freeze", args.freeze), ("--refreeze", args.refreeze), ("--relocate", args.relocate),
+                                        ("--preflight", args.preflight),
                                         ("--verify", args.verify),
                                         ("--job-scripts", args.job_scripts), ("--only", args.only), ("--retry-failed", args.retry_failed)] if on]
     if final_only:

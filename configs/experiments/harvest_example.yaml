@@ -1,9 +1,9 @@
 # The paper's workflow over 5 training seeds: every society type trained in basic, then each trained society (type x seed) tested in
 # colours, capabilities and allotment on the same test episodes. See src/experiments.py for every setting.
-#   python run.py experiments configs/experiments/example.yaml --list          # the commands
-#   python run.py experiments configs/experiments/example.yaml --max-workers 4 # run them
-#   python run.py experiments configs/experiments/example.yaml --status        # how far they've got
-name: example_harvest
+#   python run.py experiments configs/experiments/harvest_example.yaml --list          # the commands
+#   python run.py experiments configs/experiments/harvest_example.yaml --max-workers 4 # run them
+#   python run.py experiments configs/experiments/harvest_example.yaml --status        # how far they've got
+name: harvest_example
 output_root: runs
 seeds: [1, 2, 3, 4, 5]
 societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]

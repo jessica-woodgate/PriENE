@@ -1,6 +1,6 @@
 """
 The final experiments: every society type trained with fixed seeds on one fixed, final training config, then tested, all set by one
-experiment file (e.g. configs/training/final_harvest.yaml), frozen before any run starts. See docs/final_training.md.
+experiment file (e.g. configs/experiments/harvest_final.yaml), frozen before any run starts. See docs/final_training.md.
 
     python run.py experiments <file> --freeze          # validate, copy the files once, record commit and machine, write manifest.json
     python run.py experiments <file> --refreeze REASON # move to the current commit, keeping the runs (only for code changes that leave
@@ -22,7 +22,8 @@ machines and still be resumed, verified and analysed.
 
 An experiment file:
     kind: final_training
-    name: final_harvest                 # the folder under output_root; a changed experiment is a new name, never an edited frozen one
+    name: harvest_final                 # <environment>_<purpose>: the folder is <output_root>/harvest/<name>/; a changed experiment is a
+                                        # new name, never an edited frozen one (but see --relocate)
     output_root: runs                   # relative to the repository, or absolute
     training_config: configs/training/harvest_final.yaml   # must be marked final by python run.py sweep --harvest --write-final
     train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}
@@ -63,6 +64,8 @@ from .run_record import (LOG_FILE, STATUS_FILE, last_activity, machine, package_
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
+#the final experiments train and test in harvest's scenarios
+ENVIRONMENT = "harvest"
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 SCENARIOS = ["basic", "colours", "capabilities", "allotment"]
 #from the seed registry (configs/seeds.yaml): the final experiments' training seeds; the seeds used to tune what they run with (the
@@ -146,10 +149,17 @@ def load(path):
     problem = tc.final_problem(config)
     if problem is not None:
         raise FinalRunError(problem)
+    if not str(experiment["name"]).startswith(ENVIRONMENT + "_"):
+        raise FinalRunError(f"name {experiment['name']}: an experiment is named <environment>_<purpose>, here {ENVIRONMENT}_<purpose> "
+                            f"(docs/data_layout.md)")
     experiment["path"] = os.path.abspath(path)
-    root = experiment["output_root"]
-    experiment["folder"] = os.path.join(root if os.path.isabs(root) else os.path.join(REPO, root), experiment["name"])
+    #<output_root>/<environment>/<name>/ (docs/data_layout.md)
+    experiment["folder"] = experiment_folder(experiment["output_root"], experiment["name"])
     return experiment
+
+
+def experiment_folder(output_root, name):
+    return os.path.join(output_root if os.path.isabs(output_root) else os.path.join(REPO, output_root), ENVIRONMENT, name)
 
 
 def _repo_path(path):
@@ -327,6 +337,53 @@ def refreeze(experiment, reason, repo=REPO, log=print):
     _write_json(os.path.join(folder, MANIFEST), manifest)
     write_readme(experiment, manifest)
     log(f"Refrozen {experiment['name']} at commit {commit[:10]} (was {manifest['code_history'][-1]['git_commit'][:10]}): {reason}")
+    return manifest
+
+
+def relocate(experiment, old_folder, reason, log=print, repo=REPO):
+    """
+    Move a frozen experiment's folder, with every run in it, to where its experiment file now puts it: for a new name or output root
+    (e.g. a new layout of runs/, docs/data_layout.md), nothing else. Refused (nothing moved) unless the experiment file differs from the
+    frozen one in name and output_root alone, and its runs are the frozen ones but for the experiment's name in their commands. The
+    experiment file is frozen afresh in its new folder, and the move recorded in the manifest's relocations. Returns the manifest
+    """
+    folder = experiment["folder"]
+    manifest = _read_json(os.path.join(old_folder, MANIFEST))
+    problems = []
+    if manifest is None:
+        problems.append(f"{old_folder} isn't a frozen experiment (no {MANIFEST})")
+    if os.path.exists(folder):
+        problems.append(f"{folder} exists already")
+    if manifest is not None:
+        with open(os.path.join(old_folder, FROZEN_EXPERIMENT)) as file:
+            frozen = yaml.safe_load(file)
+        with open(experiment["path"]) as file:
+            given = yaml.safe_load(file)
+        moved_keys = {"name", "output_root"}
+        changed = sorted(key for key in set(frozen) | set(given) if key not in moved_keys and frozen.get(key) != given.get(key))
+        if changed:
+            problems.append(f"{experiment['path']} differs from the frozen {FROZEN_EXPERIMENT} in {changed}, not only its name and output_root")
+        else:
+            expected = []
+            for r in manifest["runs"]:
+                command = list(r["command"])
+                command[command.index("--experiment") + 1] = experiment["name"]
+                expected.append({**r, "command": command})
+            if plan(experiment) != expected:
+                problems.append("the experiment's runs differ from the frozen manifest's in more than the experiment's name")
+    if problems:
+        raise FinalRunError("not relocated: " + "; ".join(problems))
+    os.makedirs(os.path.dirname(folder), exist_ok=True)
+    os.replace(old_folder, folder)
+    shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
+    manifest["files"][FROZEN_EXPERIMENT] = {"sha256": sha256(experiment["path"]), "source": os.path.relpath(experiment["path"], repo)}
+    manifest["relocations"] = manifest.get("relocations", []) + [{
+        "from_name": manifest["experiment"], "from_folder": old_folder, "to_folder": folder,
+        "time": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason}]
+    manifest.update({"experiment": experiment["name"], "runs": plan(experiment)})
+    _write_json(os.path.join(folder, MANIFEST), manifest)
+    write_readme(experiment, manifest)
+    log(f"Relocated {manifest['relocations'][-1]['from_name']} ({old_folder}) to {experiment['name']} ({folder}): {reason}")
     return manifest
 
 
@@ -848,6 +905,9 @@ def main(path, args):
             return 0
         if args.refreeze:
             refreeze(experiment, args.refreeze)
+            return 0
+        if args.relocate:
+            relocate(experiment, os.path.abspath(args.relocate[0]), args.relocate[1])
             return 0
         if args.preflight:
             problems, _ = preflight(experiment, episodes=args.preflight_episodes)

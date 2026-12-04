@@ -1,14 +1,14 @@
-# Reward trials: runs/reward_trials_harvest/reward_functions/suggested_penalty10_throw05_forage07_s1.yaml (suggested_s1_penalty10 with +0.5
+# Reward trials: runs/harvest/harvest_reward_trials/reward_functions/suggested_penalty10_throw05_forage07_s1.yaml (suggested_s1_penalty10 with +0.5
 # for throwing, +0.7 for foraging and a sanction of 1.0), the ethics societies, training seeds 101-103, trained until converged and
 # tested in colours, capabilities and allotment as the other reward trials (test seed 1000). Baseline isn't trained: the sanction doesn't
 # reach baseline agents, so its rewards are suggested_penalty10_throw05_forage07_s05's, whose baseline societies stand for this trial's.
-#   python run.py experiments configs/experiments/reward_trials_suggested_penalty10_throw05_forage07_s1.yaml --max-workers 4
-name: reward_trials_harvest
+#   python run.py experiments configs/experiments/harvest_reward_trials_suggested_penalty10_throw05_forage07_s1.yaml --max-workers 4
+name: harvest_reward_trials
 output_root: runs
 seeds: [101, 102, 103]
 societies: [maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]
 society_mix: homogeneous
-training_config: runs/reward_trials_harvest/reward_functions/suggested_penalty10_throw05_forage07_s1.yaml
+training_config: runs/harvest/harvest_reward_trials/reward_functions/suggested_penalty10_throw05_forage07_s1.yaml
 checkpoint_every: 10
 #training trains on at the exploration floor until learning has converged (src/convergence.py), up to episode 10000
 until_converged: true

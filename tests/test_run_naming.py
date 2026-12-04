@@ -51,7 +51,7 @@ def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are
         names = []
         if config.folder.run_folder is None:
             #the folder below its experiment's: an experiment's folder may have been renamed since (runs/reward_trials is
-            #runs/reward_trials_harvest since 4 Dec 2026), while its runs' records keep the name they were made with
+            #runs/harvest/harvest_reward_trials since 4 Dec 2026), while its runs' records keep the name they were made with
             made = os.path.relpath(naming.run_folder(config, agent, config_name),
                                    os.path.join(config.folder.output_root, config.folder.experiment))
             names.append(("folder", made, os.path.join(*folder.split(os.sep)[-len(made.split(os.sep)):])))

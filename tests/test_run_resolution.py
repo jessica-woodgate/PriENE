@@ -130,6 +130,6 @@ def test_validate_finds_a_run_files_problems_and_checks_experiment_and_sweep_fil
                                    "society": {"num_agents": 4}}))
     kind, problems, _ = rs.validate_file(str(bad))
     assert kind == "run" and problems == ["--groups 9 must be at most 4"]
-    assert rs.validate_file(os.path.join(REPO, "configs", "training", "final_harvest.yaml"))[:2] == ("final experiment", [])
+    assert rs.validate_file(os.path.join(REPO, "configs", "experiments", "harvest_final.yaml"))[:2] == ("final experiment", [])
     assert rs.validate_file(os.path.join(REPO, "configs", "sweeps", "harvest_learning.yaml"))[:2] == ("learning-parameter sweep", [])
-    assert rs.validate_file(os.path.join(REPO, "configs", "experiments", "example.yaml"))[:2] == ("experiment", [])
+    assert rs.validate_file(os.path.join(REPO, "configs", "experiments", "harvest_example.yaml"))[:2] == ("experiment", [])
