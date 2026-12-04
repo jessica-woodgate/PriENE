@@ -31,10 +31,10 @@ EARLY_WINDOW = 20
 
 class FruitMarket(Environment):
     name = "fruit_market"
-    flag = "--fruitmarket"
+    flag = "--fruit-market"
     training_settings = {"steps": 1000, "players": 16, "grappling": "y", "well_being": "need", "sanction_mode": "attributed",
                          "observation": "global", "society_mix": "homogeneous"}
-    #the smoke run's (python run.py sweep --fruitmarket --smoke): short episodes of a few players, so it takes minutes
+    #the smoke run's (python run.py sweep --fruit-market --smoke): short episodes of a few players, so it takes minutes
     smoke_settings = {"steps": 20, "players": 4}
     learning_config = "configs/training/fruit_market.yaml"
     rewards_config = None

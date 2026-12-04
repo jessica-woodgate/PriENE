@@ -395,9 +395,9 @@ final.add_argument("--only", nargs="+", default=None, help="Only these runs (ids
 final.add_argument("--phase", choices=["train", "test", "all"], default="all", help="Training, testing (once training is verified), or both")
 #the learning-parameter sweep (src/sweep/engine/cli.py, docs/learning_sweep.md); --list, --status, --allow-dirty and the job script options
 #(--time, --account, --partition, --setup) are shared with the experiments
-sweep = parser.add_argument_group("sweep", "python run.py sweep (--harvest | --fruitmarket): the learning-parameter sweep")
+sweep = parser.add_argument_group("sweep", "python run.py sweep (--harvest | --fruit-market): the learning-parameter sweep")
 sweep.add_argument("--harvest", action="store_true", help="Sweep harvest's learning parameters")
-sweep.add_argument("--fruitmarket", action="store_true", help="Sweep Fruit Market's learning parameters")
+sweep.add_argument("--fruit-market", action="store_true", help="Sweep Fruit Market's learning parameters")
 sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
 sweep.add_argument("--step", choices=["A1", "A2"], default=None, help="Run only this step")
 sweep.add_argument("--workers", type=int, default=None, help="Runs at once")

@@ -15,8 +15,6 @@ Rule sets:
     harvest_step_a_2026_11   harvest's approved step A (docs/harvest_sweep.md §3.2), to re-rank its results: the same, with the higher
                              final training reward as a tie-break after training episodes, and a configuration diverged if its mean
                              final loss is over LOSS_BLOWUP times the median of the configurations'
-    fruit_market_step_a_2026_11   Fruit Market's approved step A (docs/fruit_market_sweep.md §3.2), to re-rank its pilots' results
-                             (rank_fruit_market_step_a_2026_11)
 """
 import math
 import numpy as np
@@ -33,32 +31,6 @@ RULES = {
                                         ("changes", True), *SIZE],
                                "divergence": "configuration_mean"},
 }
-
-
-def rank_fruit_market_step_a_2026_11(table):
-    """
-    Fruit Market's approved step A (docs/fruit_market_sweep.md §3.2), to re-rank its results: table has one row per configuration (its
-    score, the raw last-episodes substrate reward, sd, seeds_done, excluded, never_trades, convergence_episode, changes, hidden_units,
-    batch_size). Tied within one standard error sqrt(sd_best^2/n + sd^2/n), n the best's seeds; ties by lower sd, trading, earlier
-    convergence, fewer changes, then size; every configuration numbered, excluded ones after the eligible
-    """
-    eligible = table[(table["excluded"] == "") & table["score"].notna()]
-    if eligible.empty:
-        return table.assign(rank=np.nan, tied_with_best=False)
-    best = eligible.loc[eligible["score"].idxmax()]
-    n = max(int(best["seeds_done"]), 1)
-
-    def standard_error(row):
-        return math.sqrt((best["sd"] if not np.isnan(best["sd"]) else 0) ** 2 / n + (row["sd"] if not np.isnan(row["sd"]) else 0) ** 2 / n)
-    table = table.assign(tied_with_best=[bool(row["excluded"] == "" and not np.isnan(row["score"]) and best["score"] - row["score"]
-                                              <= standard_error(row)) for _, row in table.iterrows()])
-    tied = table[table["tied_with_best"]].sort_values(["sd", "never_trades", "convergence_episode", "changes", "hidden_units", "batch_size"],
-                                                      na_position="last")
-    rest = (table[~table["tied_with_best"]].assign(is_excluded=lambda frame: frame["excluded"] != "")
-            .sort_values(["is_excluded", "score"], ascending=[True, False]).drop(columns="is_excluded"))
-    ranked = pd.concat([tied, rest], ignore_index=True)
-    ranked["rank"] = range(1, len(ranked) + 1)
-    return ranked
 
 
 def scores(results, primary, reference, lower_is_better=()):

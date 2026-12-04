@@ -20,7 +20,8 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
 
     python run.py experiments <file> --freeze [--allow-dirty]
 
-Validates the file, then, once: copies it to `<output_root>/<name>/run.yaml` and the training config to `training_config.yaml`, with
+Validates the file, then, once: copies it to `<output_root>/<environment>/<name>/run.yaml` (the name is `<environment>_<purpose>`,
+e.g. `harvest_final`; docs/data_layout.md) and the training config to `training_config.yaml`, with
 their hashes; records the git commit (refusing uncommitted changes to `src/`, `run.py` or `configs/training/` unless `--allow-dirty`,
 which is recorded), the Python and package versions and the machine; and writes `manifest.json` (every run, its folder and its exact
 command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml` or the
@@ -34,11 +35,17 @@ frozen commit itself, and any change to `run.yaml`, `training_config.yaml`, the 
 is kept with the reason in the manifest's `code_history` (and the README), and `--verify` accepts runs trained at any commit there; a
 run continued after refreezing records the new commit. Run the reference outputs before refreezing.
 
+    python run.py experiments <file> --relocate <old folder> "<reason>"
+
+moves a frozen experiment's folder, with every run in it, to where its experiment file now puts it, when the file's name or output root
+has changed and nothing else (e.g. `runs/final_harvest/` to `runs/harvest/harvest_final/`, 4 Dec 2026). The frozen `run.yaml` is
+replaced by the new file and the move is recorded in the manifest's `relocations`.
+
 ## 3. Preflight
 
     python run.py experiments <file> --preflight [--preflight-episodes 40]
 
-In a scratch folder (`<output_root>/<name>_preflight/<time>/`, not the experiment): checks the training config is marked final;
+In a scratch folder (`<output_root>/<environment>/<name>_preflight/<time>/`, not the experiment): checks the training config is marked final;
 trains the first society with the first seed for a few episodes twice, in separate processes, and checks the outputs (reports, and
 checkpoints by content) are identical; trains it again, stops it partway with SIGTERM, continues it, and checks the outputs match the
 uninterrupted run (or says which files differ); and times it, estimating a run's length at the cap and the job `--time` to ask for.
@@ -58,7 +65,7 @@ checkpoint and is recorded as stopped; relaunching it continues it.
 On Isambard 3:
 
     python run.py experiments <file> --job-scripts --time 20:00:00 --account <account> --partition <partition> --setup <file>
-    cd <output_root>/<name> && sbatch jobs/<society>.sh        # for each society
+    cd <output_root>/<environment>/<name> && sbatch jobs/<society>.sh        # for each society
 
 writes one Slurm script per society (one node, 5 tasks of 1 CPU, no `--exclusive` for the job), running the society's 5 seeds as
 concurrent `srun --exclusive` steps through the runner, so each step checks the frozen files and skips a complete seed. The setup file's
@@ -83,7 +90,7 @@ checksum in `manifest.json` and marks training complete. Testing waits for this.
 
 ## The experiment folder
 
-    <output_root>/<name>/
+    <output_root>/<environment>/<name>/
       README.md, run.yaml, training_config.yaml, manifest.json, status.md
       train/<society>/seed_<s>/                    run.json, status.json, run.log, checkpoint/, reports/
       test/<condition>/<society>/train_seed_<s>/   run.json, status.json, run.log, reports/

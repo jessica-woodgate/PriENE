@@ -1,5 +1,5 @@
 """
-python run.py sweep (--harvest | --fruitmarket) [...]: the learning-parameter sweep (docs/learning_sweep.md §5). Non-interactive.
+python run.py sweep (--harvest | --fruit-market) [...]: the learning-parameter sweep (docs/learning_sweep.md §5). Non-interactive.
 
     python run.py sweep --harvest                     # run or resume the pipeline: A1, A2 (from A1's winner), then write the final values
     python run.py sweep --harvest --step A1           # just one step
@@ -23,13 +23,13 @@ from . import SweepError, metrics, pipeline
 from . import spec as sweep_spec
 from ..environments import ENVIRONMENTS
 
-FLAGS = {"harvest": "harvest", "fruitmarket": "fruit_market"}
+FLAGS = {"harvest": "harvest", "fruit_market": "fruit_market"}
 
 
 def environment_name(args):
     chosen = [name for flag, name in FLAGS.items() if getattr(args, flag, False)]
     if len(chosen) != 1:
-        raise SweepError(f"choose one environment: {', '.join('--' + flag for flag in FLAGS)}")
+        raise SweepError(f"choose one environment: {', '.join('--' + flag.replace('_', '-') for flag in FLAGS)}")
     if chosen[0] not in ENVIRONMENTS:
         raise SweepError(f"no plug-in for {chosen[0]} yet")
     return chosen[0]

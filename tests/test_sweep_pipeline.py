@@ -248,7 +248,7 @@ def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
 
 def cli_args(**given):
     from argparse import Namespace
-    values = {"harvest": True, "fruitmarket": False, "sweep_file": None, "step": None, "workers": None, "dry_run": False, "status": False,
+    values = {"harvest": True, "fruit_market": False, "sweep_file": None, "step": None, "workers": None, "dry_run": False, "status": False,
               "summarise": False, "list": False, "write_final": False, "config": None, "force": False, "smoke": False,
               "measure_random": False, "run": None, "allow_dirty": False, "allow_changed": False, "time": "24:00:00", "account": None,
               "partition": None, "setup": None}

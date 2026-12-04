@@ -3,6 +3,13 @@
 Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The user guide is §11, and Appendix B's text and table are
 §12. Stage 3, the pilot (§10), waits for approval. §0–§10 are the design as approved, with the decisions of §9.
 
+> **Since then (4 Dec 2026).** The engine is the only sweep code: the earlier tool (`spec.py`, `runner.py`, `run.py`, `summarise.py`)
+> and harvest's earlier steps A1–S (`harvest.py`, `harvest_summary.py`) were removed, with their results. The plug-ins are in their
+> environments' packages (`src/harvest/sweep/plugin.py`, `src/fruit_market/sweep/plugin.py`), a sweep writes into
+> `runs/<environment>/<environment>_sweep_<name>/` (docs/data_layout.md), and Fruit Market's flag is `--fruit-market`. Harvest's
+> random-policy reward can no longer be measured (it used the removed scripted-policy check); its measured value stays in
+> `src/harvest/sweep/data/harvest.json`. Names below are as they were when this was written.
+
 **Read for this:** `src/sweep/` (spec.py, runner.py, run.py and summarise.py, the generic modules used by Fruit Market;
 harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harvest_sweep.md`; `docs/fruit_market_sweep.md`;
 `src/training_config.py`; `src/experiments.py`; `src/final_runs.py`; `src/run_record.py`; `src/convergence.py`; `run.py`;
@@ -18,7 +25,7 @@ harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harv
 | Reused | Harvest's run layout, launching, resuming, early stopping, validation, scoring and ties (`src/harvest/sweep/steps.py`, `summary.py`), which are already closest to the method. The Latin hypercube and list sampling from the earlier tool's `spec.py` (now `src/sweep/engine/sampling.py`). The run records, statuses and stop handling from `src/run_record.py` and `run.py`. Freezing and job scripts from `src/final_runs.py`. |
 | Retired (kept readable) | The stdin-prompt runner (`runner.py`, `run.py`) and Fruit Market's training-based selection (`summarise.py`). Their commands become aliases, and their results stay readable. |
 | Training configs | `TrainingConfig` is split into learning parameters, rewards and sanction. A composed config is `<env>_learning.yaml` + a rewards file + a sanction file. Every existing file still loads to an identical config (§3.1). |
-| Commands | `python run.py sweep --harvest|--fruitmarket [--step A1|A2] [--workers N] [--dry-run] [--status] [--summarise] [--list] [--write-final [--config L]] [--smoke]` (§5). |
+| Commands | `python run.py sweep --harvest|--fruit-market [--step A1|A2] [--workers N] [--dry-run] [--status] [--summarise] [--list] [--write-final [--config L]] [--smoke]` (§5). |
 | Storage | `runs/<env>/<env>_sweep_<sweep>/<step>/config_<id>/seed_<s>/{train,validate}/` (§6; `sweeps/<env>/<sweep>/` until 4 Dec 2026, when the earlier sweeps' results were deleted). |
 | Effort | About 13 commits, about 4–6 days of work, plus the pilot (§8). |
 | **Decisions needed** | §9: the stale reference hashes; how stage 2 can commit while the frozen final runs are queued; Fruit Market's budget and early-stopping episode; Fruit Market's validation length. |
@@ -461,7 +468,7 @@ I propose 100 validation episodes (about 35 minutes per run) rather than harvest
 
 ## 10. Stage 3: pilot (after approval)
 
-1. **Smoke run:** `run.py sweep --harvest --smoke` and `--fruitmarket --smoke`, in a scratch folder with tiny budgets (3
+1. **Smoke run:** `run.py sweep --harvest --smoke` and `--fruit-market --smoke`, in a scratch folder with tiny budgets (3
    configurations × 2 seeds, 30 episodes, 5 validation episodes, early stopping at a tiny E), right through write-final.
 2. **A small real harvest sweep:** 3 configurations (c00 and 2 sampled) × 2 seeds (201, 202), with a short budget (E 300, cap 1,000),
    200 validation episodes, run through validation, ranking and write-final into a pilot folder.
@@ -475,10 +482,10 @@ The full sweep only starts with your approval.
 
 ### 11.1 Running a sweep
 
-The same commands for every environment, here harvest (`--fruitmarket` for Fruit Market). Every command is non-interactive.
+The same commands for every environment, here harvest (`--fruit-market` for Fruit Market). Every command is non-interactive.
 
 1. **Check the plug-in's data.** `src/<environment>/sweep/data/<environment>.json` holds the random policy's reward that early stopping
-   compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --fruitmarket --measure-random`. (Harvest's
+   compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --fruit-market --measure-random`. (Harvest's
    was measured by the scripted-policy check, removed on 4 Dec 2026: its value stays in `src/harvest/sweep/data/harvest.json`, and new
    rewards would need it measured another way.)
 2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `runs/harvest/harvest_sweep_smoke/`:

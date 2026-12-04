@@ -253,7 +253,7 @@ def test_a_run_given_its_folder_writes_its_checkpoint_and_reports_only_into_it(t
     config = tmp_path / "short.yaml"
     tc.save(tc.load(os.path.join(REPO, "configs", "training", "harvest.yaml")).with_values({"max_training_episodes": 2}), str(config))
     folder = tmp_path / "experiment" / "train" / "baseline" / "seed_1"
-    before = set(os.listdir(os.path.join(REPO, "data")))
+    before = set(os.listdir(REPO))
     result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--run-folder", str(folder), "--experiment", "x",
                              "--seed", "1", "--checkpoint-every", "1", "--training-config", str(config), "--num-threads", "1",
                              "--scenario", "basic", "--seasons", "n", "--num-agents", "4", "--days", "10", "--society-mix",
@@ -263,7 +263,8 @@ def test_a_run_given_its_folder_writes_its_checkpoint_and_reports_only_into_it(t
     assert os.listdir(folder / "reports") == ["model_episode_reports_train_basic_baseline.csv"]
     assert sorted(os.listdir(folder / "checkpoint" / "4_agents")) == ["baseline", "settings.json"]
     assert os.path.exists(folder / "checkpoint" / "4_agents" / "baseline" / "agent_0" / "q_model_variables.keras")
-    assert set(os.listdir(os.path.join(REPO, "data"))) == before
+    #nothing written outside the run's folder (run from the project, as the runner launches runs)
+    assert set(os.listdir(REPO)) == before
     assert read_status(str(folder)) == "complete"
 
 
