@@ -14,7 +14,6 @@ python run.py sweep (--harvest | --fruit-market) [...]: the learning-parameter s
     python run.py sweep --harvest --run A1/config_c03/seed_201   # one run: its training (with early stopping), then its validation
 The sweep file is configs/sweeps/<environment>_learning.yaml unless --sweep-file gives another.
 """
-import copy
 import os
 import shlex
 import sys
@@ -66,14 +65,14 @@ def list_commands(spec, args, log=print):
     flag = spec["environment"].flag
     for step, configurations in known_steps(spec):
         for c in configurations:
-            if c.get("carried"):
+            if c.carried:
                 continue
-            runs = [r for r in pipeline.runs_of(spec, step, [c])]
-            log(f"# {step} {c['id']}: {c['values'] or 'c00 (today’s values)'}")
+            runs = pipeline.runs_of(spec, step, [c])
+            log(f"# {step} {c.id}: {c.values or 'c00 (today’s values)'}")
             for run in runs:
                 log(shlex.join(pipeline.expand(run.train_command(), spec)))
                 log(shlex.join(pipeline.expand(run.validate_command(), spec)))
-            lines = ["#!/bin/bash", f"#SBATCH --job-name={spec['environment'].name}_{spec['name']}_{step}_{c['id']}", "#SBATCH --nodes=1",
+            lines = ["#!/bin/bash", f"#SBATCH --job-name={spec['environment'].name}_{spec['name']}_{step}_{c.id}", "#SBATCH --nodes=1",
                      f"#SBATCH --ntasks={len(runs)}", "#SBATCH --cpus-per-task=1", f"#SBATCH --time={args.time}",
                      "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600"]
             lines += [f"#SBATCH --account={args.account}"] if args.account else []
@@ -81,13 +80,13 @@ def list_commands(spec, args, log=print):
             if args.setup:
                 with open(args.setup) as file:
                     lines += [line.rstrip("\n") for line in file]
-            lines += [f"# {step} {c['id']}'s seeds as concurrent job steps; submit from {spec['folder']}; resubmitting continues them",
+            lines += [f"# {step} {c.id}'s seeds as concurrent job steps; submit from {spec['folder']}; resubmitting continues them",
                       f"REPO={tc.REPO}", f"PYTHON={sys.executable}",
                       "trap 'kill -TERM $(jobs -p) 2>/dev/null' USR1"]
             lines += [f"srun --ntasks=1 --cpus-per-task=1 --exclusive \"$PYTHON\" \"$REPO/run.py\" sweep {flag} --sweep-file "
                       f"\"{spec['path']}\" --run {run.name} &" for run in runs]
             lines += ["wait", "wait", ""]
-            path = os.path.join(folder, f"{step}_config_{c['id']}.sh")
+            path = os.path.join(folder, f"{step}_config_{c.id}.sh")
             with open(path, "w") as file:
                 file.write("\n".join(lines))
             os.chmod(path, 0o755)
@@ -104,25 +103,14 @@ def run_one(spec, name, log=print):
 
 
 def smoke_spec(environment, folder):
-    """The whole pipeline with tiny budgets: 3 configurations x 2 seeds, 30 training episodes, 5 validation episodes"""
-    tiny = copy.copy(environment)
-    tiny.training_settings = {**environment.training_settings, **environment.smoke_settings}
-    tiny.budget = {"episodes": 30}
-    tiny.validation_episodes = 5
-    tiny.ranges = {"learning_rate": {"log_uniform": [1.0e-4, 1.0e-3]}, "gamma": [0.9, 0.95], "exploration_episodes": [10, 20],
-                   "target_update_interval": [50, 100], "max_experiences": [25000, 100000]}
-    tiny.fine = {"hidden_units": [64, 128], "batch_size": [32, 64]}
-    #30 episodes don't make a sensible policy (agents hoard or never eat): the smoke run checks the pipeline, not the policies, so it ranks
-    #every configuration whatever its policy
-    tiny.thresholds = {"max_action_share": 1.0}
-    tiny.degenerate = lambda measures: []
+    """The smoke sweep's spec: 3 configurations x 2 seeds, of the environment's smoke variant (Environment.smoke)"""
     path = os.path.join(folder, "smoke.yaml")
     os.makedirs(folder, exist_ok=True)
     with open(path, "w") as file:
         file.write(f"environment: {environment.name}\nname: smoke\noutput_root: {os.path.dirname(os.path.dirname(folder))}\n"
                    "search: {method: latin_hypercube, configurations: 3, sampling_seed: 0}\nseeds: [201, 202]\n")
     spec = sweep_spec.load(path)
-    spec["environment"] = tiny
+    spec["environment"] = environment.smoke()
     return spec
 
 
@@ -152,7 +140,7 @@ def main(args, log=print):
         elif args.summarise:
             state = pipeline.read_state(spec)
             for step, configurations in known_steps(spec):
-                pipeline.summarise_step(spec, step, configurations, "c00" if step == "A1" else "A1:c00")
+                pipeline.summarise_step(spec, step, configurations, pipeline.reference(step))
             pipeline.write_pipeline_summary(spec, state)
         elif args.write_final:
             log(f"written: {pipeline.write_final(spec, args.config, force=args.force)}")

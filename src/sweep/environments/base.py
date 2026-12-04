@@ -62,3 +62,22 @@ class Environment:
     def degenerate(self, measures):
         """The environment's own reasons a run's policy is degenerate (the shared ones are the engine's), from measures"""
         return []
+
+    def smoke(self):
+        """
+        This environment as the smoke run sweeps it (python run.py sweep <flag> --smoke): the whole pipeline with tiny budgets, 30 training
+        episodes and 5 validation episodes in smoke_settings' scenario, over small ranges. 30 episodes don't make a sensible policy (agents
+        hoard or never eat), and the smoke run checks the pipeline, not the policies, so it ranks every configuration whatever its policy:
+        no action share is too high, and the environment's own degeneracy checks are off
+        """
+        import copy
+        tiny = copy.copy(self)
+        tiny.training_settings = {**self.training_settings, **self.smoke_settings}
+        tiny.budget = {"episodes": 30}
+        tiny.validation_episodes = 5
+        tiny.ranges = {"learning_rate": {"log_uniform": [1.0e-4, 1.0e-3]}, "gamma": [0.9, 0.95], "exploration_episodes": [10, 20],
+                       "target_update_interval": [50, 100], "max_experiences": [25000, 100000]}
+        tiny.fine = {"hidden_units": [64, 128], "batch_size": [32, 64]}
+        tiny.thresholds = {"max_action_share": 1.0}
+        tiny.degenerate = lambda measures: []
+        return tiny

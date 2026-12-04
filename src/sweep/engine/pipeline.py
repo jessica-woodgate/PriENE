@@ -18,22 +18,21 @@ import math
 import os
 import shutil
 import sys
+from dataclasses import dataclass, field
 import pandas as pd
 import yaml
 from ... import freezing, process_pool
 from ... import training_config as tc
-from ...convergence import training_finished
 from ...run_record import _read_json, _write_json, read_status, write_status
 from . import SweepError, degeneracy, metrics, sampling, selection
 from . import refine as refinement
 from . import spec as sweep_spec
 from .report import markdown_table
+from .states import DONE, NOT_CONVERGED, STOPPED_EARLY
 from .exploration import exploration_decay, exploration_episodes
 
 REPO = tc.REPO
 STEPS = ["A1", "A2"]
-STOPPED_EARLY = "stopped_early"
-DONE = "done"
 #the parameters a configuration is described by (exploration_episodes stands for epsilon_decay)
 PARAMETERS = ["learning_rate", "gamma", "exploration_episodes", "target_update_interval", "max_experiences", "hidden_units", "batch_size"]
 CHECKPOINT_EVERY = 10
@@ -43,6 +42,41 @@ POLL_SECONDS = 60
 
 
 # --- configurations ---
+
+@dataclass(frozen=True)
+class Configuration:
+    """
+    One configuration of a step: its id (c00, c01, ...) and its values (what it changes from c00's). A configuration carried in from an
+    earlier step (A2 carries A1's c00 and winner) keeps that step's id and runs, under its folder: carried_from names the step
+    """
+    id: str
+    values: dict = field(default_factory=dict)
+    carried_from: str = None
+
+    @property
+    def carried(self):
+        return self.carried_from is not None
+
+    @property
+    def label(self):
+        """How rankings and summaries name it: its id, or <step>:<id> if carried (A1:c00)"""
+        return f"{self.carried_from}:{self.id}" if self.carried else self.id
+
+    @property
+    def key(self):
+        """Its id in its step's configurations.json: its id, or <step>_<id> if carried (A1_c00)"""
+        return f"{self.carried_from}_{self.id}" if self.carried else self.id
+
+
+def reference(step):
+    """The configuration a step's scores are relative to: c00, A1's (carried into later steps as A1:c00)"""
+    return "c00" if step == STEPS[0] else f"{STEPS[0]}:c00"
+
+
+def config_id(label):
+    """A configuration's id from its label (A1:c03 -> c03)"""
+    return None if label is None else label.split(":")[-1]
+
 
 def base_parts(environment):
     """c00's three parts: the environment's learning parameters today (a learning part, or the learning part of a whole training config),
@@ -91,7 +125,7 @@ def a1_configurations(spec):
     environment = spec["environment"]
     #a plug-in's ranges may only sweep learning parameters (never rewards, the sanction or scenario parameters)
     sweep_spec.check_values(environment.ranges, f"{environment.name}'s ranges")
-    return sampling.expand(spec["search"], environment.ranges, [])
+    return [Configuration(c["id"], c["values"]) for c in sampling.expand(spec["search"], environment.ranges, [])]
 
 
 def refine(environment, winner_values):
@@ -101,10 +135,7 @@ def refine(environment, winner_values):
     gammas = environment.ranges.get("gamma", [])
     candidates = refinement.changes(described["learning_rate"], described["gamma"], gammas if isinstance(gammas, list) else [],
                                     environment.fine, described)
-    configurations = []
-    for i, change in enumerate(candidates, start=1):
-        configurations.append({"id": f"c{i:02d}", "values": {**winner_values, **change}})
-    return configurations
+    return [Configuration(f"c{i:02d}", {**winner_values, **change}) for i, change in enumerate(candidates, start=1)]
 
 
 # --- runs ---
@@ -159,7 +190,7 @@ def train_state(run):
         return STOPPED_EARLY
     if status == "complete":
         budgeted = not run.spec["environment"].budget.get("until_converged")
-        return DONE if budgeted or training_finished(run.train_folder) else "not converged"
+        return DONE if budgeted or metrics.learning(run.train_folder) in (metrics.CONVERGED, metrics.CAPPED) else NOT_CONVERGED
     return status
 
 
@@ -218,36 +249,29 @@ def step_folder(spec, step):
 def write_configurations(spec, step, configurations):
     """The step's configurations, once: a later run must have the same ones"""
     for c in configurations:
-        sweep_spec.check_values(c["values"], f"{step} {c.get('label', c['id'])}")
+        sweep_spec.check_values(c.values, f"{step} {c.label}")
     os.makedirs(step_folder(spec, step), exist_ok=True)
     path = os.path.join(step_folder(spec, step), "configurations.json")
-    records = [{"id": c["id"], "values": c["values"], **({"label": c["label"]} if "label" in c else {}),
-                "training_config": training_config(spec["environment"], c["values"]).to_dict()} for c in configurations]
+    records = [{"id": c.key, "values": c.values, **({"label": c.label} if c.carried else {}),
+                "training_config": training_config(spec["environment"], c.values).to_dict()} for c in configurations]
     existing = _read_json(path)
     if existing is not None and existing != json.loads(json.dumps(records)):
         raise SweepError(f"{path} lists other configurations: the sweep changed after this step started")
     if existing is None:
         _write_json(path, records)
     for c in configurations:
-        if c.get("carried"):
+        if c.carried:
             continue
-        config_path = os.path.join(step_folder(spec, step), f"config_{c['id']}", "training_config.yaml")
+        config_path = os.path.join(step_folder(spec, step), f"config_{c.id}", "training_config.yaml")
         if not os.path.exists(config_path):
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
-            tc.save(training_config(spec["environment"], c["values"]), config_path)
+            tc.save(training_config(spec["environment"], c.values), config_path)
     return records
 
 
 def runs_of(spec, step, configurations):
     """A step's runs: its own configurations', and those carried from an earlier step (their runs reused, under their earlier folder)"""
-    runs = []
-    for c in configurations:
-        for seed in spec["seeds"]:
-            if c.get("carried"):
-                runs.append(Run(spec, c["from_step"], c["from_id"], c["values"], seed, label=c["label"]))
-            else:
-                runs.append(Run(spec, step, c["id"], c["values"], seed))
-    return runs
+    return [Run(spec, c.carried_from or step, c.id, c.values, seed, label=c.label) for c in configurations for seed in spec["seeds"]]
 
 
 def run_step(spec, step, configurations, workers=1, log=print, poll_seconds=POLL_SECONDS, popen=None):
@@ -274,7 +298,7 @@ def collect(spec, step, configurations):
         status = _read_json(os.path.join(run.train_folder, "status.json")) or {}
         final = FINAL_EPISODES if budget.get("until_converged") else max(1, budget["episodes"] // 5)
         #a budgeted run stops at its budget, never by converging
-        converged = _converged(run.train_folder) if budget.get("until_converged") else False
+        converged = metrics.learning(run.train_folder) == metrics.CONVERGED if budget.get("until_converged") else False
         row = {"label": run.label, "config_id": run.config_id, "step": run.step, "seed": run.seed, "training": state,
                "reason": status.get("reason") if state == STOPPED_EARLY else None, **describe(environment, run.values),
                "changes": changes(environment, run.values), "stopped": state == STOPPED_EARLY,
@@ -294,11 +318,6 @@ def collect(spec, step, configurations):
     results["degenerate"] = ["; ".join(degeneracy.reasons(environment, row, median_loss)) if row["validated"] or row.get("loss_nonfinite")
                              else "" for row in results.to_dict("records")]
     return results
-
-
-def _converged(train_folder):
-    from ...data_handling.run_manifest import learning
-    return learning(train_folder).get("learning") == "converged"
 
 
 def rank_step(spec, results, reference):
@@ -369,9 +388,9 @@ def plot_curves(spec, step, configurations):
             axis.plot(curve.index, curve.values, linewidth=0.8)
         axis.set_xlabel("episode")
         axis.set_ylabel("mean reward (100-episode average)")
-        axis.set_title(c.get("label", c["id"]))
+        axis.set_title(c.label)
         figure.tight_layout()
-        figure.savefig(os.path.join(folder, f"{c.get('label', c['id']).replace(':', '_')}.png"), dpi=100)
+        figure.savefig(os.path.join(folder, f"{c.label.replace(':', '_')}.png"), dpi=100)
         plt.close(figure)
 
 
@@ -438,8 +457,7 @@ def step_configurations(spec, step, state):
         raise SweepError("A2 is made from A1's winner: A1 isn't finished")
     a1_configs = {c["id"]: c for c in _read_json(os.path.join(step_folder(spec, "A1"), "configurations.json"))}
     winner_id = a1["winner"]
-    carried = [{"id": f"A1_{cid}", "label": f"A1:{cid}", "values": a1_configs[cid]["values"], "carried": True, "from_step": "A1",
-                "from_id": cid} for cid in dict.fromkeys(["c00", winner_id])]
+    carried = [Configuration(cid, a1_configs[cid]["values"], carried_from="A1") for cid in dict.fromkeys(["c00", winner_id])]
     return carried + refine(spec["environment"], a1_configs[winner_id]["values"])
 
 
@@ -451,10 +469,9 @@ def run(spec, workers=1, steps=STEPS, log=print, poll_seconds=POLL_SECONDS, pope
     for step in steps:
         configurations = step_configurations(spec, step, state)
         run_step(spec, step, configurations, workers, log, poll_seconds, popen)
-        reference = "c00" if step == "A1" else "A1:c00"
-        results, ranking = summarise_step(spec, step, configurations, reference, plots)
+        results, ranking = summarise_step(spec, step, configurations, reference(step), plots)
         best = winner(ranking) if finished(results) else None
-        state["steps"][step] = {"finished": finished(results), "winner": _id_of(best), "winner_label": best, "summarised": _now()}
+        state["steps"][step] = {"finished": finished(results), "winner": config_id(best), "winner_label": best, "summarised": _now()}
         write_state(spec, state)
         if not finished(results):
             log(f"{step} isn't finished: its runs are still to do (run the sweep again to go on)")
@@ -465,12 +482,6 @@ def run(spec, workers=1, steps=STEPS, log=print, poll_seconds=POLL_SECONDS, pope
         log(f"{step}: best {best}")
     write_pipeline_summary(spec, state)
     return state
-
-
-def _id_of(label):
-    if label is None:
-        return None
-    return label.split(":")[-1]
 
 
 def write_pipeline_summary(spec, state):

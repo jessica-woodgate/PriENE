@@ -12,10 +12,34 @@ Standard run-level measures:
     training_episodes   the episodes training ran
     converged           whether training stopped because its learning converged (not at its cap or budget)
 """
+import json
 import math
+import os
 import pandas as pd
-from ...run_record import find_report
+from ...run_record import find_report, results_folders
 from . import SweepError
+
+#a training run's learning, from its convergence record (src/convergence.py; run.py --until-converged)
+CONVERGED = "converged"
+CAPPED = "stopped at its cap"
+NOT_YET = "not converged yet"
+NOT_ASSESSED = "not assessed"
+
+
+def learning(train_folder):
+    """
+    A training run's learning, from its convergence record (convergence_<name>.json beside its episode report): CONVERGED, CAPPED (it
+    reached the cap without converging), NOT_YET, or NOT_ASSESSED (no record: not trained with --until-converged, or not started)
+    """
+    for results in results_folders(train_folder):
+        if os.path.isdir(results):
+            records = sorted(name for name in os.listdir(results) if name.startswith("convergence_") and name.endswith(".json"))
+            if records:
+                with open(os.path.join(results, records[0])) as file:
+                    record = json.load(file)
+                return CONVERGED if record.get("converged") else CAPPED if "stopped" in record else NOT_YET
+    return NOT_ASSESSED
+
 
 def training_report(folder):
     """A training run's episode report so far (None before it has one)"""
