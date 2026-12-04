@@ -359,6 +359,9 @@ experiments.add_argument("--status", action="store_true", help="Only summarise e
 final = parser.add_argument_group("final experiments", "An experiment file with kind: final_training (src/final_runs.py, docs/final_training.md)")
 final.add_argument("--freeze", action="store_true", help="Validate the experiment, copy its files once and write its manifest")
 final.add_argument("--allow-dirty", action="store_true", help="Freeze with uncommitted code changes (recorded in the manifest)")
+final.add_argument("--refreeze", metavar="REASON", default=None,
+                   help="Move a frozen experiment to the current commit, keeping its runs, for code changes that leave every reference output "
+                        "hash unchanged; the reason is recorded with the earlier commit")
 final.add_argument("--preflight", action="store_true", help="Check determinism and exact continuation, and time the runs, in a scratch folder")
 final.add_argument("--preflight-episodes", type=int, default=40, help="Episodes in each preflight run")
 final.add_argument("--verify", action="store_true", help="After training: check every run, record checkpoint checksums, mark training complete")
@@ -481,7 +484,8 @@ if args.option == "experiments":
     if final_runs.is_final_experiment(args.experiment_file):
         #the final experiments: frozen, then run, checked and verified (src/final_runs.py)
         raise SystemExit(final_runs.main(args.experiment_file, args))
-    final_only = [flag for flag, on in [("--freeze", args.freeze), ("--preflight", args.preflight), ("--verify", args.verify),
+    final_only = [flag for flag, on in [("--freeze", args.freeze), ("--refreeze", args.refreeze), ("--preflight", args.preflight),
+                                        ("--verify", args.verify),
                                         ("--job-scripts", args.job_scripts), ("--only", args.only), ("--retry-failed", args.retry_failed)] if on]
     if final_only:
         parser.error(f"{', '.join(final_only)} are for final experiment files (kind: final_training, src/final_runs.py)")

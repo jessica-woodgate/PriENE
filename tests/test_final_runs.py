@@ -168,6 +168,47 @@ def test_after_freezing_a_changed_file_or_commit_refuses_to_run(tmp_path, change
         fr.run(experiment, repo=repo, launch=lambda *a: pytest.fail("launched"), log=lambda *a: None)
 
 
+def commit_code(repo, line="y = 2\n"):
+    open(os.path.join(repo, "src", "code.py"), "a").write(line)
+    subprocess.run(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "more"], check=True)
+    return subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_refreezing_moves_the_experiment_to_the_new_commit_and_verify_accepts_runs_from_either(tmp_path):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    first = fr.read_manifest(experiment)["git_commit"]
+    second = commit_code(repo)
+    with pytest.raises(fr.FinalRunError, match="refusing to run"):
+        fr.check_frozen(experiment, repo)
+    fr.refreeze(experiment, "a restructure: moves only", repo=repo, log=lambda *a: None)
+    manifest = fr.check_frozen(experiment, repo)
+    assert manifest["git_commit"] == second and [h["git_commit"] for h in manifest["code_history"]] == [first]
+    assert manifest["code_history"][0]["reason"] == "a restructure: moves only"
+    assert first[:10] in open(os.path.join(experiment["folder"], "README.md")).read()
+    config = tc.load(os.path.join(experiment["folder"], "training_config.yaml")).to_dict()
+    train = [r for r in manifest["runs"] if r["mode"] == "train"]
+    for i, run in enumerate(train):
+        fake_trained(experiment, run, first if i < 2 else second, config)
+    assert fr.verify(experiment, repo=repo, loader=lambda path: None, log=lambda *a: None) == []
+
+
+@pytest.mark.parametrize("change", ["uncommitted code", "same commit", "frozen config", "experiment file"])
+def test_refreezing_refuses_uncommitted_code_the_same_commit_and_changed_files(tmp_path, change):
+    experiment, repo = frozen(tmp_path)
+    if change != "same commit":
+        commit_code(repo)
+    if change == "uncommitted code":
+        open(os.path.join(repo, "src", "code.py"), "a").write("z = 3\n")
+    elif change == "frozen config":
+        open(os.path.join(experiment["folder"], "training_config.yaml"), "a").write("# edited\n")
+    elif change == "experiment file":
+        open(experiment["path"], "a").write("# edited\n")
+    before = fr.read_manifest(experiment)
+    with pytest.raises(fr.FinalRunError, match="not refrozen"):
+        fr.refreeze(experiment, "reason", repo=repo, log=lambda *a: None)
+    assert fr.read_manifest(experiment) == before
+
+
 def test_runs_need_the_experiment_frozen_first(tmp_path):
     experiment = fr.load(experiment_file(tmp_path))
     with pytest.raises(fr.FinalRunError, match="isn't frozen"):

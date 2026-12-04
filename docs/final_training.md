@@ -26,6 +26,14 @@ which is recorded), the Python and package versions and the machine; and writes 
 command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml` or the
 experiment file differ from the frozen ones. A frozen experiment is never edited: a change is a new experiment, with a new name.
 
+    python run.py experiments <file> --refreeze "<reason>"
+
+The one exception is code that changes without changing results (every reference output hash unchanged, `tests/reference_outputs.py`),
+such as moving files: `--refreeze` moves the frozen commit to the current one and keeps every run. It refuses uncommitted code, the
+frozen commit itself, and any change to `run.yaml`, `training_config.yaml`, the experiment file or the runs planned. The earlier commit
+is kept with the reason in the manifest's `code_history` (and the README), and `--verify` accepts runs trained at any commit there; a
+run continued after refreezing records the new commit. Run the reference outputs before refreezing.
+
 ## 3. Preflight
 
     python run.py experiments <file> --preflight [--preflight-episodes 40]

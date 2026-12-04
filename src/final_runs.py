@@ -3,6 +3,8 @@ The final experiments: every society type trained with fixed seeds on one fixed,
 experiment file (e.g. configs/training/final_harvest.yaml), frozen before any run starts. See docs/final_training.md.
 
     python run.py experiments <file> --freeze          # validate, copy the files once, record commit and machine, write manifest.json
+    python run.py experiments <file> --refreeze REASON # move to the current commit, keeping the runs (only for code changes that leave
+                                                       # every reference output hash unchanged; the earlier commit is kept)
     python run.py experiments <file> --preflight       # check determinism and exact continuation, and time the runs (scratch folder)
     python run.py experiments <file> --max-workers 8   # run the manifest locally (training, then, once verified, testing)
     python run.py experiments <file> --job-scripts     # one Slurm script per society, in jobs/ (Isambard)
@@ -56,7 +58,8 @@ from .runs import seeds
 from . import training_config as tc
 from .convergence import CONVERGENCE_PREFIX, training_finished
 from .freezing import CODE_PATHS, sha256  # noqa: F401 (CODE_PATHS: the code a frozen experiment refuses changes to)
-from .run_record import (LOG_FILE, STATUS_FILE, last_activity, machine, read_run_record, read_status, _read_json, _write_json)
+from .run_record import (LOG_FILE, STATUS_FILE, last_activity, machine, package_versions, read_run_record, read_status, _read_json,
+                         _write_json)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
@@ -290,6 +293,46 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
     write_readme(experiment, manifest)
     log(f"Frozen {experiment['name']} at commit {commit[:10]}: {len(manifest['runs'])} runs in {folder}")
     return manifest
+
+
+def refreeze(experiment, reason, repo=REPO, log=print):
+    """
+    Move a frozen experiment to the repository's current commit, keeping every run it has: for code changes that leave results as they
+    were (every reference output hash unchanged, tests/reference_outputs.py), e.g. a restructure. The code must be committed, at a
+    commit other than the frozen one, and the experiment file, the frozen files and the runs planned unchanged. The earlier commit is
+    kept, with the reason, in the manifest's code_history, and verify accepts a run trained at any commit there. Returns the manifest
+    """
+    manifest = read_manifest(experiment)
+    folder = experiment["folder"]
+    commit, dirty = git_state(repo)
+    problems = []
+    if dirty:
+        problems.append(f"uncommitted changes to code: {dirty}")
+    if commit == manifest["git_commit"]:
+        problems.append(f"the code is still at the frozen commit {commit[:10]}")
+    for name, recorded in manifest["files"].items():
+        if sha256(os.path.join(folder, name)) != recorded["sha256"]:
+            problems.append(f"{name} has changed since it was frozen")
+    if sha256(experiment["path"]) != manifest["files"][FROZEN_EXPERIMENT]["sha256"]:
+        problems.append(f"{experiment['path']} differs from the frozen {FROZEN_EXPERIMENT}")
+    if plan(experiment) != manifest["runs"]:
+        problems.append("the experiment's runs differ from the frozen manifest's")
+    if problems:
+        raise FinalRunError("not refrozen: " + "; ".join(problems))
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    manifest["code_history"] = manifest.get("code_history", []) + [{
+        "git_commit": manifest["git_commit"], "from": manifest.get("refrozen", manifest["frozen"]), "until": now, "reason": reason,
+        "packages": manifest["packages"]}]
+    manifest.update({"git_commit": commit, "refrozen": now, "packages": package_versions()})
+    _write_json(os.path.join(folder, MANIFEST), manifest)
+    write_readme(experiment, manifest)
+    log(f"Refrozen {experiment['name']} at commit {commit[:10]} (was {manifest['code_history'][-1]['git_commit'][:10]}): {reason}")
+    return manifest
+
+
+def trained_commits(manifest):
+    """The commits a frozen experiment's training runs may have been trained at: the frozen one, and any it was refrozen from"""
+    return {manifest["git_commit"], *(h["git_commit"] for h in manifest.get("code_history", []))}
 
 
 def check_frozen(experiment, repo=REPO):
@@ -567,8 +610,9 @@ def verify(experiment, log=print, repo=REPO, loader=load_checkpoint):
         outcome = learning(run_folder)
         outcomes[outcome.split(" ")[0]] = outcomes.get(outcome.split(" ")[0], 0) + 1
         record = read_run_record(run_folder)
-        if record.get("git_commit") != manifest["git_commit"]:
-            problems.append(f"{r['id']}: trained at commit {str(record.get('git_commit'))[:10]}, not the frozen {manifest['git_commit'][:10]}")
+        if record.get("git_commit") not in trained_commits(manifest):
+            problems.append(f"{r['id']}: trained at commit {str(record.get('git_commit'))[:10]}, not the frozen {manifest['git_commit'][:10]}"
+                            + (" nor one it was refrozen from" if manifest.get("code_history") else ""))
         if record["configuration"].get("training_config") != frozen_config:
             problems.append(f"{r['id']}: trained with a training config other than the frozen one")
         machines[r["id"]] = (record["machine"].get("architecture"), tuple(record["machine"].get("gpus") or ()))
@@ -772,7 +816,8 @@ def write_readme(experiment, manifest):
         f"checkpoints every {experiment['checkpoint_every']} episodes; {experiment['num_threads']} thread per run.",
         f"- Tests (after training is verified): {', '.join(tests)}; test seed {experiment['test_seed']}, "
         f"{experiment['test_episodes']} episodes, norms {'on (' + experiment['norms_module'] + ')' if _yes(experiment['norms']) else 'off'}.",
-        f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + ".",
+        f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + "."
+        + "".join(f" Before {h['until']}: commit {h['git_commit']} (refrozen: {h['reason']})." for h in manifest.get("code_history", [])),
         f"- Frozen {manifest['frozen']} on {manifest['machine']['hostname']} ({manifest['machine']['architecture']}, "
         f"Python {manifest['packages']['python']}, TensorFlow {manifest['packages'].get('tensorflow')}).", "",
         "## How to", "",
@@ -800,6 +845,9 @@ def main(path, args):
     try:
         if args.freeze:
             freeze(experiment, allow_dirty=args.allow_dirty)
+            return 0
+        if args.refreeze:
+            refreeze(experiment, args.refreeze)
             return 0
         if args.preflight:
             problems, _ = preflight(experiment, episodes=args.preflight_episodes)
