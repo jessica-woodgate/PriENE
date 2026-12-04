@@ -243,13 +243,7 @@ def plan(experiment):
 
 def expand(command, folder, python=None, repo=REPO):
     """A manifest command for this machine"""
-    values = {"{python}": python or sys.executable, "{repo}": repo, "{experiment}": folder}
-    expanded = []
-    for part in command:
-        for key, value in values.items():
-            part = part.replace(key, value)
-        expanded.append(part)
-    return expanded
+    return process_pool.expand(command, {"python": python or sys.executable, "repo": repo, "experiment": folder})
 
 
 # --- freezing (src/freezing.py) ---

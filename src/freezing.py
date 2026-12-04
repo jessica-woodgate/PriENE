@@ -64,7 +64,10 @@ def changes(record, files, repo=REPO):
         problems.append(f"the code is at commit {commit[:10]}, not the frozen {record['git_commit'][:10]}")
     if dirty and not record["allow_dirty"]:
         problems.append(f"the code has uncommitted changes {dirty}, and it was frozen without --allow-dirty")
-    for name, path in files.items():
-        if name in record["files"] and sha256(path) != record["files"][name]["sha256"]:
-            problems.append(f"{name} has changed since it was frozen")
-    return problems
+    return problems + file_changes(record, files)
+
+
+def file_changes(record, files):
+    """Which of files (name -> path) differ from the frozen record's (by SHA-256): the files alone, not the code"""
+    return [f"{name} has changed since it was frozen" for name, path in files.items()
+            if name in record["files"] and sha256(path) != record["files"][name]["sha256"]]

@@ -11,6 +11,8 @@ and runs many at a time.
     in_pool(items, go, max_workers)                         -> go(item) for each item (yielded in order), at most max_workers at once
     keep_failed_log(run_folder)                             a failed run's log moved aside before it is retried, so it is kept
     forward_stop_signals()                                  SIGTERM and SIGUSR1 to this process are passed on to every run it started
+    expand(command, places)                                 a planned command for this machine: each {name} in it replaced by places[name]
+                                                              (e.g. {python}, {repo}, and the experiment's or sweep's folder)
 """
 import datetime
 import os
@@ -86,3 +88,14 @@ def keep_failed_log(run_folder):
     log = os.path.join(run_folder, LOG_FILE)
     if os.path.exists(log):
         os.replace(log, os.path.join(run_folder, f"run_failed_{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.log"))
+
+
+def expand(command, places):
+    """A planned command (kept with {python}, {repo} and its folder's placeholder, so a folder can be copied to another machine) for this
+    machine: each {name} replaced by places[name]"""
+    expanded = []
+    for part in command:
+        for name, value in places.items():
+            part = part.replace("{" + name + "}", value)
+        expanded.append(part)
+    return expanded

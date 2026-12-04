@@ -83,3 +83,9 @@ def test_a_stop_signal_is_passed_on_to_running_runs(tmp_path):
         for s, handler in previous.items():
             signal.signal(s, handler)
         process_pool._stopping.clear()
+
+
+def test_a_planned_command_is_expanded_for_this_machine():
+    command = ["{python}", "{repo}/run.py", "train", "--run-folder", "{sweep}/A1/config_c01/seed_201/train"]
+    assert process_pool.expand(command, {"python": "/py", "repo": "/repo", "sweep": "/runs/harvest/harvest_sweep_learning"}) == [
+        "/py", "/repo/run.py", "train", "--run-folder", "/runs/harvest/harvest_sweep_learning/A1/config_c01/seed_201/train"]

@@ -179,13 +179,8 @@ class Run:
 
 
 def expand(command, spec, python=None):
-    values = {"{python}": python or sys.executable, "{repo}": REPO, "{sweep}": spec["folder"]}
-    expanded = []
-    for part in command:
-        for key, value in values.items():
-            part = part.replace(key, value)
-        expanded.append(part)
-    return expanded
+    """A run's command for this machine"""
+    return process_pool.expand(command, {"python": python or sys.executable, "repo": REPO, "sweep": spec["folder"]})
 
 
 def train_state(run):
@@ -434,11 +429,11 @@ def freeze_or_check(spec, allow_dirty=False, allow_changed=False, repo=REPO):
                     "changes_allowed": []}
         _write_json(manifest_path, manifest)
         return manifest
+    #the frozen copies, and the files they were copied from (the sweep file, the plug-in's data)
     sources = {"sweep.yaml": spec["path"]}
     if "plugin_data.json" in manifest["files"]:
         sources["plugin_data.json"] = spec["environment"].data_file
-    problems = freezing.changes(manifest, frozen_files(spec), repo) + [p for p in freezing.changes(
-        {**manifest, "allow_dirty": True, "git_commit": freezing.git_state(repo)[0]}, sources, repo)]
+    problems = freezing.changes(manifest, frozen_files(spec), repo) + freezing.file_changes(manifest, sources)
     if problems and not allow_changed:
         raise SweepError("refusing to go on: " + "; ".join(sorted(set(problems))) + " (pass --allow-changed to go on anyway, which is "
                          "recorded)")
