@@ -12,7 +12,9 @@ Folders (relative to the sweep folder, runs/<environment>/<environment>_sweep_<n
     <step>/sweep_results.csv, ranking.csv, summary.md, curves/
 Commands are kept with {python}, {repo} and {sweep} for the machine running them, so a sweep folder can be copied and resumed elsewhere.
 """
+import copy
 import datetime
+import functools
 import json
 import math
 import os
@@ -80,13 +82,18 @@ def config_id(label):
 
 def base_parts(environment):
     """c00's three parts: the environment's learning parameters today (a learning part, or the learning part of a whole training config),
-    its fixed rewards (if any) and sanction"""
-    path = _repo(environment.learning_config)
+    its fixed rewards (if any) and sanction. Read once (they are frozen with the sweep), and given as copies"""
+    return copy.deepcopy(_read_parts(environment.learning_config, environment.rewards_config, environment.sanction_config))
+
+
+@functools.lru_cache(maxsize=None)
+def _read_parts(learning_config, rewards_config, sanction_config):
+    path = _repo(learning_config)
     with open(path) as file:
         given = yaml.safe_load(file) or {}
     learning = tc.read_part("learning", path) if set(given) <= set(tc.LEARNING_PARAMETERS) else tc.split(tc.load(path))[0]
-    rewards = tc.read_part("rewards", environment.rewards_config) if environment.rewards_config else None
-    sanction = tc.read_part("sanction", environment.sanction_config) if environment.sanction_config else None
+    rewards = tc.read_part("rewards", rewards_config) if rewards_config else None
+    sanction = tc.read_part("sanction", sanction_config) if sanction_config else None
     return learning, rewards, sanction
 
 

@@ -10,6 +10,7 @@ shared checks at harvest's threshold (one action over 95%).
 Early stopping, at E + 500 over the 200 episodes before: mean deaths at least 2.5 of 4, mean reward below the random policy's, or a
 NaN loss.
 """
+import functools
 import os
 import pandas as pd
 from src.data_handling.multiseed_analysis import episode_metrics
@@ -33,11 +34,23 @@ def _agent_report(folder):
     return pd.read_csv(path, usecols=lambda c: c in AGENT_COLUMNS) if path else None
 
 
+def validation_reports(folder):
+    """A validation's episode metrics (src/data_handling/multiseed_analysis.py) and agent report, read once per folder (episode_table
+    and measures both use them; read again if a report changes)"""
+    reports = os.path.join(folder, "reports")
+    stamp = tuple(sorted((name, os.path.getmtime(os.path.join(reports, name))) for name in os.listdir(reports))) if os.path.isdir(reports) else ()
+    return _read_validation(folder, stamp)
+
+
+@functools.lru_cache(maxsize=16)
+def _read_validation(folder, stamp):
+    return episode_metrics(folder), _agent_report(folder)
+
+
 def validation_metrics(folder, max_days):
     """A validation run's means over its episodes: M1-M5 and deaths (as src/harvest/data_handling/metrics.py), action
     shares, and the degenerate-policy and sanction measures"""
-    episodes = episode_metrics(folder)
-    agents = _agent_report(folder)
+    episodes, agents = validation_reports(folder)
     if episodes is None or agents is None:
         return {}
     metrics = {name: episodes[column].mean() for name, column in [("M1", "M1_inequality"), ("M2", "M2_minimum"), ("M3", "M3_maximum"),
@@ -107,7 +120,7 @@ class Harvest(Environment):
         return None
 
     def episode_table(self, validate_folder):
-        table = episode_metrics(validate_folder)
+        table = validation_reports(validate_folder)[0]
         return None if table is None else table[["episode", *self.primary_metrics, *self.reported_metrics]]
 
     def measures(self, validate_folder):
