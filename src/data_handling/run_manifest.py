@@ -5,9 +5,9 @@ sanction settings. Report files have the same names in every run (e.g. model_epi
 rewards), and a report's seed column is the run's own seed (a test run's is the test seed, the same for every training seed), so the
 manifest is how files are told apart once they leave their folders.
 
-    python -m src.data_handling.run_manifest runs/reward_trials            # writes runs/reward_trials/manifest.csv
-    python -m src.data_handling.run_manifest runs/reward_trials --out manifest.csv
-    python -m src.data_handling.run_manifest runs/reward_trials --export runs/reward_trials/results   # and every file by reward, seed and society
+    python -m src.data_handling.run_manifest runs/reward_trials_harvest            # writes runs/reward_trials_harvest/manifest.csv
+    python -m src.data_handling.run_manifest runs/reward_trials_harvest --out manifest.csv
+    python -m src.data_handling.run_manifest runs/reward_trials_harvest --export runs/reward_trials_harvest/results   # and every file by reward, seed and society
 
 Everything comes from each run's run.json (src/run_record.py), not from folder names. A test run's reward config is its training run's
 (the training run whose checkpoint it tested).
@@ -180,7 +180,7 @@ def export(manifest, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("experiment_folder", help="An experiment's folder, e.g. runs/reward_trials")
+    parser.add_argument("experiment_folder", help="An experiment's folder, e.g. runs/reward_trials_harvest")
     parser.add_argument("--out", help="Where to write the manifest (default: manifest.csv in the experiment's folder)")
     parser.add_argument("--export", help="Also link every file into this folder by reward, seed and society, named after them (see export)")
     args = parser.parse_args()

@@ -1,7 +1,7 @@
 """
 Analysis of a multi-seed experiment (src/experiments.py), with the training seed as the unit of replication:
 
-    python -m src.harvest.data_handling.multiseed_analysis runs/example                         # an experiment's folder
+    python -m src.harvest.data_handling.multiseed_analysis runs/example_harvest                       # an experiment's folder
     python -m src.harvest.data_handling.multiseed_analysis configs/experiments/example.yaml     # or its file (which also says which runs are missing)
 
 writes into <experiment folder>/analysis/:

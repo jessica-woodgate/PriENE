@@ -2,7 +2,7 @@
 # the bag), every society, training seeds 101-103, trained until converged and tested in colours, capabilities and allotment, as the
 # other reward trials (test seed 1000, so the results compare with theirs).
 #   python run.py experiments configs/experiments/reward_trials_suggested_s1_penalty10_berrydeath20.yaml --max-workers 2
-name: reward_trials
+name: reward_trials_harvest
 output_root: runs
 seeds: [101, 102, 103]
 societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]

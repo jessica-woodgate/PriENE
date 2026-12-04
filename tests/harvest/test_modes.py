@@ -232,8 +232,8 @@ def test_checkpoints_are_chosen_by_run_trained_name_or_path(in_tmp_dir):
     trained_dir = str(in_tmp_dir / "trained") + "/"
     os.makedirs(trained_dir + "colours_200days_seed42")
     # the paper's runs are read from the archive (data/model_variables/<run>/ before it)
-    assert resolve_checkpoint("") == "data/archive/2026-11-17/model_variables/200_days/"
-    assert resolve_checkpoint("50_days") == "data/archive/2026-11-17/model_variables/50_days/"
+    assert resolve_checkpoint("") == "data/archive/harvest/2026-11-17/model_variables/200_days/"
+    assert resolve_checkpoint("50_days") == "data/archive/harvest/2026-11-17/model_variables/50_days/"
     assert resolve_checkpoint("colours_200days_seed42", trained_dir=trained_dir) == trained_dir + "colours_200days_seed42/"
     assert resolve_checkpoint(trained_dir) == trained_dir
     assert resolve_checkpoint("not_a_checkpoint", trained_dir=trained_dir) is None

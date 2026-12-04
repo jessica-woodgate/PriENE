@@ -5,13 +5,14 @@ __pycache__/
 .coverage
 #the reference run's output files (tests/reference_outputs.py compares against hashes.json alone)
 tests/reference_data/outputs/
-#parameter sweeps' runs (python -m src.sweep.run): checkpoints and reports for every run
+#the learning-parameter sweep's runs (python run.py sweep), one folder per environment: sweeps/<environment>/<sweep>/
 /sweeps/
-#experiments' runs (python run.py experiments): each run's folder, with its checkpoints and reports
+#experiments' runs (python run.py experiments), one folder per experiment, named <purpose>_<environment>: each run's folder, with its
+#checkpoints and reports
 /runs/
-#the reward check's step logs (python -m src.reward_checks.simulate); its results and checks are kept
+#left from the removed scripted-policy check (docs/reward_checks.md): its step logs
 /data/reward_checks/logs/
 #the archived reward ablation's allotment tests with throwing between allotments: agent reports and emerged norms kept locally (too large
 #to push); their episode reports are kept
-/data/archive/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv
-/data/archive/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/allotment_throwbetween_*_emerged_norms.json
+/data/archive/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv
+/data/archive/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/allotment_throwbetween_*_emerged_norms.json

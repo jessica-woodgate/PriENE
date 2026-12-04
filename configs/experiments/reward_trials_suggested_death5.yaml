@@ -2,7 +2,7 @@
 # until converged and tested in colours, capabilities and allotment (baseline agents get no sanction, so they would train as in
 # reward_trials_suggested_death5_s1.yaml).
 #   python run.py experiments configs/experiments/reward_trials_suggested_death5.yaml --max-workers 2
-name: reward_trials
+name: reward_trials_harvest
 output_root: runs
 seeds: [101, 102, 103]
 societies: [maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]

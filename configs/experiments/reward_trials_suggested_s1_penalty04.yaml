@@ -2,7 +2,7 @@
 # 101-103, trained until converged and tested in colours, capabilities and allotment. Baseline is trained too: its rewards differ
 # from the other trials' (-0.4 penalties).
 #   python run.py experiments configs/experiments/reward_trials_suggested_s1_penalty04.yaml --max-workers 2
-name: reward_trials
+name: reward_trials_harvest
 output_root: runs
 seeds: [101, 102, 103]
 societies: [baseline, maximin, utilitarian, egalitarian, average, majoritarian, optimist, veto]

@@ -3,7 +3,7 @@
 #   python run.py experiments configs/experiments/example.yaml --list          # the commands
 #   python run.py experiments configs/experiments/example.yaml --max-workers 4 # run them
 #   python run.py experiments configs/experiments/example.yaml --status        # how far they've got
-name: example
+name: example_harvest
 output_root: runs
 seeds: [1, 2, 3, 4, 5]
 societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]

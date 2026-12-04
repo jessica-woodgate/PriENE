@@ -15,7 +15,7 @@ Stage 1 of the sweep: what to sweep, how, how the winner is chosen, and what it 
 - `src/agent/modules/ethics_module.py` (principles and aggregations), `src/harvest/agent.py` (rewards, observation, death);
 - `src/experiments.py` (the runner), `src/run_record.py`, `src/seeding.py`;
 - `src/sweep/` and `docs/fruit_market_sweep.md` (the Fruit Market sweep tooling, to be reused);
-- `configs/training/suggested_s1_penalty10.yaml` (the chosen reward function) and the reward trials in `runs/reward_trials/`
+- `configs/training/suggested_s1_penalty10.yaml` (the chosen reward function) and the reward trials in `runs/reward_trials_harvest/`
   (`penalty_ablation/`, `high_penalty_ablation/`);
 - the paper's Appendix B (JAIR submission, Table A1 and Table A2).
 
