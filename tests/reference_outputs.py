@@ -152,7 +152,7 @@ def _shorten_runs(episodes):
     Stops run.py's loop once `episodes` episodes have run (from the episode the model starts at): training by raising min_epsilon
     above epsilon, testing by lowering max_episodes, once the episode counter reaches the end. Nothing else about the run changes
     """
-    from src.harvest_model import HarvestModel
+    from src.harvest.model import HarvestModel
     original_init, original_step = HarvestModel.__init__, HarvestModel.step
 
     def init(self, *args, **kwargs):
@@ -170,7 +170,7 @@ def _shorten_runs(episodes):
 def _run_direct(training, episodes):
     """Allotment with regrowth delays [1, 3] (and seasons), built and run as run.py's create_and_run_model and run_simulation do."""
     from src.checkpoints import prepare_training_checkpoints, training_checkpoint_name, training_checkpoint_path
-    from src.scenarios.allotment_harvest import AllotmentHarvest
+    from src.harvest.scenarios.allotment_harvest import AllotmentHarvest
     delays = [1, 3]
     checkpoint_path = training_checkpoint_path(training_checkpoint_name("allotment", True, SEASON_LENGTH, 2, delays, MAX_DAYS, SEED), 4)
     if training:

@@ -10,7 +10,7 @@ import yaml
 from src import training_config as tc
 from src.run_record import write_status
 from src.sweep.engine import SweepError, exploration, pipeline, spec as sweep_spec
-from tests.test_harvest_sweep import fake_validation
+from tests.harvest.test_harvest_sweep import fake_validation
 
 #a configuration with a learning rate above this "collapses" (too many deaths): stopped early at its check
 COLLAPSING_RATE = 2.0e-3

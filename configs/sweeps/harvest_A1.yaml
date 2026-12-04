@@ -1,10 +1,10 @@
 # Harvest sweep, step A1 (docs/harvest_sweep.md §2.1): learning parameters on baseline societies only, a Latin hypercube of 16
 # configurations (c00 is today's values) x seeds 201-203, each trained until converged and validated on 500 basic episodes at test seed 3000.
-#   python -m src.sweep.harvest list configs/sweeps/harvest_A1.yaml          # the commands, grouped for job scripts
-#   python -m src.sweep.harvest run configs/sweeps/harvest_A1.yaml --max-workers 8
-#   python -m src.sweep.harvest status configs/sweeps/harvest_A1.yaml
-#   python -m src.sweep.harvest summarise configs/sweeps/harvest_A1.yaml
-#   python -m src.sweep.harvest refine configs/sweeps/harvest_A1.yaml --out configs/sweeps/harvest_A2.yaml   # step A2 around the winner
+#   python -m src.harvest.sweep.steps list configs/sweeps/harvest_A1.yaml          # the commands, grouped for job scripts
+#   python -m src.harvest.sweep.steps run configs/sweeps/harvest_A1.yaml --max-workers 8
+#   python -m src.harvest.sweep.steps status configs/sweeps/harvest_A1.yaml
+#   python -m src.harvest.sweep.steps summarise configs/sweeps/harvest_A1.yaml
+#   python -m src.harvest.sweep.steps refine configs/sweeps/harvest_A1.yaml --out configs/sweeps/harvest_A2.yaml   # step A2 around the winner
 name: harvest
 step: A1
 output_root: runs

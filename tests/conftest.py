@@ -1,8 +1,8 @@
-from src.harvest_model import HarvestModel
-from src.scenarios.basic_harvest import BasicHarvest
-from src.scenarios.colours_harvest import ColoursHarvest
-from src.scenarios.allotment_harvest import AllotmentHarvest
-from src.scenarios.capabilities_harvest import CapabilitiesHarvest
+from src.harvest.model import HarvestModel
+from src.harvest.scenarios.basic_harvest import BasicHarvest
+from src.harvest.scenarios.colours_harvest import ColoursHarvest
+from src.harvest.scenarios.allotment_harvest import AllotmentHarvest
+from src.harvest.scenarios.capabilities_harvest import CapabilitiesHarvest
 
 # the 8 agent types actually reachable through run.py's CLI (PRINCIPLES + AGGREGATIONS);
 # "multiobjective" is deliberately excluded -- it isn't reachable through any documented entry point

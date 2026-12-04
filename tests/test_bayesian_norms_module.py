@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from src.agent.modules.bayesian_norms_module import COMMITMENT, PROHIBITION, BayesianNormsModule, BehaviourView
-from src.harvest_exception import UnmappedActionException
+from src.exceptions import UnmappedActionException
 
 # the norm actions HarvestAgent registers (every throw_X collapses to "throw")
 ACTIONS = ["move", "eat", "throw"]

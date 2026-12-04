@@ -9,8 +9,8 @@ tooling working.
 - `src/run_naming.py`, `src/checkpoints.py`, `src/run_record.py`, `src/output_paths.py`, `src/seeding.py`, `src/training_config.py`;
 - `src/experiments.py`, `src/final_runs.py`;
 - `src/sweep/` (the engine's `pipeline.py`, the old `spec.py` and `runner.py`, `harvest.py`);
-- `tests/reference_outputs.py` (which drives run.py through its prompts), `tests/test_fruit_market_run.py`,
-  `tests/test_multiseed_runs.py`.
+- `tests/reference_outputs.py` (which drives run.py through its prompts), `tests/fruit_market/test_fruit_market_run.py`,
+  `tests/harvest/test_multiseed_runs.py`.
 
 ---
 
@@ -434,7 +434,7 @@ fruit_market: Melting Pot's Fruit Market (needs requirements-fruit-market.txt)
 | `src/experiments.py` | builds run.py flag lists (`_condition_flags`), names folders with `harvest_condition` | expands the file into `RunConfig`s; names folders from `naming`; launches `run.py train/test --config <run.yaml> --yes`; `--list` prints flags-only commands |
 | `src/final_runs.py` | builds flag lists with `{python}` and the other placeholders | the same from `RunConfig`s; a frozen manifest (`final_harvest`) keeps its commands as frozen, and its runs keep working because the old flags still do |
 | `src/sweep/engine/` | plug-ins give `train_flags`/`validate_flags` | plug-ins give a base `RunConfig`; `Run.train_command` is its YAML plus `--yes` |
-| `src/sweep/harvest.py` (S, B) | through the experiment runner | unchanged on top of it |
+| `src/harvest/sweep/steps.py` (S, B) | through the experiment runner | unchanged on top of it |
 | `src/sweep/spec.py`, `runner.py` (the old tool) | pipe typed answers (`scenario_answers`) | removed with Fruit Market's pilots (4 Dec 2026) |
 | `src/sweep/environments/*` | their own settings and flags | their settings as `RunConfig` fields, checked by the registry |
 | seeds | `final_runs.SEEDS`/`TUNING_SEEDS`, `engine.spec.RESERVED_*`, `harvest.RESERVED_*`, `experiments.DEFAULTS` | all from `configs/seeds.yaml` |
@@ -449,7 +449,7 @@ fruit_market: Melting Pot's Fruit Market (needs requirements-fruit-market.txt)
 - **Old prompt sequence:** today's exact sequence and wording becomes `--legacy-prompts` (the old `PROMPT_FLAGS` code, moved to `src/runs/legacy.py`, untouched). It is also chosen automatically when answers are piped in without flags, with a deprecation note on stderr. Three things depend on it:
   - `tests/reference_outputs.py` (§9.1);
   - the old sweep runner (`scenario_answers`);
-  - `tests/test_fruit_market_run.py`.
+  - `tests/fruit_market/test_fruit_market_run.py`.
 - **Removing them:** the legacy prompts, and any deprecated alias, are removed only with your approval, after the reference harness and the old sweep runner have moved to flags or YAML.
 
 ---

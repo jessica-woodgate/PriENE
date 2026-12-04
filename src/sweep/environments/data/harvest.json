@@ -1,8 +1,0 @@
-{
-  "random_policy_mean_reward": -8.2525,
-  "episodes": 200,
-  "seed": 3000,
-  "rewards": "configs/training/rewards/suggested_s1_penalty10.yaml",
-  "measured": "2026-12-03T16:48:04",
-  "how": "a scripted random policy, every agent, basic; mean over agent-episodes of the undiscounted total reward (src/sweep/environments/harvest.py measure_random_policy)"
-}

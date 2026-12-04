@@ -149,7 +149,7 @@ def fruit_market_settings(config):
 
 
 def default_regrowth_delays(num_allotments):
-    from src.scenarios.allotment_harvest import AllotmentHarvest
+    from src.harvest.scenarios.allotment_harvest import AllotmentHarvest
     return AllotmentHarvest.default_regrowth_delays(num_allotments)
 
 

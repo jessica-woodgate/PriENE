@@ -1,0 +1,7 @@
+{
+  "random_policy_mean_reward": 22.1375,
+  "episodes": 5,
+  "source": "sweeps/fruit_market/environment_check/environment_check.csv",
+  "measured": "2026-12-03T16:47:54",
+  "how": "the environment check's scripted random policy (src/fruit_market/scripted.py), 16 players, 1,000 steps: mean over its episodes of mean_env_reward (src/fruit_market/sweep/plugin.py measure_random_policy)"
+}

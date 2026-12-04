@@ -120,8 +120,8 @@ by the Stage 2 hash comparison after each commit.
 ### Quick wins (exact)
 
 **F1. Agent report written one row at a time.**
-- **Where:** `src/harvest_model.py:705-714` (`_collect_agent_data`), `src/society_model.py:157-160` (`_report_row`),
-  `src/harvest_model.py:682-686`, `716-728`.
+- **Where:** `src/harvest/model.py:705-714` (`_collect_agent_data`), `src/society_model.py:157-160` (`_report_row`),
+  `src/harvest/model.py:682-686`, `716-728`.
 - **Time:** 74–77% of every test benchmark; 4–6% of late training and 7–12% of early training. Training builds the in-memory
   DataFrame too, though it writes no agent report.
 - **Problem:** every row builds a one-row DataFrame (about 0.9 ms), `pd.concat`s it onto the episode's DataFrame (about 0.5 ms, and
@@ -193,11 +193,11 @@ by the Stage 2 hash comparison after each commit.
 ### Larger or smaller changes (exact)
 
 **F6. Model saving every training episode.**
-- **Where:** `src/harvest_model.py:157-174`, `src/agent/modules/dqn_decision_module.py:98-111`, `src/society_model.py:43-52`.
+- **Where:** `src/harvest/model.py:157-174`, `src/agent/modules/dqn_decision_module.py:98-111`, `src/society_model.py:43-52`.
 - **Time:** about 0.1 s per episode for 4 agents. That is 46–81% of early training (episodes of about 12 days) and 3–8% of late
   training: about 8 minutes of a full run, or about 2% now and about 12% after F2 and F3.
 - **Change: none in code.** `run.py --checkpoint-every N` already saves every N episodes and at the end. Continuing from such a
-  checkpoint is exact (`tests/test_multiseed_runs.py`, `checkpoint_every=2`). The training scripts in `runscripts/train/basic/`
+  checkpoint is exact (`tests/harvest/test_multiseed_runs.py`, `checkpoint_every=2`). The training scripts in `runscripts/train/basic/`
   could pass e.g. `--checkpoint-every 25`.
 - **What changes:** every report and the final checkpoint stay identical; only how far back a stopped run resumes (up to N−1
   episodes).
@@ -205,7 +205,7 @@ by the Stage 2 hash comparison after each commit.
 - **Risk:** none (an existing, tested option).
 
 **F7. Society well-being re-sorts every agent and berry on each call.**
-- **Where:** `src/harvest_model.py:203-218` (`get_society_well_being`). It is called about 5 times per agent per step:
+- **Where:** `src/harvest/model.py:203-218` (`get_society_well_being`). It is called about 5 times per agent per step:
   `harvest_agent.py:150`, `161`, `167` (inside `observe`, twice) and `learning_agent.py:26`.
 - **Time:** 1% of testing and 0.5% of training now; about 10% of testing after F1 and F3.
 - **Change:** build the id-sorted list of agents once. Agents never join or leave the schedule; only berries do.
@@ -234,11 +234,11 @@ by the Stage 2 hash comparison after each commit.
 | Rule-based norms per step (`_check_emerged_norms` builds dicts each step) | `src/society_model.py:234-256` | 0.2% of testing |
 | Rule-based norms per agent (`get_antecedent`, `update_behaviour_base`) | `src/agent/modules/norms_module.py` | 0.1% each |
 | Bayesian norms update | `bayesian_norms_module.py:100-148` | 2% of the Bayesian test |
-| Pathfinding: paths are recomputed only when the target berry is foraged or moves, or a season starts | `src/agent/modules/moving_module.py:35-48` | 0.2% (A*: 0.1%; 20 agents: 0.8%) |
-| Linear scans of berries and agents (`get_uneaten_berries_coordinates`, `get_uneaten_berry_by_coords`, `agent_by_id`, `_remove_agent`) | `src/harvest_model.py:188-201`, `773-780`, `824-828` | at most 0.4% |
-| `np.append` in `observe` | `src/harvest_model.py:220-230` | 0.7% (all of `observe`) |
+| Pathfinding: paths are recomputed only when the target berry is foraged or moves, or a season starts | `src/harvest/moving_module.py:35-48` | 0.2% (A*: 0.1%; 20 agents: 0.8%) |
+| Linear scans of berries and agents (`get_uneaten_berries_coordinates`, `get_uneaten_berry_by_coords`, `agent_by_id`, `_remove_agent`) | `src/harvest/model.py:188-201`, `773-780`, `824-828` | at most 0.4% |
+| `np.append` in `observe` | `src/harvest/model.py:220-230` | 0.7% (all of `observe`) |
 | Target network updates | `src/agent/dqn/dqn.py:203-210` | 0.1% |
-| Model episode report, Bayesian agent norms CSV (once per episode) | `src/harvest_model.py:716-728`, `src/society_model.py:193-223` | at most 1% (8% of early Bayesian training, where episodes are 12 days) |
+| Model episode report, Bayesian agent norms CSV (once per episode) | `src/harvest/model.py:716-728`, `src/society_model.py:193-223` | at most 1% (8% of early Bayesian training, where episodes are 12 days) |
 | Per-step logging or printing | none in the step code | – |
 
 ## Measured options

@@ -1,6 +1,6 @@
 from .n_network import NNetwork
-from src.harvest_exception import CheckpointNotFoundException
-from src.harvest_exception import CheckpointMismatchException
+from src.exceptions import CheckpointNotFoundException
+from src.exceptions import CheckpointMismatchException
 from src.checkpoints import recorded_agent_types
 from src.training_config import DEFAULT as DEFAULT_TRAINING_CONFIG
 import numpy as np

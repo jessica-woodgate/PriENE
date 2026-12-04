@@ -6,7 +6,7 @@ Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The us
 **Read for this:** `src/sweep/` (spec.py, runner.py, run.py and summarise.py, the generic modules used by Fruit Market;
 harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harvest_sweep.md`; `docs/fruit_market_sweep.md`;
 `src/training_config.py`; `src/experiments.py`; `src/final_runs.py`; `src/run_record.py`; `src/convergence.py`; `run.py`;
-`src/fruit_market/` (model.py, scripted.py); `src/reward_checks/`.
+`src/fruit_market/` (model.py, scripted.py); `src/harvest/reward_checks/`.
 
 ---
 
@@ -14,8 +14,8 @@ harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harv
 
 | | Proposal |
 |---|---|
-| What changes | One sweep engine (`src/sweep/engine/`), with one small plug-in per environment (`src/sweep/environments/harvest.py`, `fruit_market.py`, later `clean_up.py`). The engine does everything the method in §1 describes. A plug-in only says what is specific to its environment (§4). |
-| Reused | Harvest's run layout, launching, resuming, early stopping, validation, scoring and ties (`src/sweep/harvest.py`, `harvest_summary.py`), which are already closest to the method. The Latin hypercube and list sampling from `spec.py`. The run records, statuses and stop handling from `src/run_record.py` and `run.py`. Freezing and job scripts from `src/final_runs.py`. |
+| What changes | One sweep engine (`src/sweep/engine/`), with one small plug-in per environment (`src/harvest/sweep/plugin.py`, `src/fruit_market/sweep/plugin.py`, later Clean Up's; the contract and registry in `src/sweep/environments/`). The engine does everything the method in §1 describes. A plug-in only says what is specific to its environment (§4). |
+| Reused | Harvest's run layout, launching, resuming, early stopping, validation, scoring and ties (`src/harvest/sweep/steps.py`, `summary.py`), which are already closest to the method. The Latin hypercube and list sampling from the earlier tool's `spec.py` (now `src/sweep/engine/sampling.py`). The run records, statuses and stop handling from `src/run_record.py` and `run.py`. Freezing and job scripts from `src/final_runs.py`. |
 | Retired (kept readable) | The stdin-prompt runner (`runner.py`, `run.py`) and Fruit Market's training-based selection (`summarise.py`). Their commands become aliases, and their results stay readable. |
 | Training configs | `TrainingConfig` is split into learning parameters, rewards and sanction. A composed config is `<env>_learning.yaml` + a rewards file + a sanction file. Every existing file still loads to an identical config (§3.1). |
 | Commands | `python run.py sweep --harvest|--fruitmarket [--step A1|A2] [--workers N] [--dry-run] [--status] [--summarise] [--list] [--write-final [--config L]] [--smoke]` (§5). |
@@ -179,7 +179,7 @@ class Environment:
 - spec.py's `Sweep`/`Run`, runner.py, run.py and summarise.py.
 
 **What stays:** harvest steps S and B (`harvest.py` and `harvest_summary.py` keep their S and B code), calling the engine's runner,
-metrics and summaries instead of their own copies. `python -m src.sweep.harvest …` and `python -m src.sweep.run …` keep working: the
+metrics and summaries instead of their own copies. `python -m src.sweep.harvest …` (now `python -m src.harvest.sweep.steps …`) and `python -m src.sweep.run …` keep working: the
 step A paths call the engine, and the generic module paths are aliases that print a deprecation line. (4 Dec 2026: the earlier tool,
 `python -m src.sweep.run …`, and Fruit Market's pilots were removed.)
 
@@ -224,7 +224,7 @@ step A paths call the engine, and the generic module paths are aliases that prin
   - the sweep adds an early-stopping watcher (a callback polled while a run trains);
   - the final runs add their freeze check.
 - **Files:** `src/experiments.py` and `src/final_runs.py` lose their launch loops (behaviour unchanged, their tests unchanged);
-  `src/sweep/harvest.py` loses `train_one`/`run_all`'s loop.
+  `src/harvest/sweep/steps.py` loses `train_one`/`run_all`'s loop.
 - **Risk:** low. The three loops do the same thing. Every existing runner test must pass unchanged.
 
 ### Order
@@ -249,7 +249,7 @@ the generic modules retired. Each step leaves everything working (§8).
 | Reported | M1–M3, deaths per episode, all-survive share, action shares, berries carried, hoarding deaths |
 | Degenerate | eat < 1% of actions or < 1 berry eaten per agent-episode; move < 1%; one action > 95%; carried > 3 berries on average or > 25% of deaths with ≥ 2 berries (hoarding); diverged |
 | Early-stopping failure (at E + 500, over E+301…E+500) | mean deaths ≥ 2.5 of 4; mean reward below the random policy's; NaN loss |
-| Random policy | measured by a scripted random policy (`src/agent/modules/scripted_decision_module.py`) on 200 episodes at seed 3000 under the fixed rewards, written to `src/sweep/environments/data/harvest.json`. Today's −8.3 was the mean of c00's first 200 exploring episodes; the measured value replaces it, and both are reported in the pilot. |
+| Random policy | measured by a scripted random policy (`src/harvest/scripted_decision_module.py`) on 200 episodes at seed 3000 under the fixed rewards, written to `src/harvest/sweep/data/harvest.json`. Today's −8.3 was the mean of c00's first 200 exploring episodes; the measured value replaces it, and both are reported in the pilot. |
 
 ### 4.2 Fruit Market (`docs/fruit_market_design.md`, `docs/fruit_market_sweep.md`)
 
@@ -479,7 +479,7 @@ The full sweep only starts with your approval.
 
 The same commands for every environment, here harvest (`--fruitmarket` for Fruit Market). Every command is non-interactive.
 
-1. **Check the plug-in's data.** `src/sweep/environments/data/<environment>.json` holds the random policy's reward that early stopping
+1. **Check the plug-in's data.** `src/<environment>/sweep/data/<environment>.json` holds the random policy's reward that early stopping
    compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --harvest --measure-random`.
 2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `sweeps/harvest/smoke/`:
    - 3 configurations × 2 seeds, 30 episodes each, 5 validation episodes;
@@ -620,7 +620,7 @@ step modules were kept for steps S and B and for reading earlier sweeps.
 commit's.
 
 **Known:**
-- `tests/test_fruit_market_backend.py::test_trade_events_match_the_traders_inventory_changes` fails now and then under load. It drives
+- `tests/fruit_market/test_fruit_market_backend.py::test_trade_events_match_the_traders_inventory_changes` fails now and then under load. It drives
   Melting Pot's backend alone, which this work didn't touch.
 - The Fruit Market pilots' recorded configurations predate rewards in training configs, so the earlier tool can read them but not
   rerun them.

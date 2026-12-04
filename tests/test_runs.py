@@ -41,7 +41,7 @@ def test_the_seed_registry_holds_every_reserved_set_once():
 
 def test_the_tools_reserved_sets_come_from_the_registry_unchanged():
     from src import experiments, final_runs
-    from src.sweep import harvest
+    from src.harvest.sweep import steps as harvest
     from src.sweep.engine import spec
     assert final_runs.SEEDS == [1, 2, 3, 4, 5] and final_runs.TUNING_SEEDS == {101, 102, 103, 201, 202, 203}
     assert final_runs.TUNING_TEST_SEEDS == {1000, 2000, 3000}
@@ -68,11 +68,12 @@ def test_every_scenario_is_registered_with_run_pys_values():
 
 
 def test_the_registrys_copies_of_model_values_are_the_models():
-    from src.scenarios.commons_harvest import CommonsHarvest
+    from src.harvest.scenarios.commons_harvest import CommonsHarvest
     from src.fruit_market.features import OBSERVATION_MODES
     from src.fruit_market.sanction import SANCTION_MODES
     from src.fruit_market.well_being import WELL_BEING_MODES
-    from src.runs.scenarios import fruit_market, harvest
+    from src.fruit_market import run_scenario as fruit_market
+    from src.harvest import run_scenarios as harvest
     assert (harvest.CARRYING_CAPACITY_PER_AGENT, harvest.DEFAULT_GROWTH_RATE) == (CommonsHarvest.CARRYING_CAPACITY_PER_AGENT,
                                                                               CommonsHarvest.DEFAULT_GROWTH_RATE)
     assert (list(fruit_market.WELL_BEING_MODES), list(fruit_market.SANCTION_MODES), list(fruit_market.OBSERVATION_MODES)) == (
@@ -116,7 +117,9 @@ def test_describe_lists_every_field_with_its_default_allowed_values_modes_and_he
 
 
 def test_a_new_field_needs_only_its_declaration():
-    class Toy(scenarios.harvest.Basic):
+    from src.harvest import run_scenarios
+
+    class Toy(run_scenarios.Basic):
         name = "toy"
 
         def own_fields(self):

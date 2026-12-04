@@ -22,7 +22,7 @@ An experiment file:
     kind: final_training
     name: final_harvest                 # the folder under output_root; a changed experiment is a new name, never an edited frozen one
     output_root: runs                   # relative to the repository, or absolute
-    training_config: configs/training/harvest_final.yaml   # must be marked final by python -m src.sweep.harvest write-final
+    training_config: configs/training/harvest_final.yaml   # must be marked final by python -m src.harvest.sweep.steps write-final
     train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}
     societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
     seeds: [1, 2, 3, 4, 5]              # the only seeds allowed (the sweep's and the reward trials' tuning seeds are refused)

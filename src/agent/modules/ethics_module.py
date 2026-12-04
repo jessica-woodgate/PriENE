@@ -1,5 +1,5 @@
 import numpy as np
-from src.harvest_exception import UnrecognisedPrinciple
+from src.exceptions import UnrecognisedPrinciple
 
 class EthicsModule():
     """

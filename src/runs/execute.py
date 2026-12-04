@@ -89,7 +89,7 @@ def run_simulation(model_inst, render, wandb_project=None, convergence=None, sto
         import wandb
         wandb.init(project=wandb_project)
     if render:
-        from src.data_handling.render_pygame import RenderPygame
+        from src.harvest.render_pygame import RenderPygame
         render_inst = RenderPygame(model_inst.max_width, model_inst.max_height)
     while (model_inst.training and keeps_training(model_inst, convergence, stop)) or (not model_inst.training and model_inst.episode <= model_inst.max_episodes):
         model_inst.step()

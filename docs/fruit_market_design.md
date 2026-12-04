@@ -36,9 +36,9 @@ The brief was cut off in section 9. §9.4 covers cooperative and uncooperative n
 
 ## 1. What was read
 
-- **Model:** `src/harvest_model.py`, `src/scenarios/*.py`.
+- **Model:** `src/harvest/model.py`, `src/harvest/scenarios/*.py`.
 - **Agent and modules:**
-  - `src/agent/harvest_agent.py`;
+  - `src/harvest/agent.py`;
   - `src/agent/modules/` (DQN decision, ethics, moving, rule-based and Bayesian norms);
   - `src/agent/dqn/` (DQN and network).
 - **Run script, checkpoints and outputs:**
@@ -689,7 +689,7 @@ The pilot is 20 episodes at the default scale, timing each part, before committi
    - mask behaviour (masked actions never chosen across 10,000 exploration draws; greedy skips them; the target uses the masked max);
    - observation length and order.
 3. **Mask doesn't move Harvest's random draws.** A `DQN` with `mask=None` must make the same `np.random` calls as now. The reference hashes cover this.
-4. **Integration tests** marked `pytest.importorskip("meltingpot")` (`tests/test_fruit_market_backend.py`, `tests/test_fruit_market_run.py`):
+4. **Integration tests** marked `pytest.importorskip("meltingpot")` (`tests/fruit_market/test_fruit_market_backend.py`, `tests/fruit_market/test_fruit_market_run.py`):
    - the installed substrate's actions, roles, episode length, hunger delay, taste rewards, trade radius, stamina, regrowth and map are the ones PriENE uses;
    - players start on spawn points, and trees start ripe on potential-tree tiles;
    - `trade` events agree with inventory changes;

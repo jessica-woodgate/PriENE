@@ -1,6 +1,6 @@
 from ..dqn.dqn import DQN
 from src import seeding
-from src.harvest_exception import CheckpointExistsException
+from src.exceptions import CheckpointExistsException
 from src.checkpoints import record_progress
 from src.training_config import DEFAULT as DEFAULT_TRAINING_CONFIG
 import json

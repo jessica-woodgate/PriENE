@@ -17,7 +17,7 @@ SOCIETIES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "ma
 
 
 def final_config(tmp_path, **values):
-    """A training config marked final, as python -m src.sweep.harvest write-final writes one"""
+    """A training config marked final, as python -m src.harvest.sweep.steps write-final writes one"""
     path = str(tmp_path / "final_config.yaml")
     tc.save(tc.load(os.path.join(REPO, "configs", "training", "harvest.yaml")).with_values(values), path)
     tc.mark_final(path)

@@ -194,7 +194,7 @@ def save(config, path):
     with open(path, "w") as file:
         yaml.safe_dump(config.to_dict(), file, sort_keys=False)
 
-#the line python -m src.sweep.harvest write-final puts in the header of the training config it writes, with the SHA-256 of everything
+#the line python -m src.harvest.sweep.steps write-final puts in the header of the training config it writes, with the SHA-256 of everything
 #after the header (its comment lines): a final config, unedited since it was written
 FINAL_MARKER = "# final sha256: "
 
@@ -222,9 +222,9 @@ def final_problem(path):
         text = file.read()
     marks = [line[len(FINAL_MARKER):].strip() for line in text.splitlines() if line.startswith(FINAL_MARKER)]
     if not marks:
-        return f"{path} isn't marked final (python -m src.sweep.harvest write-final writes the mark)"
+        return f"{path} isn't marked final (python -m src.harvest.sweep.steps write-final writes the mark)"
     if marks[0] != body_hash(text):
-        return f"{path} has been edited since python -m src.sweep.harvest write-final wrote it (its hash no longer matches its mark)"
+        return f"{path} has been edited since python -m src.harvest.sweep.steps write-final wrote it (its hash no longer matches its mark)"
     #a whole training config, or the learning part the learning-parameter sweep writes (docs/learning_sweep.md)
     if set(_read(path)) <= set(LEARNING_PARAMETERS):
         read_part("learning", path)

@@ -1,8 +1,8 @@
 # Harvest sweep pilot (docs/harvest_sweep.md, stage 3): step A end to end on 3 configurations x 2 seeds, to check the tooling before step A1.
 # c00 is today's values (step A's reference); c01 and c02 reach the exploration floor at episode 1000, so their runs are short, and c02
 # tries gamma 0.9 with a high learning rate. Its runs are in runs/sweeps/harvest/pilot_A/, apart from A1's.
-#   python -m src.sweep.harvest run configs/sweeps/harvest_pilot_A.yaml --max-workers 6
-#   python -m src.sweep.harvest summarise configs/sweeps/harvest_pilot_A.yaml
+#   python -m src.harvest.sweep.steps run configs/sweeps/harvest_pilot_A.yaml --max-workers 6
+#   python -m src.harvest.sweep.steps summarise configs/sweeps/harvest_pilot_A.yaml
 name: harvest
 step: pilot_A
 output_root: runs

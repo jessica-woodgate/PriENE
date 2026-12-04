@@ -8,8 +8,8 @@ from tensorflow import keras
 from . import seeding
 from .checkpoints import recorded_agent_types
 from .output_paths import results_dir
-from .harvest_exception import FileExistsException
-from .harvest_exception import MixedSocietyException
+from .exceptions import FileExistsException
+from .exceptions import MixedSocietyException
 from os.path import exists
 
 class SocietyModel(Model):

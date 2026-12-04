@@ -1,18 +1,31 @@
 """
-The scenario registry (docs/run_interface.md §2.2): every scenario, by name. A new scenario is a new Scenario subclass registered here;
-a new condition is one Field in its scenario's fields.
+The scenario registry (docs/run_interface.md §2.2): every scenario, by name. A new scenario is a new Scenario subclass (base.py), in its
+environment's package (src/harvest/run_scenarios.py, src/fruit_market/run_scenario.py), registered in _scenarios; a new condition is one
+Field in its scenario's fields. The scenarios are loaded when first asked for, as their modules import this package's base.
 """
-from .fruit_market import FruitMarket
-from .harvest import Allotment, Basic, Capabilities, Colours, Commons
+import functools
 
-SCENARIOS = {scenario.name: scenario for scenario in [Basic(), Colours(), Capabilities(), Allotment(), Commons(), FruitMarket()]}
 HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
 
 
+@functools.cache
+def _scenarios():
+    from src.fruit_market.run_scenario import FruitMarket
+    from src.harvest.run_scenarios import Allotment, Basic, Capabilities, Colours, Commons
+    return {scenario.name: scenario for scenario in [Basic(), Colours(), Capabilities(), Allotment(), Commons(), FruitMarket()]}
+
+
+def __getattr__(name):
+    #SCENARIOS, every scenario by name, as from src.runs.scenarios import SCENARIOS gives it
+    if name == "SCENARIOS":
+        return _scenarios()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def get(name):
-    if name not in SCENARIOS:
-        raise KeyError(f"no scenario {name!r}: the scenarios are {sorted(SCENARIOS)}")
-    return SCENARIOS[name]
+    if name not in _scenarios():
+        raise KeyError(f"no scenario {name!r}: the scenarios are {sorted(_scenarios())}")
+    return _scenarios()[name]
 
 
 def problems(name, values, mode):
@@ -22,12 +35,12 @@ def problems(name, values, mode):
     found = []
     for given in values:
         if given not in own:
-            owners = [other.name for other in SCENARIOS.values() if given in {f.name for f in other.fields}]
+            owners = [other.name for other in _scenarios().values() if given in {f.name for f in other.fields}]
             found.append(f"--{given.replace('_', '-')}: not a condition of {name}" + (f" (it is {', '.join(owners)}'s)" if owners else "")
                          + f"; see python run.py describe {name}")
     return found + scenario.problems({k: v for k, v in values.items() if k in own}, mode)
 
 
 def describe(name=None, mode="train"):
-    names = [name] if name else list(SCENARIOS)
+    names = [name] if name else list(_scenarios())
     return "\n\n".join(get(n).describe(mode) for n in names)

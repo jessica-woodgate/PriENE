@@ -60,7 +60,7 @@ def test_it_must_be_true_or_false():
 @pytest.mark.parametrize("positive_only", [False, True])
 def test_harvest_ethics_agents_get_it_from_the_config(tmp_path, monkeypatch, positive_only):
     monkeypatch.chdir(tmp_path)
-    from src.scenarios.basic_harvest import BasicHarvest
+    from src.harvest.scenarios.basic_harvest import BasicHarvest
     config = tc.DEFAULT.with_values({"positive_sanction_only": positive_only})
     model = BasicHarvest("homogeneous", 2, 6, "maximin", 4, 4, 1, 5, True, "checkpoints/", False, False, seed=1, training_config=config)
     agents = [a for a in model.schedule.agents if a.agent_type != "berry"]

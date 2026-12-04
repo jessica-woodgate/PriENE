@@ -108,7 +108,7 @@ def checkpoint_folder(config, prepared):
 
 
 def commons_parameters(config):
-    from src.scenarios.commons_harvest import CommonsHarvest
+    from src.harvest.scenarios.commons_harvest import CommonsHarvest
     n = config["num_agents"]
     capacity = min(CommonsHarvest.CARRYING_CAPACITY_PER_AGENT * n, (2 * n) * (2 * n) - n)
     return {"carrying_capacity": capacity, "growth_rate": CommonsHarvest.DEFAULT_GROWTH_RATE, "initial_stock": max(1, capacity // 2)}
@@ -116,11 +116,11 @@ def commons_parameters(config):
 
 def build_harvest(config, checkpoint_path):
     """The model run.py's create_and_run_model builds for these answers"""
-    from src.scenarios.basic_harvest import BasicHarvest
-    from src.scenarios.colours_harvest import ColoursHarvest
-    from src.scenarios.capabilities_harvest import CapabilitiesHarvest
-    from src.scenarios.allotment_harvest import AllotmentHarvest
-    from src.scenarios.commons_harvest import CommonsHarvest
+    from src.harvest.scenarios.basic_harvest import BasicHarvest
+    from src.harvest.scenarios.colours_harvest import ColoursHarvest
+    from src.harvest.scenarios.capabilities_harvest import CapabilitiesHarvest
+    from src.harvest.scenarios.allotment_harvest import AllotmentHarvest
+    from src.harvest.scenarios.commons_harvest import CommonsHarvest
     from src.checkpoints import prepare_training_checkpoints
     n, scenario, training = config["num_agents"], config["scenario"], config["training"]
     width = n * 4 if scenario == "allotment" else n * 2
@@ -192,17 +192,17 @@ PARTS = {
     "save_models (networks, optimiser, streams)": ("src.agent.modules.dqn_decision_module", "DQNDecisionModule", "save_models"),
     "save_replay_buffers": ("src.society_model", "SocietyModel", "save_replay_buffers"),
     #environment
-    "observe": ("src.harvest_model", "HarvestModel", "observe"),
-    "get_society_well_being": ("src.harvest_model", "HarvestModel", "get_society_well_being"),
-    "moving.check_nearest_berry (search + A*)": ("src.agent.modules.moving_module", "MovingModule", "check_nearest_berry"),
-    "moving._find_path_to_berry (A*)": ("src.agent.modules.moving_module", "MovingModule", "_find_path_to_berry"),
+    "observe": ("src.harvest.model", "HarvestModel", "observe"),
+    "get_society_well_being": ("src.harvest.model", "HarvestModel", "get_society_well_being"),
+    "moving.check_nearest_berry (search + A*)": ("src.harvest.moving_module", "MovingModule", "check_nearest_berry"),
+    "moving._find_path_to_berry (A*)": ("src.harvest.moving_module", "MovingModule", "_find_path_to_berry"),
     "ethics (update + sanction)": ("src.agent.modules.ethics_module", "EthicsModule", "get_sanction"),
     "ethics.update_ethics_state": ("src.agent.modules.ethics_module", "EthicsModule", "update_ethics_state"),
-    "agent_by_id": ("src.harvest_model", "HarvestModel", "agent_by_id"),
-    "_update_schedule": ("src.harvest_model", "HarvestModel", "_update_schedule"),
+    "agent_by_id": ("src.harvest.model", "HarvestModel", "agent_by_id"),
+    "_update_schedule": ("src.harvest.model", "HarvestModel", "_update_schedule"),
     #reports and norms
-    "_collect_agent_data (agent report rows)": ("src.harvest_model", "HarvestModel", "_collect_agent_data"),
-    "_collect_model_episode_data": ("src.harvest_model", "HarvestModel", "_collect_model_episode_data"),
+    "_collect_agent_data (agent report rows)": ("src.harvest.model", "HarvestModel", "_collect_agent_data"),
+    "_collect_model_episode_data": ("src.harvest.model", "HarvestModel", "_collect_model_episode_data"),
     "norms: get_antecedent": ("src.agent.modules.norms_module", "NormsModule", "get_antecedent"),
     "norms: update_behaviour_base": ("src.agent.modules.norms_module", "NormsModule", "update_behaviour_base"),
     "norms: _check_emerged_norms": ("src.society_model", "SocietyModel", "_check_emerged_norms"),

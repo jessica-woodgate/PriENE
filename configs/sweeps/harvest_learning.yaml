@@ -1,5 +1,5 @@
 # Harvest's learning-parameter sweep (docs/learning_sweep.md): the shared method, with the harvest plug-in
-# (src/sweep/environments/harvest.py) giving the training settings, the fixed rewards, the ranges and the budget.
+# (src/harvest/sweep/plugin.py) giving the training settings, the fixed rewards, the ranges and the budget.
 #   python run.py sweep --harvest --dry-run
 #   python run.py sweep --harvest --workers 8
 environment: harvest

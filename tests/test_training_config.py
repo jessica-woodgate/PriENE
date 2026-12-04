@@ -67,7 +67,7 @@ def test_a_compressed_epsilon_schedule_reaches_its_minimum_at_the_given_fraction
 
 def test_harvest_agents_get_their_sanction_from_the_config(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    from src.scenarios.basic_harvest import BasicHarvest
+    from src.harvest.scenarios.basic_harvest import BasicHarvest
     model = BasicHarvest("homogeneous", 2, 6, "utilitarian", 4, 4, 1, 5, True, "checkpoints/", False, False, seed=1,
                          training_config=tc.DEFAULT.with_values({"sanction": 0.7}))
     agents = [a for a in model.schedule.agents if a.agent_type != "berry"]
@@ -77,7 +77,7 @@ def test_harvest_agents_get_their_sanction_from_the_config(tmp_path, monkeypatch
 def test_fruit_market_agents_get_their_sanction_from_the_config(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     from src.fruit_market.model import FruitMarketModel
-    from tests.fruit_market_stand_in import StandInBackend
+    from tests.fruit_market.fruit_market_stand_in import StandInBackend
     roles = ["apple_farmer", "banana_farmer"]
     model = FruitMarketModel("homogeneous", 2, "maximin", 1, 3, True, "checkpoints/", False, False, seed=1, backend=StandInBackend(roles),
                              training_config=tc.for_scenario("fruit_market").with_values({"sanction": 1.0, "epsilon_min": 0.05}))

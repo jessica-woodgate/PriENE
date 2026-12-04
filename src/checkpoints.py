@@ -1,4 +1,4 @@
-from src.harvest_exception import CheckpointExistsException
+from src.exceptions import CheckpointExistsException
 import csv
 import glob
 import json

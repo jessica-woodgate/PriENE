@@ -2,7 +2,7 @@ from collections import namedtuple
 from itertools import combinations
 import numpy as np
 
-from src.harvest_exception import UnmappedActionException
+from src.exceptions import UnmappedActionException
 
 # columns of each behaviour_base entry's posteriors array
 PROHIBITION = 0

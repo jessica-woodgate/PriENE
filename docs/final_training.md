@@ -13,7 +13,7 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
 - a seed list isn't exactly 1–5 (the tuning seeds 101–103 and 201–203 are named), or the test seed was used for tuning (1000, 2000, 3000);
 - a society, scenario or setting is unknown, or a setting doesn't apply (e.g. `groups` outside allotment and capabilities,
   `season_length` without seasons);
-- the training config isn't marked final by `python -m src.sweep.harvest write-final`, or has been edited since (its header records
+- the training config isn't marked final by `python -m src.harvest.sweep.steps write-final`, or has been edited since (its header records
   the SHA-256 of its body).
 
 ## 2. Freeze

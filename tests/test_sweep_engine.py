@@ -68,7 +68,7 @@ HARVEST_STEPS = ["A1", "A2", "B", "S"]
 
 @pytest.mark.parametrize("step", HARVEST_STEPS)
 def test_existing_harvest_rankings_are_reproduced(step):
-    from src.sweep import harvest as hs, harvest_summary
+    from src.harvest.sweep import steps as hs, summary as harvest_summary
     saved_path = os.path.join(REPO, "runs", "sweeps", "harvest", step, "ranking.csv")
     if not os.path.exists(saved_path):
         pytest.skip(f"needs harvest {step}'s results (runs/sweeps/harvest/{step})")
@@ -92,8 +92,8 @@ def test_existing_harvest_rankings_are_reproduced(step):
 
 
 def test_refining_harvest_a1s_winner_through_the_shared_rule_gives_a2s_configurations(tmp_path):
-    from src.sweep import harvest as hs
-    a1 = hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))
+    from src.harvest.sweep import steps as hs
+    a1 =hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))
     written = hs.refine(a1, "c13", str(tmp_path / "A2.yaml"))
     with open(os.path.join(REPO, "configs", "sweeps", "harvest_A2.yaml")) as file:
         assert written == yaml.safe_load(file)["configurations"]
@@ -111,7 +111,7 @@ def test_the_shared_refinement_takes_the_two_nearest_gammas_at_the_edge_of_the_r
 
 from src.sweep.engine import degeneracy, metrics
 from src.sweep.environments import ENVIRONMENTS
-from tests.test_harvest_sweep import fake_training, fake_validation
+from tests.harvest.test_harvest_sweep import fake_training, fake_validation
 
 
 def test_the_shared_checks_find_one_action_nonfinite_loss_and_divergence():

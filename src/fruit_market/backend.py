@@ -12,7 +12,7 @@ import os
 import numpy as np
 from .substrate import SUBSTRATE_NAME, ACTION_COMPONENTS, MAP_WIDTH, MAP_HEIGHT
 from .state import PlayerState, FruitMarketState, Trade
-from ..harvest_exception import HarvestException
+from ..exceptions import HarvestException
 
 LUA_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lua")
 LEVEL_NAME = "priene_trade"

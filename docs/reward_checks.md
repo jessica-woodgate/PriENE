@@ -1,6 +1,6 @@
 # Reward checks: scripted policies under candidate reward functions
 
-Step 1 of the reward ablation: before any training, scripted policies (src/agent/modules/scripted_decision_module.py) are run in the basic scenario and every step's outcome is logged (src/reward_checks/simulate.py); each candidate reward function (configs/rewards/) is then evaluated offline on those logs, for every agent type (src/reward_checks/evaluate.py).
+Step 1 of the reward ablation: before any training, scripted policies (src/harvest/scripted_decision_module.py) are run in the basic scenario and every step's outcome is logged (src/harvest/reward_checks/simulate.py); each candidate reward function (configs/rewards/) is then evaluated offline on those logs, for every agent type (src/harvest/reward_checks/evaluate.py).
 
 ## Discounting
 
@@ -580,7 +580,7 @@ Full results: data/reward_checks/results.csv; every check: data/reward_checks/ch
 
 ## Appendix C: the reward ablation's method (draft for the paper)
 
-*Written by hand; src/reward_checks/evaluate.py keeps every section from the first "## Appendix" heading on when it rewrites this
+*Written by hand; src/harvest/reward_checks/evaluate.py keeps every section from the first "## Appendix" heading on when it rewrites this
 report.*
 
 The rewards were chosen before the hyperparameter sweep (docs/harvest_sweep.md, the paper's Appendix B), in two stages: offline checks
@@ -592,11 +592,11 @@ under which surviving clearly pays, giving berries away costs a self-interested 
 
 No learning is involved. Scripted policies play the basic scenario (4 agents, 200 days) for 200 episodes, each episode's environment
 reseeded from a validation seed (2000) so every policy faces the same episodes, and every agent's every step is logged
-(src/reward_checks/simulate.py). Each candidate reward function (configs/rewards/) is then scored offline on the logs, for every agent
+(src/harvest/reward_checks/simulate.py). Each candidate reward function (configs/rewards/) is then scored offline on the logs, for every agent
 type: baseline, the four principles and the three aggregations, whose sanctions are computed by the ethics module from the logged
-well-being (src/reward_checks/evaluate.py). An agent-episode's score is its discounted return at the DQN's γ = 0.95.
+well-being (src/harvest/reward_checks/evaluate.py). An agent-episode's score is its discounted return at the DQN's γ = 0.95.
 
-- **Policies** (src/agent/modules/scripted_decision_module.py). Eater (eats a berry it carries, otherwise forages; never throws);
+- **Policies** (src/harvest/scripted_decision_module.py). Eater (eats a berry it carries, otherwise forages; never throws);
   hoarder (forages, eating only when its health would otherwise run out); sharer (an eater that gives a berry to the neediest agent it
   can reach when that agent is close to death); altruist (gives a berry to the worst-off agent it can reach whenever it can);
   altruist_eater and sharer_hoarder (the altruist's and sharer's giving, otherwise eater and hoarder); random; and passive (tries to eat

@@ -1,5 +1,5 @@
 # Harvest sweep, step A2 (docs/harvest_sweep.md §2.1): around step A1's winner c13 (learning_rate=0.00178, gamma=0.97, exploration_episodes=1000, target_update_interval=250, max_experiences=100000), one change each.
-# Written by python -m src.sweep.harvest refine configs/sweeps/harvest_A1.yaml; ranked with A1's ['c00', 'c13'].
+# Written by python -m src.harvest.sweep.steps refine configs/sweeps/harvest_A1.yaml; ranked with A1's ['c00', 'c13'].
 name: harvest
 step: A2
 output_root: runs

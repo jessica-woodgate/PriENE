@@ -6,7 +6,7 @@ Stage 1 of the sweep: what to sweep, how, how the winner is chosen, and what it 
 **Read for this:**
 - `src/agent/dqn/dqn.py`, `src/agent/dqn/n_network.py`, `src/agent/modules/dqn_decision_module.py` (DQN, networks, epsilon, target updates);
 - `run.py` (`keeps_training`, `run_simulation`, the CLI), `src/convergence.py` (the stopping rule), `src/training_config.py`;
-- `src/agent/modules/ethics_module.py` (principles and aggregations), `src/agent/harvest_agent.py` (rewards, observation, death);
+- `src/agent/modules/ethics_module.py` (principles and aggregations), `src/harvest/agent.py` (rewards, observation, death);
 - `src/experiments.py` (the runner), `src/run_record.py`, `src/seeding.py`;
 - `src/sweep/` and `docs/fruit_market_sweep.md` (the Fruit Market sweep tooling, to be reused);
 - `configs/training/suggested_s1_penalty10.yaml` (the chosen reward function) and the reward trials in `runs/reward_trials/`
@@ -161,7 +161,7 @@ E) can still overtake.
 ## 3. Selection rules (fixed before running)
 
 ### 3.1 Metrics on the validation episodes
-For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/data_handling/multiseed_analysis.py`
+For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/harvest/data_handling/multiseed_analysis.py`
 computes them):
 - **M4, total well-being:** the society's total berries, held plus eaten.
 - **M5, robustness:** the mean number of days the agents live.
@@ -307,10 +307,10 @@ Seeds stay at 3 in every case.
 
 ## 5. The tooling (stage 2)
 
-`src/sweep/harvest.py` and `src/sweep/harvest_summary.py`. They reuse the sweep engine's searches (`src/sweep/engine/sampling.py`), which now include
-`latin_hypercube`, and the experiment runner's commands (`src/experiments.py`). Tests are in `tests/test_harvest_sweep.py`.
+`src/harvest/sweep/steps.py` and `src/harvest/sweep/summary.py`. They reuse the sweep engine's searches (`src/sweep/engine/sampling.py`), which now include
+`latin_hypercube`, and the experiment runner's commands (`src/experiments.py`). Tests are in `tests/harvest/test_harvest_sweep.py`.
 
-| Command (`python -m src.sweep.harvest …`) | What it does |
+| Command (`python -m src.harvest.sweep.steps …`) | What it does |
 |---|---|
 | `list <sweep>` | The commands, one group per society type and configuration (one Isambard 3 job script each). Each group has each seed's training (`… train <sweep> --config c03 --seed 201`, which checks early stopping), then each seed's validation as its own `run.py test` command. `--raw` prints bare `run.py train` commands instead, with no early stopping. |
 | `run <sweep> --max-workers 8 [--phase train\|validate\|all]` | Runs everything not done on this machine, each validation as soon as its training is done. |
@@ -535,7 +535,7 @@ Cuts, if the Mac is used, decided before running (apply in this order):
 
 ### 7.7 Tooling (done 2 Dec 2026)
 
-- New step S in `src/sweep/harvest.py`, with selection rule `step_s`. It allows the 7 sanction-using types, a per-configuration sanction and per-configuration learning parameters. It refuses baseline societies, rewards, and every other value that steps A and B refuse. The reference is S:ref (`selection: reference: ref`).
+- New step S in `src/harvest/sweep/steps.py`, with selection rule `step_s`. It allows the 7 sanction-using types, a per-configuration sanction and per-configuration learning parameters. It refuses baseline societies, rewards, and every other value that steps A and B refuse. The reference is S:ref (`selection: reference: ref`).
 - Early-stopped runs are validated from their last checkpoint and marked stopped_early in the results (`validation: {include_stopped_early: true}`; steps A and B don't).
 - `compare_with` brings in B:c00 and B:c02 as S:c13 (the mapping form `{c13_f1: c00, c13_f05: c02}`), and each candidate's baseline score comes from A1, A2 and A2b (`baseline_scores_from`, matched by learning parameters).
 - Configurations carry a `label` (`<candidate>_f<sanction>`), used in rankings only, so ids and run folders don't change; configurations can be appended to a started sweep, never changed or removed; `run … --configs c06 c07` runs only some.

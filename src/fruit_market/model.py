@@ -4,7 +4,7 @@ from mesa.time import BaseScheduler
 from .. import seeding
 from ..society_model import SocietyModel, gini
 from ..agent.learning_agent import NORMS_MODULE_TYPES
-from ..harvest_exception import NumAgentsException, UnrecognisedNormsModule, FileExistsException
+from ..exceptions import NumAgentsException, UnrecognisedNormsModule, FileExistsException
 from ..output_paths import results_dir
 from . import substrate as fm
 from .agent import FruitMarketAgent

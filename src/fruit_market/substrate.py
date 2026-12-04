@@ -1,7 +1,7 @@
 """
 Facts about Melting Pot's fruit_market__concentric_rivers substrate that the rest of the package needs, written out so they can be used
 without Melting Pot installed. backend.py checks the action set against the installed substrate's, and tests check the rest against its
-config (see tests/test_fruit_market_backend.py).
+config (see tests/fruit_market/test_fruit_market_backend.py).
 """
 import numpy as np
 
