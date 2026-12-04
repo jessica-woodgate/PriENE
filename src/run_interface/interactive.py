@@ -117,7 +117,7 @@ def command(resolution):
         if name.startswith("_") or value is None or sources.get(name) in ("default", "checkpoint"):
             continue
         f = fields[name]
-        parts += [f.flag, "y" if value is True else "n" if value is False else str(value)]
+        parts += [f.flag, f.text(value)]
     return shlex.join(parts + ["--yes"])
 
 

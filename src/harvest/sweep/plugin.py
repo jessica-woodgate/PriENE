@@ -10,12 +10,11 @@ shared checks at harvest's threshold (one action over 95%).
 Early stopping, at E + 500 over the 200 episodes before: mean deaths at least 2.5 of 4, mean reward below the random policy's, or a
 NaN loss.
 """
-import json
-import math
 import os
 import pandas as pd
 from src.data_handling.multiseed_analysis import episode_metrics
 from src.run_record import find_report
+from src.sweep.engine import SweepError
 from src.sweep.environments.base import Environment
 
 DAYS = 200
@@ -66,7 +65,9 @@ def validation_metrics(folder, max_days):
 class Harvest(Environment):
     name = "harvest"
     flag = "--harvest"
-    training_settings = {"scenario": "basic", "seasons": "n", "num_agents": 4, "days": DAYS, "society_mix": "homogeneous"}
+    training_settings = {"scenario": "basic", "seasons": False, "num_agents": 4, "days": DAYS, "society_mix": "homogeneous"}
+    validated_with = ("scenario", "seasons", "num_agents", "society_mix")
+    validation_settings = {"render": False}
     learning_config = "configs/training/harvest_final.yaml"
     rewards_config = "configs/training/rewards/suggested_s1_penalty10.yaml"
     sanction_config = "configs/training/sanctions/harvest.yaml"
@@ -82,40 +83,18 @@ class Harvest(Environment):
     primary_metrics = ["M4_total", "M5_robustness"]
     reported_metrics = ["M1_inequality", "M2_minimum", "M3_maximum"]
     thresholds = {"max_action_share": DEGENERATE["max_action_share"]}
-    degenerate_thresholds = {name: value for name, value in DEGENERATE.items() if name != "max_action_share"}
+    degenerate_limits = {name: value for name, value in DEGENERATE.items() if name != "max_action_share"}
 
-    def train_flags(self):
-        s = self.training_settings
-        return ["--scenario", s["scenario"], "--seasons", s["seasons"], "--num-agents", str(s["num_agents"]), "--days", str(s["days"]),
-                "--society-mix", s["society_mix"], "--agent-type", "baseline", "--write-data", "y"]
-
-    def validate_flags(self):
-        s = self.training_settings
-        return ["--scenario", s["scenario"], "--seasons", s["seasons"], "--num-agents", str(s["num_agents"]), "--society-mix",
-                s["society_mix"], "--agent-type", "baseline", "--write-data", "y", "--norms", "n", "--render", "n"]
-
-    def measure_random_policy(self, episodes=200, seed=3000):
+    def measure_random_policy(self):
         """
         Not measurable any more: it ran the offline scripted-policy check, removed on 4 Dec 2026. The value it measured (a scripted
         random policy, every agent, basic, 200 episodes at seed 3000, under the fixed rewards) stays in the plug-in's data file
         """
-        raise SystemExit(f"Harvest's random-policy reward was measured by the scripted-policy check, since removed; its value stays in "
+        raise SweepError(f"Harvest's random-policy reward was measured by the scripted-policy check, since removed; its value stays in "
                          f"{os.path.relpath(self.data_file)}")
 
-    def random_policy_reward(self):
-        if not os.path.exists(self.data_file):
-            return None
-        with open(self.data_file) as file:
-            return json.load(file).get("random_policy_mean_reward")
-
-    def failure(self, report, check):
-        """
-        Why a run fails at its early-stopping check (report: its episode report up to the check episode), or None: a NaN or infinite loss
-        so far, or over the window episodes up to the check, too many deaths or a reward below the random policy's
-        """
-        loss = pd.to_numeric(report["mean_loss"], errors="coerce")
-        if (~loss.apply(math.isfinite)).any():
-            return f"the loss is NaN or infinite by episode {check}"
+    def failure_of(self, report, check):
+        """Over the window episodes up to the check: too many deaths, or a reward below the random policy's"""
         window = report[report["episode"] > check - self.early_stopping["window"]]
         first = check - self.early_stopping["window"] + 1
         deceased = window["deceased"].mean()
@@ -135,7 +114,7 @@ class Harvest(Environment):
         return validation_metrics(validate_folder, DAYS)
 
     def degenerate(self, measures):
-        limits = self.degenerate_thresholds
+        limits = self.degenerate_limits
         if "eat_share" not in measures:
             return []
         reasons = []

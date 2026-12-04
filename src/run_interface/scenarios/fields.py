@@ -29,10 +29,15 @@ class Field:
     applies: object = None          # a function of the other fields' values: whether the field applies (None: always)
     part: str = "scenario"          # where it goes in a RunConfig: scenario (ScenarioConfig.fields), society, episodes, seeds, ...
     key: str = None                 # its name in that part, if not the field's (e.g. Fruit Market's players is society.num_agents)
+    cli: str = None                 # its run.py flag, if not --<name> (e.g. agent_types is --agent-type)
 
     @property
     def flag(self):
-        return "--" + self.name.replace("_", "-")
+        return self.cli or "--" + self.name.replace("_", "-")
+
+    def text(self, value):
+        """A value as its flag takes it (y or n for a bool)"""
+        return "y" if value is True else "n" if value is False else str(value)
 
     @property
     def path(self):

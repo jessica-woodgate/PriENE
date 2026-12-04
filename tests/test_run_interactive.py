@@ -33,6 +33,8 @@ def test_a_session_gives_the_same_run_and_yaml_as_its_equivalent_command(tmp_pat
     saved = [line for line in out if line.startswith("Recorded with the run: ")][0].split(": ", 1)[1]
     assert "/runs/harvest/harvest_adhoc/train/allotment_" in saved and saved.endswith("/seed_7/maximin/run.json")
     command = [line for line in out if line.strip().startswith("or: ")][0].split("or: ", 1)[1]
+    #run.py's own flag for the agent type (the field is agent_types)
+    assert "--agent-type maximin" in command and "--agent-types" not in command
     #the command, resolved non-interactively, is the same run
     words = shlex.split(command)
     flags = {words[i][2:].replace("-", "_"): words[i + 1] for i in range(3, len(words) - 1, 2)}

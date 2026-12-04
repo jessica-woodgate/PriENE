@@ -41,9 +41,9 @@ def learning(train_folder):
     return NOT_ASSESSED
 
 
-def training_report(folder):
-    """A training run's episode report so far (None before it has one)"""
-    path = find_report(folder, "model_episode_reports_") or find_report(folder, "fm_model_episode_reports_")
+def training_report(folder, prefix=""):
+    """A training run's episode report so far (None before it has one); prefix: its environment's report prefix (Environment.report_prefix)"""
+    path = find_report(folder, prefix + "model_episode_reports_")
     if path is None:
         return None
     try:
@@ -53,9 +53,9 @@ def training_report(folder):
     return frame if len(frame) else None
 
 
-def training_measures(train_folder, final_episodes, converged):
+def training_measures(train_folder, final_episodes, converged, prefix=""):
     """The standard measures of a training run (its episode report's mean_loss); converged as the stopping rule recorded it"""
-    report = training_report(train_folder)
+    report = training_report(train_folder, prefix)
     if report is None:
         return {"loss_nonfinite": False, "final_loss": math.nan, "training_episodes": 0, "converged": bool(converged)}
     loss = report["mean_loss"].astype(float)

@@ -99,6 +99,18 @@ def test_the_shared_checks_find_one_action_nonfinite_loss_and_divergence():
     assert degeneracy.shared_reasons({**fine, "final_loss": 9.0}, 0.1) == []
 
 
+def test_a_plugins_run_py_flags_come_from_the_run_interfaces_fields():
+    from src.sweep.environments.base import run_flags
+    harvest, fruit_market = ENVIRONMENTS["harvest"], ENVIRONMENTS["fruit_market"]
+    assert harvest.train_flags() == ["--scenario", "basic", "--seasons", "n", "--num-agents", "4", "--days", "200", "--society-mix",
+                                     "homogeneous", "--agent-type", "baseline", "--write-data", "y"]
+    assert harvest.validate_flags()[-4:] == ["--norms", "n", "--render", "n"] and "--days" not in harvest.validate_flags()
+    assert fruit_market.validate_flags() == ["--scenario", "fruit_market", "--society-mix", "homogeneous", "--agent-type", "baseline",
+                                             "--write-data", "y", "--norms", "n"]
+    with pytest.raises(SweepError, match="isn't a run.py field"):
+        run_flags({"wind": 0.5})
+
+
 def test_training_measures_come_from_a_training_runs_report_in_either_layout(tmp_path):
     fake_training(str(tmp_path / "old"), episodes=600, loss=0.1)
     measures = metrics.training_measures(str(tmp_path / "old"), final_episodes=500, converged=True)

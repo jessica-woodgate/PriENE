@@ -152,6 +152,10 @@ class Run:
     def name(self):
         return f"{self.step}/config_{self.config_id}/seed_{self.seed}"
 
+    def training_report(self):
+        """Its training run's episode report so far (None before it has one)"""
+        return metrics.training_report(self.train_folder, self.spec["environment"].report_prefix)
+
     def config_path(self):
         return os.path.join(self.spec["folder"], self.step, f"config_{self.config_id}", "training_config.yaml")
 
@@ -207,10 +211,10 @@ def pending(run):
 def early_stop_reason(run):
     """Why a training run should stop now, at the environment's check episode (or None)"""
     environment = run.spec["environment"]
-    report = metrics.training_report(run.train_folder)
+    report = run.training_report()
     if report is None:
         return None
-    check = environment.check_episode(describe(environment, run.values)["exploration_episodes"])
+    check =environment.check_episode(describe(environment, run.values)["exploration_episodes"])
     if report["episode"].max() < check:
         return None
     return environment.failure(report[report["episode"] <= check], check)
@@ -302,7 +306,7 @@ def collect(spec, step, configurations):
         row = {"label": run.label, "config_id": run.config_id, "step": run.step, "seed": run.seed, "training": state,
                "reason": status.get("reason") if state == STOPPED_EARLY else None, **describe(environment, run.values),
                "changes": changes(environment, run.values), "stopped": state == STOPPED_EARLY,
-               **metrics.training_measures(run.train_folder, final, converged)}
+               **metrics.training_measures(run.train_folder, final, converged, environment.report_prefix)}
         row["episodes"] = row.pop("training_episodes")
         row["validation"] = validation_state(run)
         row["validated"] = row["validation"] == DONE
@@ -378,7 +382,7 @@ def plot_curves(spec, step, configurations):
     for c in configurations:
         curves = []
         for run in runs_of(spec, step, [c]):
-            report = metrics.training_report(run.train_folder)
+            report = run.training_report()
             if report is not None:
                 curves.append(report.set_index("episode")["mean_reward"].rolling(100, min_periods=1).mean())
         if not curves:

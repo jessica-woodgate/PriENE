@@ -16,7 +16,7 @@ def society_fields(num_agents):
         Field("society_mix", "str", "homogeneous", choices=SOCIETY_MIXES, part="society", key="mix",
               help="homogeneous: every agent is of one type; heterogeneous: half of one type, half baseline",
               prompt="Society mix"),
-        Field("agent_types", "str", "all", choices=tuple(AGENT_TYPES + ["all"]), part="society",
+        Field("agent_types", "str", "all", choices=tuple(AGENT_TYPES + ["all"]), part="society", cli="--agent-type",
               help="the agent type, or all of them one after another (a mixed society's other half is baseline)",
               prompt="Agent type"),
         num_agents,

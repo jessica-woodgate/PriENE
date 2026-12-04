@@ -18,7 +18,7 @@ import os
 import shlex
 import sys
 from ... import training_config as tc
-from . import SweepError, metrics, pipeline
+from . import SweepError, pipeline
 from . import spec as sweep_spec
 from ..environments import ENVIRONMENTS
 
@@ -54,7 +54,7 @@ def status(spec, log=print):
     for step, configurations in known_steps(spec):
         log(f"{step}:")
         for run in pipeline.runs_of(spec, step, configurations):
-            report = metrics.training_report(run.train_folder)
+            report = run.training_report()
             episodes = "" if report is None else f" episode {int(report['episode'].iloc[-1])}"
             log(f"  {run.label}/seed_{run.seed}: training {pipeline.train_state(run)}{episodes}, validation {pipeline.validation_state(run)}")
 

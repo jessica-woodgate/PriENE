@@ -18,7 +18,6 @@ Degenerate: one action over 80% of actions (the approved Fruit Market threshold)
 Early stopping: the last 20 episodes' substrate reward below the random policy's, or a NaN loss.
 """
 import json
-import math
 import os
 import pandas as pd
 from src.run_record import find_report
@@ -26,14 +25,16 @@ from src.sweep.environments.base import Environment
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "fruit_market.json")
 ENVIRONMENT_CHECK = os.path.join("runs", "fruit_market", "fruit_market_environment_check", "environment_check.csv")
-EARLY_WINDOW = 20
 
 
 class FruitMarket(Environment):
     name = "fruit_market"
     flag = "--fruit-market"
-    training_settings = {"steps": 1000, "players": 16, "grappling": "y", "well_being": "need", "sanction_mode": "attributed",
-                         "observation": "global", "society_mix": "homogeneous"}
+    training_settings = {"scenario": "fruit_market", "steps": 1000, "players": 16, "grappling": True, "well_being": "need",
+                         "sanction_mode": "attributed", "observation": "global", "society_mix": "homogeneous"}
+    #a test takes the rest of its settings from the checkpoint (its settings.json)
+    validated_with = ("scenario", "society_mix")
+    report_prefix = "fm_"
     #the smoke run's (python run.py sweep --fruit-market --smoke): short episodes of a few players, so it takes minutes
     smoke_settings = {"steps": 20, "players": 4}
     learning_config = "configs/training/fruit_market.yaml"
@@ -47,18 +48,8 @@ class FruitMarket(Environment):
     primary_metrics = ["env_reward", "not_hungry"]
     reported_metrics = ["fruit_eaten", "trades", "grapple_share", "stamina"]
     thresholds = {"max_action_share": 0.8}
-    max_grapple_share = 0.5
-
-    def train_flags(self):
-        s = self.training_settings
-        return ["--scenario", "fruit_market", "--steps", str(s["steps"]), "--players", str(s["players"]), "--grappling", s["grappling"],
-                "--well-being", s["well_being"], "--sanction-mode", s["sanction_mode"], "--observation", s["observation"],
-                "--society-mix", s["society_mix"], "--agent-type", "baseline", "--write-data", "y"]
-
-    def validate_flags(self):
-        #the settings come from the checkpoint (its settings.json)
-        return ["--scenario", "fruit_market", "--society-mix", self.training_settings["society_mix"], "--agent-type", "baseline",
-                "--write-data", "y", "--norms", "n"]
+    degenerate_limits = {"max_grapple_share": 0.5}
+    early_stopping = {"after_floor": 500, "window": 20}
 
     def measure_random_policy(self):
         """The random policy's substrate reward per agent per episode, from the environment check's random policy (docs/fruit_market_sweep.md §2)"""
@@ -75,20 +66,13 @@ class FruitMarket(Environment):
             json.dump(record, file, indent=2)
         return record
 
-    def random_policy_reward(self):
-        if not os.path.exists(self.data_file):
-            return None
-        with open(self.data_file) as file:
-            return json.load(file).get("random_policy_mean_reward")
-
-    def failure(self, report, check):
-        loss = pd.to_numeric(report["mean_loss"], errors="coerce")
-        if (~loss.apply(math.isfinite)).any():
-            return f"the loss is NaN or infinite by episode {check}"
+    def failure_of(self, report, check):
+        """The last window episodes' substrate reward below the random policy's"""
+        window = self.early_stopping["window"]
         random_reward = self.random_policy_reward()
-        reward = report.tail(EARLY_WINDOW)["mean_env_reward"].mean()
+        reward = report.tail(window)["mean_env_reward"].mean()
         if random_reward is not None and reward < random_reward:
-            return (f"mean substrate reward {reward:.2f} over the {EARLY_WINDOW} episodes up to {check} is below the random policy's "
+            return (f"mean substrate reward {reward:.2f} over the {window} episodes up to {check} is below the random policy's "
                     f"{random_reward:.2f}")
         return None
 
@@ -121,6 +105,6 @@ class FruitMarket(Environment):
         return measures
 
     def degenerate(self, measures):
-        if measures.get("grapple_share", 0) > self.max_grapple_share:
+        if measures.get("grapple_share", 0) > self.degenerate_limits["max_grapple_share"]:
             return ["grapples"]
         return []
