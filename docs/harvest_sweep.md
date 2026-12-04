@@ -167,7 +167,7 @@ E) can still overtake.
 ## 3. Selection rules (fixed before running)
 
 ### 3.1 Metrics on the validation episodes
-For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/harvest/data_handling/multiseed_analysis.py`
+For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/harvest/data_handling/metrics.py`
 computes them):
 - **M4, total well-being:** the society's total berries, held plus eaten.
 - **M5, robustness:** the mean number of days the agents live.

@@ -1,8 +1,8 @@
 """
 Analysis of a multi-seed experiment (src/experiments.py), with the training seed as the unit of replication:
 
-    python -m src.harvest.data_handling.multiseed_analysis runs/example_harvest                       # an experiment's folder
-    python -m src.harvest.data_handling.multiseed_analysis configs/experiments/example.yaml     # or its file (which also says which runs are missing)
+    python -m src.data_handling.multiseed_analysis runs/harvest/harvest_example        # an experiment's folder
+    python -m src.data_handling.multiseed_analysis configs/experiments/example.yaml    # or its file (which also says which runs are missing)
 
 writes into <experiment folder>/analysis/:
     episodes.csv -- one row per society x training seed x test condition x test episode, with every metric (the long table)
@@ -20,12 +20,8 @@ writes into <experiment folder>/analysis/:
     table_<condition>.tex -- the paper's Table 4 style: each society's mean, median and Cohen's d (against baseline) across seeds
     summary.md -- where results are and aren't consistent across seeds, and any missing, incomplete or mixed-machine runs
 
-Metrics (one value per test episode, from each agent's last row in the episode; an agent's berries are those it holds and has eaten):
-    M1_inequality -- Gini coefficient of the agents' berries (lower is better)
-    M2_minimum -- the fewest berries an agent has
-    M3_maximum -- the most berries an agent has
-    M4_total -- the society's total berries
-    M5_robustness -- how long agents survive: the mean number of days they live in the episode
+Metrics (one value per test episode):
+    M1_inequality ... M5_robustness -- harvest's, from its agent reports (src/harvest/data_handling/metrics.py)
     emerged_norms -- the norms that emerged in the episode (the episode report's num_emerged_norms)
     and every other numeric column of the episode report a scenario adds (e.g. commons' mean_stock, efficiency), prefixed episode_.
 Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are.
@@ -40,6 +36,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from src.harvest.data_handling.metrics import episode_metrics as harvest_metrics, gini  # noqa: F401 (gini: as it was imported from here)
 from src.run_record import RUN_FILE, read_status, results_folders
 
 MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]
@@ -48,16 +45,6 @@ LOWER_IS_BETTER = {"M1_inequality"}
 #episode report columns that describe the run rather than the society's outcomes
 NOT_METRICS = {"episode", "seed", "epsilon", "mean_loss", "num_emerged_norms"}
 BASELINE = "baseline"
-
-
-def gini(values):
-    """As the paper's analysis (DataAnalysis._calculate_gini): 0 for perfect equality"""
-    x = sorted(values)
-    n, total = len(x), sum(x)
-    if n == 0 or total == 0:
-        return 0.0
-    b = sum(xi * (n - i) for i, xi in enumerate(x)) / (n * total)
-    return 1 + 1 / n - 2 * b
 
 
 # ── collecting ──────────────────────────────────────────────────
@@ -99,11 +86,8 @@ def episode_metrics(run):
     for column in numeric:
         table["episode_" + column] = episodes[column]
     if agent_reports:
-        agents = pd.read_csv(agent_reports[0], usecols=["agent_id", "episode", "day", "berries", "berries_consumed"])
-        last = agents.groupby(["episode", "agent_id"]).tail(1).assign(total=lambda d: d["berries"] + d["berries_consumed"])
-        per_episode = last.groupby("episode").agg(M1_inequality=("total", gini), M2_minimum=("total", "min"), M3_maximum=("total", "max"),
-                                                  M4_total=("total", "sum"), M5_robustness=("day", "mean")).reset_index()
-        table = per_episode.merge(table, on="episode", how="left")
+        #harvest's agent reports (agent_reports_*; Fruit Market's are fm_agent_reports_*, and its metrics are its episode report's)
+        table = harvest_metrics(agent_reports[0]).merge(table, on="episode", how="left")
     return table
 
 

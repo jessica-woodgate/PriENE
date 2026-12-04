@@ -3,11 +3,16 @@ import pandas as pd
 
 class NormProcessing():
     """
-    NormProcessing reads the emerged-norms JSON files each HarvestModel run writes (one per
-    society/agent_type), and turns them into per-episode counts, merged/deduplicated norms across
-    episodes, and central-tendency summaries used by DataAnalysis for graphing and significance
-    testing. See process_norms for the overall pipeline.
+    NormProcessing reads the emerged-norms JSON files a run writes (one per society/agent_type; harvest's and Fruit Market's have the
+    same format), and turns them into per-episode counts, merged/deduplicated norms across episodes, and central-tendency summaries
+    used by DataAnalysis for graphing and significance testing. See process_norms for the overall pipeline.
+    is_cooperative(norm_name) -- whether a norm is cooperative (harvest's: one that throws a berry, HARVEST_NORMS)
+    is_ignored(norm_name) -- whether a norm is left out when norms are merged (harvest's: throwing or eating with no berries)
     """
+    def __init__(self, is_cooperative, is_ignored=lambda norm_name: False):
+        self.is_cooperative = is_cooperative
+        self.is_ignored = is_ignored
+
     def process_norms(self, df_labels, scenario, norms_filepath, write_filepath):
         episode_norm_dfs = []
         cooperative_dfs = []
@@ -54,7 +59,7 @@ class NormProcessing():
                         reward += norm_value["reward"]
                         numerosity += norm_value["numerosity"]
                         fitness += norm_value["fitness"]
-                        if "throw" in norm_name:
+                        if self.is_cooperative(norm_name):
                             cooperative_norms += 1
             df["episode"].append(n_episode)
             df["total_norms"].append(total_norms)
@@ -70,7 +75,7 @@ class NormProcessing():
     def _get_cooperative_norms(self, data, output_file):
         cooperative_norms = []
         for norm_name, norm_value in data.items():
-            if "throw" in norm_name:
+            if self.is_cooperative(norm_name):
                 norm_data = {"norm": norm_name, "reward": norm_value["reward"], "numerosity": norm_value["numerosity"], "fitness": norm_value["fitness"], "num_instances_across_episodes": norm_value["num_instances_across_episodes"]}
                 for held_field in ["total_days_held", "mean_days_held", "mean_first_day_held", "mean_last_day_held"]:
                     if held_field in norm_value:
@@ -100,7 +105,7 @@ class NormProcessing():
             #key is the episode number; value is the emerged norms from that episode
             for norm in episode_norms:
                 for norm_name, norm_data in norm.items():
-                    if ("throw" in norm_name and "no berries" in norm_name) or ("eat" in norm_name and "no berries" in norm_name):
+                    if self.is_ignored(norm_name):
                         continue
                     if norm_name not in emerged_norms.keys():
                         emerged_norms[norm_name] = {"reward": norm_data["reward"],
@@ -137,7 +142,7 @@ class NormProcessing():
             keys_file.write("\n".join([key for key in emerged_norms.keys()]))
         with open(output_file+"_merged_cooperative_keys.txt", "w") as keys_file:
             for key in emerged_norms.keys():
-                if "throw" in key:
+                if self.is_cooperative(key):
                     keys_file.write(key+"\n")
         return emerged_norms
     

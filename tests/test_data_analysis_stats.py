@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.harvest.data_handling.data_analysis import DataAnalysis
+from src.data_handling.data_analysis import SocietyAnalysis as DataAnalysis
 
 
 def make_three_group_df(seed=0, effect_size=5.0):
@@ -47,7 +47,7 @@ def test_perform_anova_returns_five_values_when_posthoc_test_fails(monkeypatch):
     def broken_posthoc_test(*args, **kwargs):
         raise ValueError("simulated post-hoc test failure")
 
-    monkeypatch.setattr("src.harvest.data_handling.data_analysis.pairwise_tukeyhsd", broken_posthoc_test)
+    monkeypatch.setattr("src.data_handling.data_analysis.pairwise_tukeyhsd", broken_posthoc_test)
 
     result = da._perform_anova(make_three_group_df(), ["a", "b", "c"], "value")
     assert len(result) == 5
