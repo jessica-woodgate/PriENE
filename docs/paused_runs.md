@@ -1,24 +1,24 @@
 # Paused runs: where everything got to, and how to resume
 
-Written 3 Dec 2026. Two jobs are paused and nothing is queued to resume them; the reward trials with +0.5 throwing and +0.7 foraging
-(and their comparison) run to the end. Every paused run resumes from its own checkpoint: relaunching its command continues it.
+Written 3 Dec 2026; §1 and the commands updated 4 Dec 2026. Every paused run resumes from its own checkpoint: relaunching its command
+continues it.
 
 ## 1. Final harvest experiment (`configs/training/final_harvest.yaml`, `runs/final_harvest/`)
 
-Frozen at commit **189ca6e2** (3 Dec, 10:42). Paused at about 11:15 on 3 Dec, after 30 minutes of training.
+The first attempt (frozen at 189ca6e2 on 3 Dec) was deleted. The experiment was frozen afresh at **24c34888** (3 Dec, 21:38) and
+trained until 4 Dec, about 10:00, when it was paused (SIGTERM: each run saved a checkpoint at the end of its episode) for the
+restructure into `src/harvest/` and `src/fruit_market/`. That changed no results (every reference output hash unchanged), so the
+experiment was refrozen at the restructured commit (`--refreeze`, docs/final_training.md §2), keeping every run. State when paused:
 
 | Runs | State |
 |---|---|
-| baseline seeds 1–5, utilitarian seeds 1–3 | `stopped` (a SIGTERM at the end of an episode, checkpoint saved): episodes 3,918, 3,914, 3,860, 3,938, 3,944, 3,962, 3,881, 3,837 |
-| the other 32 training runs (utilitarian 4–5, maximin … veto) | not started |
-| 320 test runs | not started (they start once training is verified) |
+| baseline, utilitarian, maximin, egalitarian (seeds 1–5); average 1, 2, 3, 5; majoritarian 1, 4 | complete (26) |
+| average 4, majoritarian 2, 3, 5, optimist 1, 2, 3 | `stopped`, to continue from their checkpoints: episodes 8,988, 7,416, 6,413, 3,493, 2,760, 1,244, 750 |
+| optimist 4–5, veto 1–5 | not started |
+| 320 test runs | not started (once training is verified; every scenario without seasons first, then with) |
 
 **To resume:** `caffeinate -ims python run.py experiments configs/training/final_harvest.yaml --max-workers 8` (`--status` writes
-`runs/final_harvest/status.md`; see docs/final_training.md). The freeze refuses any code but commit 189ca6e2, so this works only while
-the checkout's code is that commit's. Once `dev` has moved on (the learning-sweep work), either:
-- check out 189ca6e2 in this checkout for the length of the runs (nothing else may change the code meanwhile), or
-- freeze the experiment again under a new name (e.g. `final_harvest_2`) at the newer commit and start it afresh. The 8 stopped runs
-  would then be redone, since their checkpoints came from the old commit.
+`runs/final_harvest/status.md`; see docs/final_training.md). The freeze refuses any other code, so the code mustn't change while it runs.
 
 ## 2. Harvest sweep step S, wave 1 (`configs/sweeps/harvest_S.yaml`, `runs/sweeps/harvest/S/`)
 
@@ -34,8 +34,8 @@ Paused on 3 Dec at about 09:13 (the queued runs had been running since 07:42). S
 
 In all: 96 done, 8 incomplete, 106 not started. A2b (the baseline runs at lr 4.4e-4) is complete.
 
-**To resume:** `caffeinate -ims python -m src.sweep.harvest run configs/sweeps/harvest_S.yaml --max-workers 8`, then
-`python -m src.sweep.harvest summarise configs/sweeps/harvest_S.yaml`. The sweep isn't frozen to a commit; runs launched after `dev`
+**To resume:** `caffeinate -ims python -m src.harvest.sweep.steps run configs/sweeps/harvest_S.yaml --max-workers 8`, then
+`python -m src.harvest.sweep.steps summarise configs/sweeps/harvest_S.yaml`. The sweep isn't frozen to a commit; runs launched after `dev`
 moves on record the newer commit in their run.json. Since 3 Dec an early-stopped run saves a checkpoint at the episode it stops (before,
 up to 9 episodes earlier), so wave 1's early-stopped runs are validated from a slightly later checkpoint than earlier ones.
 
