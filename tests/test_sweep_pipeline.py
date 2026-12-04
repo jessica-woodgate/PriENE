@@ -167,6 +167,31 @@ def test_running_again_launches_nothing_that_is_done(tmp_path):
     assert len(FakeRun.launched) == launched
 
 
+def test_a_run_stopped_early_has_nothing_left_to_do_and_the_dry_run_agrees(tmp_path):
+    repo = git_repo(tmp_path)
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    run(spec, repo)
+    runs = pipeline.runs_of(spec, "A1", pipeline.step_configurations(spec, "A1", pipeline.read_state(spec)))
+    #one run stopped early, so never validated
+    write_status(runs[0].train_folder, pipeline.STOPPED_EARLY, reason="test")
+    os.remove(os.path.join(runs[0].validate_folder, "status.json"))
+    assert not any(pipeline.pending(r) for r in runs)
+    out = []
+    from src.sweep.engine import cli
+    assert cli.main(cli_args(sweep_file=spec["path"], dry_run=True), log=out.append) == 0
+    assert "A1: 0 runs to do" in out
+
+
+def test_a_plugins_ranges_and_episode_table_are_checked(tmp_path, monkeypatch):
+    from src.sweep.engine import metrics
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    monkeypatch.setattr(spec["environment"], "ranges", {"sanction": [0.5, 1.0]})
+    with pytest.raises(SweepError, match="can't set"):
+        pipeline.a1_configurations(spec)
+    with pytest.raises(SweepError, match="doesn't give"):
+        metrics.check_episode_table(pd.DataFrame({"episode": [1], "M4_total": [3.0]}), ["M4_total", "M5_robustness"])
+
+
 def test_commands_name_paths_relative_to_the_sweep_folder(tmp_path):
     spec = sweep_spec.load(sweep_file(tmp_path))
     r = pipeline.Run(spec, "A1", "c02", {}, 201)

@@ -145,8 +145,7 @@ def main(args, log=print):
             list_commands(spec, args, log)
         elif args.dry_run:
             for step, configurations in known_steps(spec):
-                pending = [r for r in pipeline.runs_of(spec, step, configurations)
-                           if pipeline.train_state(r) not in (pipeline.DONE, pipeline.STOPPED_EARLY) or pipeline.validation_state(r) != pipeline.DONE]
+                pending = [r for r in pipeline.runs_of(spec, step, configurations) if pipeline.pending(r)]
                 log(f"{step}: {len(pending)} runs to do")
                 for run in pending:
                     log(f"  {run.name}: {run.values or 'c00'}")

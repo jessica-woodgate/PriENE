@@ -26,6 +26,7 @@ from ...convergence import training_finished
 from ...run_record import _read_json, _write_json, read_status, write_status
 from . import SweepError, degeneracy, metrics, sampling, selection
 from . import refine as refinement
+from . import spec as sweep_spec
 from .report import markdown_table
 from .exploration import exploration_decay, exploration_episodes
 
@@ -87,7 +88,10 @@ def changes(environment, values):
 
 
 def a1_configurations(spec):
-    return sampling.expand(spec["search"], spec["environment"].ranges, [])
+    environment = spec["environment"]
+    #a plug-in's ranges may only sweep learning parameters (never rewards, the sanction or scenario parameters)
+    sweep_spec.check_values(environment.ranges, f"{environment.name}'s ranges")
+    return sampling.expand(spec["search"], environment.ranges, [])
 
 
 def refine(environment, winner_values):
@@ -163,6 +167,12 @@ def validation_state(run):
     return DONE if read_status(run.validate_folder) == "complete" else read_status(run.validate_folder)
 
 
+def pending(run):
+    """Whether a run has something left to do: training not yet done (nor stopped early), or done and not yet validated"""
+    state = train_state(run)
+    return state not in (DONE, STOPPED_EARLY) or (state == DONE and validation_state(run) != DONE)
+
+
 def early_stop_reason(run):
     """Why a training run should stop now, at the environment's check episode (or None)"""
     environment = run.spec["environment"]
@@ -207,6 +217,8 @@ def step_folder(spec, step):
 
 def write_configurations(spec, step, configurations):
     """The step's configurations, once: a later run must have the same ones"""
+    for c in configurations:
+        sweep_spec.check_values(c["values"], f"{step} {c.get('label', c['id'])}")
     os.makedirs(step_folder(spec, step), exist_ok=True)
     path = os.path.join(step_folder(spec, step), "configurations.json")
     records = [{"id": c["id"], "values": c["values"], **({"label": c["label"]} if "label" in c else {}),
@@ -247,9 +259,9 @@ def run_step(spec, step, configurations, workers=1, log=print, poll_seconds=POLL
         state = train(run, poll_seconds, log, popen)
         validated = validate(run, log, popen) if state == DONE else validation_state(run)
         return run.name, (state, validated)
-    pending = [r for r in runs if train_state(r) not in (DONE, STOPPED_EARLY) or (train_state(r) == DONE and validation_state(r) != DONE)]
-    log(f"{spec['environment'].name} {spec['name']} {step}: {len(runs)} runs, {len(pending)} with something to do")
-    return dict(process_pool.in_pool(pending, go, workers))
+    to_do = [r for r in runs if pending(r)]
+    log(f"{spec['environment'].name} {spec['name']} {step}: {len(runs)} runs, {len(to_do)} with something to do")
+    return dict(process_pool.in_pool(to_do, go, workers))
 
 
 def collect(spec, step, configurations):
@@ -276,7 +288,8 @@ def collect(spec, step, configurations):
         if row["validated"]:
             table = environment.episode_table(run.validate_folder)
             if table is not None:
-                row.update(table.drop(columns="episode").mean().to_dict())
+                #every primary metric must be there, or the score would quietly be NaN
+                row.update(metrics.check_episode_table(table, environment.primary_metrics).drop(columns="episode").mean().to_dict())
             row.update(environment.measures(run.validate_folder))
         rows.append(row)
     results = pd.DataFrame(rows)

@@ -15,6 +15,7 @@ Standard run-level measures:
 import math
 import pandas as pd
 from ...run_record import find_report
+from . import SweepError
 
 STANDARD_MEASURES = ["max_action_share", "loss_nonfinite", "final_loss", "training_episodes", "converged"]
 
@@ -45,5 +46,5 @@ def check_episode_table(table, primary_metrics):
     """An environment's episode table must give episode and every primary metric"""
     missing = [column for column in ["episode", *primary_metrics] if column not in table.columns]
     if missing:
-        raise ValueError(f"the episode table doesn't give {missing}")
+        raise SweepError(f"the episode table doesn't give {missing}")
     return table
