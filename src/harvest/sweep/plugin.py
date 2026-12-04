@@ -15,11 +15,52 @@ import math
 import os
 import pandas as pd
 from src.harvest.data_handling.multiseed_analysis import episode_metrics
+from src.run_record import find_report
 from src.sweep.environments.base import Environment
-from .summary import DEGENERATE, validation_metrics
 
 DAYS = 200
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "harvest.json")
+#degenerate policies (docs/harvest_sweep.md §3.2), on the validation agent reports. Hoarding deaths: starving with at least
+#HOARD_BERRIES berries in the bag. One berry is usually picked up on the day of death, which isn't hoarding; harvest's configuration
+#before the sweep had 3-15% of deaths with 2 or more (500 basic episodes per seed at test seed 3000)
+HOARD_BERRIES = 2
+DEGENERATE = {"min_eat_share": 0.01, "min_eaten": 1.0, "min_move_share": 0.01, "max_action_share": 0.95, "max_carried": 3.0,
+              "max_deaths_with_berries": 0.25}
+AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed", "action", "reward", "ethics_sanction"]
+
+
+def _agent_report(folder):
+    path = find_report(folder, "agent_reports_")
+    return pd.read_csv(path, usecols=lambda c: c in AGENT_COLUMNS) if path else None
+
+
+def validation_metrics(folder, max_days):
+    """A validation run's means over its episodes: M1-M5 and deaths (as src/harvest/data_handling/multiseed_analysis.py), action
+    shares, and the degenerate-policy and sanction measures"""
+    episodes = episode_metrics(folder)
+    agents = _agent_report(folder)
+    if episodes is None or agents is None:
+        return {}
+    metrics = {name: episodes[column].mean() for name, column in [("M1", "M1_inequality"), ("M2", "M2_minimum"), ("M3", "M3_maximum"),
+                                                                  ("M4", "M4_total"), ("M5", "M5_robustness"),
+                                                                  ("validation_deceased", "episode_deceased")] if column in episodes}
+    if "episode_deceased" in episodes:
+        metrics["all_survive_share"] = float((episodes["episode_deceased"] == 0).mean())
+    #actions: 0 move, 1 eat, 2 onwards a throw to each other agent (src/harvest/model.py agent_actions); a row per living agent-step
+    action = agents["action"].clip(upper=2)
+    shares = action.value_counts(normalize=True)
+    metrics.update({"move_share": shares.get(0, 0.0), "eat_share": shares.get(1, 0.0), "throw_share": shares.get(2, 0.0),
+                    "max_action_share": shares.max()})
+    last = agents.groupby(["episode", "agent_id"]).tail(1)
+    deaths = last[last["day"] < max_days]
+    metrics.update({"eaten_per_agent": last["berries_consumed"].mean(), "carried": agents["berries"].mean(),
+                    "deaths_with_berries": float((deaths["berries"] >= HOARD_BERRIES).mean()) if len(deaths) else 0.0})
+    sanction = agents["ethics_sanction"].fillna(0) if "ethics_sanction" in agents else pd.Series(0.0, index=agents.index)
+    absolute_sanction = sanction.abs().sum()
+    absolute_environment = (agents["reward"] - sanction).abs().sum()
+    total = absolute_sanction + absolute_environment
+    metrics["sanction_share"] = absolute_sanction / total if total else 0.0
+    return metrics
 
 
 class Harvest(Environment):

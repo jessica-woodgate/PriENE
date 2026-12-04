@@ -324,10 +324,6 @@ def validate_file(path):
             from src.sweep.engine import spec
             spec.load(path)
             return "learning-parameter sweep", [], []
-        if "step" in raw and "societies" in raw:
-            from src.harvest.sweep import steps as harvest
-            harvest.load(path)
-            return "harvest sweep", [], []
         if "train" in raw and "name" in raw:
             from src import experiments
             experiments.plan(experiments.load_experiment(path))

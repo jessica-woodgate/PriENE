@@ -41,11 +41,10 @@ def test_the_seed_registry_holds_every_reserved_set_once():
 
 def test_the_tools_reserved_sets_come_from_the_registry_unchanged():
     from src import experiments, final_runs
-    from src.harvest.sweep import steps as harvest
     from src.sweep.engine import spec
     assert final_runs.SEEDS == [1, 2, 3, 4, 5] and final_runs.TUNING_SEEDS == {101, 102, 103, 201, 202, 203}
     assert final_runs.TUNING_TEST_SEEDS == {1000, 2000, 3000}
-    for module in (harvest, spec):
+    for module in (spec,):
         assert module.RESERVED_TRAINING_SEEDS == {1, 2, 3, 4, 5, 101, 102, 103} and module.RESERVED_TEST_SEEDS == {1000, 2000, 4000}
     assert experiments.DEFAULTS["test_seed"] == 4000
 

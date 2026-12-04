@@ -4,14 +4,11 @@ import os
 
 import numpy as np
 import pytest
-import yaml
 
 from src import training_config as tc
 from src.sweep.engine import SweepError, exploration, sampling
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HARVEST_A1 = os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml")
-HARVEST_A1_CONFIGURATIONS = os.path.join(REPO, "runs", "sweeps", "harvest", "A1", "configurations.json")
 
 
 # --- sampling ---
@@ -40,17 +37,6 @@ def test_sampled_values_keep_three_significant_figures_and_other_searches_still_
         sampling.expand({"method": "bayesian"}, {}, [])
 
 
-@pytest.mark.skipif(not os.path.exists(HARVEST_A1_CONFIGURATIONS), reason="needs harvest A1's results (runs/sweeps/harvest/A1)")
-def test_the_engine_samples_harvest_a1s_configurations_exactly_as_they_were():
-    with open(HARVEST_A1) as file:
-        raw = yaml.safe_load(file)
-    with open(HARVEST_A1_CONFIGURATIONS) as file:
-        recorded = json.load(file)
-    sampled = sampling.expand(raw["search"], raw["parameters"], raw.get("configurations") or [])
-    assert [c["id"] for c in sampled] == [c["id"] for c in recorded]
-    assert [c["values"] for c in sampled] == [c["values"] for c in recorded]
-
-
 # --- exploration length ---
 
 @pytest.mark.parametrize("episodes", [150, 210, 1000, 2000, 4606])
@@ -59,44 +45,6 @@ def test_exploration_length_and_decay_go_back_and_forth(episodes):
     assert exploration.exploration_episodes(config) == episodes
     #the decay is kept to 3 significant figures, so the floor is within about 0.2% of E (2004 for 2000)
     assert abs(exploration.floor_episode(config) - 1 - episodes) <= max(2, 0.002 * episodes)
-
-
-# --- regression: existing harvest results re-ranked through the shared code give their saved rankings ---
-
-HARVEST_STEPS = ["A1", "A2", "B", "S"]
-
-
-@pytest.mark.parametrize("step", HARVEST_STEPS)
-def test_existing_harvest_rankings_are_reproduced(step):
-    from src.harvest.sweep import steps as hs, summary as harvest_summary
-    saved_path = os.path.join(REPO, "runs", "sweeps", "harvest", step, "ranking.csv")
-    if not os.path.exists(saved_path):
-        pytest.skip(f"needs harvest {step}'s results (runs/sweeps/harvest/{step})")
-    import pandas as pd
-    saved = pd.read_csv(saved_path)
-    sweep = hs.load(os.path.join(REPO, "configs", "sweeps", f"harvest_{step}.yaml"))
-    results, _ = harvest_summary.collect(sweep)
-    ranking = harvest_summary.ranking_of(sweep, harvest_summary.add_scores(sweep, results)).reset_index(drop=True)
-    #step S is still being run: its saved ranking is of the runs done when it was last summarised; step B's was made under its first
-    #failure rule (degenerate including hoarding), since replaced by the D condition (2 Dec 2026) and not re-summarised. For both, only
-    #the order of the configurations is compared (their ranking code isn't the engine's)
-    assert list(ranking["label"]) == list(saved["label"])
-    if step in ("B", "S"):
-        return
-    assert list(ranking.columns) == list(saved.columns)
-    for column in saved.columns:
-        if pd.api.types.is_numeric_dtype(saved[column]) and saved[column].dtype != bool:
-            assert np.allclose(pd.to_numeric(ranking[column], errors="coerce"), saved[column], rtol=1e-9, atol=1e-12, equal_nan=True), column
-        else:
-            assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
-
-
-def test_refining_harvest_a1s_winner_through_the_shared_rule_gives_a2s_configurations(tmp_path):
-    from src.harvest.sweep import steps as hs
-    a1 =hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))
-    written = hs.refine(a1, "c13", str(tmp_path / "A2.yaml"))
-    with open(os.path.join(REPO, "configs", "sweeps", "harvest_A2.yaml")) as file:
-        assert written == yaml.safe_load(file)["configurations"]
 
 
 def test_the_shared_refinement_takes_the_two_nearest_gammas_at_the_edge_of_the_range():
@@ -109,9 +57,36 @@ def test_the_shared_refinement_takes_the_two_nearest_gammas_at_the_edge_of_the_r
 
 # --- metrics and degeneracy interfaces, and the harvest plug-in's ---
 
+import pandas as pd
+
+from src.run_record import write_status
 from src.sweep.engine import degeneracy, metrics
 from src.sweep.environments import ENVIRONMENTS
-from tests.harvest.test_harvest_sweep import fake_training, fake_validation
+
+
+def fake_training(folder, episodes=600, deceased=1.0, reward=-2.0, loss=0.1, converged=True, status="complete"):
+    """A harvest training run's episode report and convergence record, written as run.py writes them"""
+    results = os.path.join(folder, "data", "results", "current_run")
+    os.makedirs(results, exist_ok=True)
+    pd.DataFrame({"episode": range(1, episodes + 1), "mean_reward": reward, "mean_loss": loss, "deceased": deceased}).to_csv(
+        os.path.join(results, "model_episode_reports_train_basic_baseline.csv"), index=False)
+    with open(os.path.join(results, "convergence_train_basic_baseline.json"), "w") as file:
+        json.dump({"converged": True, "after_episode": episodes} if converged else {"converged": False, "stopped": "max episodes"}, file)
+    write_status(folder, status)
+
+
+def fake_validation(folder, days=100, eat=True, sanction_share=0.0, carried=0, episodes=3):
+    """A validation of 4 agents that all live days days, eating every 4th day (eat) and ending with 10 berries eaten each"""
+    sanction = sanction_share / (1 - sanction_share)
+    rows = [{"agent_id": agent, "episode": episode, "day": day, "berries": carried, "berries_consumed": round(10 * day / days),
+             "action": 1 if eat and day % 4 == 0 else 0, "reward": 1 + sanction, "ethics_sanction": sanction}
+            for episode in range(1, episodes + 1) for agent in range(4) for day in range(1, days + 1)]
+    results = os.path.join(folder, "data", "results", "current_run")
+    os.makedirs(results, exist_ok=True)
+    pd.DataFrame(rows).to_csv(os.path.join(results, "agent_reports_basic_baseline.csv"), index=False)
+    pd.DataFrame({"episode": range(1, episodes + 1), "deceased": 4 if days < 200 else 0, "mean_reward": 1.0}).to_csv(
+        os.path.join(results, "model_episode_reports_basic_baseline.csv"), index=False)
+    write_status(folder, "complete")
 
 
 def test_the_shared_checks_find_one_action_nonfinite_loss_and_divergence():

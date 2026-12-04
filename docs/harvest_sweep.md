@@ -1,5 +1,11 @@
 # Harvest hyperparameter sweep: design
 
+> **Record only (4 Dec 2026).** This sweep's code (steps A1, A2, A2b, B and S: `src/harvest/sweep/steps.py`, `summary.py`), its sweep
+> files (`configs/sweeps/harvest_*.yaml` but `harvest_learning.yaml`) and its tests were removed; they remain in git history (before
+> commit "Removed harvest's earlier sweep steps"). Harvest is swept by the learning-parameter sweep (`python run.py sweep --harvest`,
+> docs/learning_sweep.md). This document is kept as the record of how `configs/training/harvest_final.yaml` was chosen. Step S (wave 1)
+> was not finished and can no longer be resumed.
+
 Stage 1 of the sweep: what to sweep, how, how the winner is chosen, and what it costs. **Approved on 28 Nov 2026** with two changes:
 γ = 0.9 is swept too (§1.2), and the final experiments use a fresh test seed, 4000 (§2.3). The decisions are in §6.
 
