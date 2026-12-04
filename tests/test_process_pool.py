@@ -1,15 +1,15 @@
-"""The shared runner (src/runner.py): launching a run with its log, watching it, a pool of runs, keeping a failed run's log"""
+"""The shared runner (src/process_pool.py): launching a run with its log, watching it, a pool of runs, keeping a failed run's log"""
 import os
 import signal
 import sys
 import time
 
-from src import runner
+from src import process_pool
 
 
 def test_a_run_is_launched_with_its_output_in_its_log_and_its_exit_code_returned(tmp_path):
     log = str(tmp_path / "logs" / "run.log")
-    assert runner.launch([sys.executable, "-c", "print('hello'); raise SystemExit(3)"], log, cwd=str(tmp_path)) == 3
+    assert process_pool.launch([sys.executable, "-c", "print('hello'); raise SystemExit(3)"], log, cwd=str(tmp_path)) == 3
     assert "hello" in open(log).read()
 
 
@@ -22,13 +22,13 @@ def test_a_watched_run_is_stopped_when_the_watch_gives_a_reason(tmp_path):
         return "too many deaths" if marker.exists() or len(calls) >= 2 else None
 
     started = time.time()
-    code, reason = runner.launch([sys.executable, "-c", "import time; time.sleep(30)"], str(tmp_path / "run.log"), cwd=str(tmp_path),
+    code, reason = process_pool.launch([sys.executable, "-c", "import time; time.sleep(30)"], str(tmp_path / "run.log"), cwd=str(tmp_path),
                                  watch=watch, poll_seconds=0.1)
     assert reason == "too many deaths" and code is not None and time.time() - started < 20
 
 
 def test_a_watched_run_that_ends_by_itself_has_no_reason(tmp_path):
-    code, reason = runner.launch([sys.executable, "-c", "pass"], str(tmp_path / "run.log"), cwd=str(tmp_path), watch=lambda: None,
+    code, reason = process_pool.launch([sys.executable, "-c", "pass"], str(tmp_path / "run.log"), cwd=str(tmp_path), watch=lambda: None,
                                  poll_seconds=0.05)
     assert (code, reason) == (0, None)
 
@@ -46,30 +46,30 @@ def test_the_pool_gives_every_result_in_order_running_several_at_once():
         with lock:
             running[0] -= 1
         return item * 10
-    assert list(runner.in_pool(range(4), go, max_workers=4)) == [0, 10, 20, 30]
+    assert list(process_pool.in_pool(range(4), go, max_workers=4)) == [0, 10, 20, 30]
     #several ran at the same time (however loaded the machine is)
     assert most[0] > 1
 
 
 def test_a_failed_runs_log_is_kept_before_it_is_retried(tmp_path):
     (tmp_path / "run.log").write_text("the earlier attempt")
-    runner.keep_failed_log(str(tmp_path))
+    process_pool.keep_failed_log(str(tmp_path))
     kept = [name for name in os.listdir(tmp_path) if name.startswith("run_failed_")]
     assert len(kept) == 1 and (tmp_path / kept[0]).read_text() == "the earlier attempt" and not (tmp_path / "run.log").exists()
-    runner.keep_failed_log(str(tmp_path))
+    process_pool.keep_failed_log(str(tmp_path))
 
 
 def test_a_stop_signal_is_passed_on_to_running_runs(tmp_path):
-    previous = {s: signal.getsignal(s) for s in runner.STOP_SIGNALS}
+    previous = {s: signal.getsignal(s) for s in process_pool.STOP_SIGNALS}
     try:
-        runner.forward_stop_signals()
+        process_pool.forward_stop_signals()
         script = ("import signal, sys, time\n"
                   "signal.signal(signal.SIGTERM, lambda *a: (open('got', 'w').write('term'), sys.exit(3)))\n"
                   "open('ready', 'w').close()\n"
                   "time.sleep(30)\n")
         import threading
         result = {}
-        thread = threading.Thread(target=lambda: result.update(code=runner.launch([sys.executable, "-c", script], str(tmp_path / "run.log"),
+        thread = threading.Thread(target=lambda: result.update(code=process_pool.launch([sys.executable, "-c", script], str(tmp_path / "run.log"),
                                                                                     cwd=str(tmp_path))))
         thread.start()
         for _ in range(200):
@@ -78,8 +78,8 @@ def test_a_stop_signal_is_passed_on_to_running_runs(tmp_path):
             time.sleep(0.05)
         os.kill(os.getpid(), signal.SIGTERM)
         thread.join(20)
-        assert result["code"] == 3 and (tmp_path / "got").read_text() == "term" and runner.stopping()
+        assert result["code"] == 3 and (tmp_path / "got").read_text() == "term" and process_pool.stopping()
     finally:
         for s, handler in previous.items():
             signal.signal(s, handler)
-        runner._stopping.clear()
+        process_pool._stopping.clear()

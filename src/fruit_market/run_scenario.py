@@ -2,8 +2,8 @@
 Melting Pot's Fruit Market (docs/fruit_market_design.md): its own fields, at the substrate's and the design's defaults. A test takes its
 steps, players and the rest from its checkpoint's settings.
 """
-from src.runs.scenarios.base import Scenario, society_fields
-from src.runs.scenarios.fields import Field
+from src.run_interface.scenarios.base import Scenario, society_fields
+from src.run_interface.scenarios.fields import Field
 
 STEPS = 1000
 PLAYERS = (2, 4, 8, 16)

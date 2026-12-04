@@ -6,8 +6,8 @@ Each adds only its own fields. Their values and allowed values are run.py's (doc
     commons: carrying capacity default CARRYING_CAPACITY_PER_AGENT per agent, at most the grid's cells less the agents; growth rate
         default DEFAULT_GROWTH_RATE, more than 0; initial stock default half the capacity, 1 to the capacity
 """
-from src.runs.scenarios.base import Scenario, society_fields
-from src.runs.scenarios.fields import Field
+from src.run_interface.scenarios.base import Scenario, society_fields
+from src.run_interface.scenarios.fields import Field
 
 NUM_AGENTS = (2, 4, 6, 20, 50, 100)
 DEFAULT_SEASON_LENGTH = 25

@@ -25,8 +25,8 @@ AGENT_TYPES_FILE = "agent_types.json"
 PROGRESS_FILE = "progress.json"
 MIXED_SUFFIX = "_with_baseline"
 
-#checkpoint names: src/runs/naming.py (every name a run has), imported here so existing imports keep working
-from src.runs.naming import fruit_market_checkpoint_name, training_checkpoint_name  # noqa: F401, E402
+#checkpoint names: src/run_interface/naming.py (every name a run has), imported here so existing imports keep working
+from src.run_interface.naming import fruit_market_checkpoint_name, training_checkpoint_name  # noqa: F401, E402
 
 def training_checkpoint_path(name, num_agents, trained_dir=TRAINED_DIR):
     return trained_dir+name+"/"+str(num_agents)+"_agents/"

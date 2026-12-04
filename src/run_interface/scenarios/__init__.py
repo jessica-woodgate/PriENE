@@ -16,7 +16,7 @@ def _scenarios():
 
 
 def __getattr__(name):
-    #SCENARIOS, every scenario by name, as from src.runs.scenarios import SCENARIOS gives it
+    #SCENARIOS, every scenario by name, as from src.run_interface.scenarios import SCENARIOS gives it
     if name == "SCENARIOS":
         return _scenarios()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

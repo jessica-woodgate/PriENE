@@ -76,7 +76,7 @@ re-summarise old results (the regression check, §7).
 | Exploration length E ↔ decay | `harvest.py: exploration_decay, floor_episode, exploration_episodes`; `training_config.compressed_epsilon_decay` (Fruit Market) | ◐ | `engine/exploration.py`; E in episodes for every environment; the compressed form becomes "E chosen as a fraction of the budget" in the Fruit Market plug-in |
 | Folder layout | harvest: `<root>/sweeps/<name>/<step>/config_<id>/seed_<s>/{train,test}/<condition>/<seed>/<society>` (the experiment runner's); generic: `<root>/<scenario>/<step>/<id>/<type>/seed<s>/` | ◐ | the `--run-folder` option (built for the final runs) gives the brief's flat `config_<id>/seed_<s>/{train,validate}/`, with `checkpoint/` and `reports/` inside |
 | Run records | `src/run_record.py` (run.json with commit, versions, machine; status.json; run.log): harvest and the final runs; the generic runner writes its own run.json | ◐ | run_record everywhere; the generic runner's record retires |
-| Launching, resuming, statuses | harvest: `train_one/run_all` over `experiments.launch`; final runs: `final_runs.Launcher`, `run()`; generic: `SweepRunner` (stdin prompt answers) | ◐ | `src/runner.py`, one runner shared by the sweep, the experiment runner and the final runs (§3.5) |
+| Launching, resuming, statuses | harvest: `train_one/run_all` over `experiments.launch`; final runs: `final_runs.Launcher`, `run()`; generic: `SweepRunner` (stdin prompt answers) | ◐ | `src/process_pool.py`, one runner shared by the sweep, the experiment runner and the final runs (§3.5) |
 | Early stopping | harvest: `early_stop_reason` at E + after_floor, polling the report; generic: `runner.early_stop_reason` at a fixed episode | ◐ | `engine/early_stopping.py`: the shared trigger (episode E + 500, poll, stop gracefully with SIGTERM, record why); the plug-in's failure check |
 | Validation | harvest: a `run.py test` per run at test seed 3000 (`validation` block); Fruit Market: none | ◐ | engine: one validate step per run; the plug-in gives the command flags |
 | Metric extraction | `harvest_summary.validation_metrics` (+ `multiseed_analysis.episode_metrics`); `summarise.run_metrics` (training reports) | ◐ | the metrics interface (§3.3) |
@@ -217,7 +217,7 @@ step A paths call the engine, and the generic module paths are aliases that prin
   - the experiment runner (`src/experiments.py`: plan, launch, statuses);
   - the final runs' runner (`src/final_runs.py`: freeze checks, `--only`, retry-failed, signal forwarding, job scripts);
   - harvest's sweep loop (`run_all`, with early stopping).
-- **Merged:** `src/runner.py` holds launching a planned run (a command and its folder), skipping complete runs, continuing incomplete or
+- **Merged:** `src/process_pool.py` holds launching a planned run (a command and its folder), skipping complete runs, continuing incomplete or
   stopped ones, retrying failed ones only when asked, forwarding stop signals, and job grouping and Slurm scripts.
 - **How each uses it:**
   - each plans its runs as `PlannedRun`s (already a shared dataclass in experiments.py) and hands them to the runner;
@@ -377,7 +377,7 @@ Each item is one commit. After every commit: the full test suite and the referen
 | 1 | Reference hashes regenerated (only if you approve, §9.1), so "all match" can be checked from here on | 0.5 h |
 | 2 | `TrainingConfig` split and composed configs (§3.1), with the split-out reward and sanction files | 0.5 d |
 | 3 | `src/freezing.py` from `final_runs` (final runs unchanged) | 0.25 d |
-| 4 | `src/runner.py`: one runner for experiments, final runs and sweeps (§3.5) | 0.75 d |
+| 4 | `src/process_pool.py`: one runner for experiments, final runs and sweeps (§3.5) | 0.75 d |
 | 5 | `engine/sampling.py`, `exploration.py` (moved; A1 sampling regression test) | 0.25 d |
 | 6 | Metrics and degeneracy interfaces, the harvest plug-in's metrics and checks (§3.3, §3.4) | 0.5 d |
 | 7 | `engine/selection.py` with the brief's rule and the two old rule sets; regression on harvest A1/A2 | 0.5 d |

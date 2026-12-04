@@ -42,9 +42,9 @@ import shlex
 import sys
 from dataclasses import dataclass
 import yaml
-from . import runner
-from .runs import seeds
-from .runs.naming import harvest_condition
+from . import process_pool
+from .run_interface import seeds
+from .run_interface.naming import harvest_condition
 from .run_record import run_folder, read_status
 from . import training_config as tc
 from .convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES, training_finished
@@ -197,7 +197,7 @@ def runner_log(experiment, run):
 
 def launch(experiment, run):
     """Run one run as a process of its own; returns its status afterwards"""
-    code = runner.launch(run.command, runner_log(experiment, run))
+    code = process_pool.launch(run.command, runner_log(experiment, run))
     status = read_status(run.folder)
     if code != 0 and status != "failed":
         status = "failed"
@@ -231,7 +231,7 @@ def run_experiment(experiment, max_workers=1, log=print, launch=launch):
                 outcomes[run.name] = "not run: its training run isn't complete"
                 continue
             ready.append(run)
-        for run, status in runner.in_pool(ready, go, max_workers):
+        for run, status in process_pool.in_pool(ready, go, max_workers):
             outcomes[run.name] = status
             log(f"{run.name}: {status}" + (f" (see {runner_log(experiment, run)} and {run.folder}/run.log)" if status == "failed" else ""))
     failed = [name for name, status in outcomes.items() if status == "failed"]

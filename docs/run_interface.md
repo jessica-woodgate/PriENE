@@ -18,13 +18,13 @@ tooling working.
 
 | | Proposal |
 |---|---|
-| One definition of a run | `RunConfig`, a set of typed dataclasses (`src/runs/config.py`), built once in `main()` and passed down; run.py, the experiment runner and the sweep tooling all make and launch `RunConfig`s. |
-| Conditions | A scenario registry (`src/runs/scenarios/`): each scenario declares its fields once (type, default, allowed values, help, prompt, the modes that use it, conditions, derived values) and how it builds its model and names its conditions. Harvest scenarios share a base; Fruit Market has its own. |
+| One definition of a run | `RunConfig`, a set of typed dataclasses (`src/run_interface/config.py`), built once in `main()` and passed down; run.py, the experiment runner and the sweep tooling all make and launch `RunConfig`s. |
+| Conditions | A scenario registry (`src/run_interface/scenarios/`): each scenario declares its fields once (type, default, allowed values, help, prompt, the modes that use it, conditions, derived values) and how it builds its model and names its conditions. Harvest scenarios share a base; Fruit Market has its own. |
 | Generated from the schema | flags, prompts, YAML keys, validation, the pre-run summary, run.json, `describe`. A new condition is one schema entry, plus its use in the model. |
 | Giving conditions | flags > `--config run.yaml` > prompts > preset > defaults. `--preset paper` is today's `PAPER_DEFAULTS`. Interactive prompts only on a terminal, unless `--yes`; non-interactive mode never prompts and lists every problem at once. |
 | Validation | One place, before anything runs: types and ranges, cross-field rules, mode rules, the checkpoint's recorded settings and training config, and seeds against one seed registry (`configs/seeds.yaml`) shared with the experiment runner and the sweeps. |
 | Subcommands | `train`, `test`, `experiments`, `sweep`, `graphs`, `describe`, `validate`; `--dry-run` prints the summary and the resolved YAML. |
-| Names | One naming module (`src/runs/naming.py`), from a `RunConfig`, proven to give today's names for every existing condition. |
+| Names | One naming module (`src/run_interface/naming.py`), from a `RunConfig`, proven to give today's names for every existing condition. |
 | Transition | The old flags keep working. The old prompt sequence becomes `--legacy-prompts`, and is also used automatically when answers are piped into run.py without flags, with a deprecation note. Each is removed only with your approval. |
 | Effort | About 14 commits, 6–8 days of work (§8). |
 | **Decisions needed** | §9: the old prompt sequence and the reference harness; seeds used outside their purpose by direct runs; where an interactive session's YAML is saved; flags before the subcommand. |
@@ -95,7 +95,7 @@ Line numbers are today's `run.py`.
 
 ## 2. Design
 
-### 2.1 `RunConfig` (`src/runs/config.py`)
+### 2.1 `RunConfig` (`src/run_interface/config.py`)
 
 Frozen dataclasses, so a run is described completely, compared by value, and written to and read from YAML and run.json.
 
@@ -119,7 +119,7 @@ class RunConfig:
 - **Derived values are properties, computed and shown, never stored apart from the config:** grid width and height, berries, regrowth delays, the commons' defaults, and a test run's days and training config from its checkpoint (filled in by resolution, §2.4, and recorded).
 - **run.json records `RunConfig.to_dict()`** plus today's keys, so earlier run records still read.
 
-### 2.2 The scenario registry (`src/runs/scenarios/`)
+### 2.2 The scenario registry (`src/run_interface/scenarios/`)
 
 Each scenario is one class registered by name. A field is declared once:
 
@@ -174,7 +174,7 @@ Adding a condition is one `Field` (and its use in the model). A test parametrise
   - every missing or invalid field is collected, and the run stops with **one** error listing them all (exit code 2);
   - a test run of a stopped training run's checkpoint, or a training run whose checkpoint already exists outside a run folder (today's "continue?" prompt), needs `--continue y|n`, and the error says so.
 
-### 2.6 Validation, in one place (`src/runs/validate.py`)
+### 2.6 Validation, in one place (`src/run_interface/validate.py`)
 
 Run before anything starts, by `run`, `--dry-run` and `validate` alike, and returning **every** problem.
 
@@ -234,7 +234,7 @@ The summary is printed before every run (and only that, with `--dry-run`). It li
 
 `--dry-run` then prints the resolved YAML. The run folder's actions are today's (`enter_run_folder`), decided from its status without starting anything.
 
-### 2.9 Names (`src/runs/naming.py`)
+### 2.9 Names (`src/run_interface/naming.py`)
 
 One module, from a `RunConfig`:
 - the output-file string (`scenario_file_string` + mode prefix + agent type; Fruit Market's `fruit_market_file_string`);
@@ -446,7 +446,7 @@ fruit_market: Melting Pot's Fruit Market (needs requirements-fruit-market.txt)
 ## 5. The transition for old flags and prompts
 
 - **Old flags:** they keep working as aliases with the same meaning. A flag whose name changes prints one deprecation line naming the new form. Today's flags already match field names almost everywhere (`--groups`, `--layout`, `--seasons`, `--days`), so few change: `--agent-type` becomes `--agent-types`, which accepts one type as today. `RemovedOption` flags keep their messages.
-- **Old prompt sequence:** today's exact sequence and wording becomes `--legacy-prompts` (the old `PROMPT_FLAGS` code, moved to `src/runs/legacy.py`, untouched). It is also chosen automatically when answers are piped in without flags, with a deprecation note on stderr. Three things depend on it:
+- **Old prompt sequence:** today's exact sequence and wording becomes `--legacy-prompts` (the old `PROMPT_FLAGS` code, moved to `src/run_interface/legacy.py`, untouched). It is also chosen automatically when answers are piped in without flags, with a deprecation note on stderr. Three things depend on it:
   - `tests/reference_outputs.py` (§9.1);
   - the old sweep runner (`scenario_answers`);
   - `tests/fruit_market/test_fruit_market_run.py`.
@@ -503,9 +503,9 @@ fruit_market: Melting Pot's Fruit Market (needs requirements-fruit-market.txt)
 
 | # | Commit | Effort |
 |---|---|---|
-| 1 | `src/runs/config.py`: `RunConfig` and its parts; `configs/seeds.yaml` and `src/runs/seeds.py`; the existing reserved sets read from it (behaviour unchanged) | 0.5 d |
-| 2 | `src/runs/scenarios/`: the registry, `Field`, the harvest base and the five harvest scenarios, Fruit Market; derived values; `describe` (read-only) | 1 d |
-| 3 | `src/runs/naming.py`, and tests reproducing today's names for every existing condition; the old naming functions call it | 0.75 d |
+| 1 | `src/run_interface/config.py`: `RunConfig` and its parts; `configs/seeds.yaml` and `src/run_interface/seeds.py`; the existing reserved sets read from it (behaviour unchanged) | 0.5 d |
+| 2 | `src/run_interface/scenarios/`: the registry, `Field`, the harvest base and the five harvest scenarios, Fruit Market; derived values; `describe` (read-only) | 1 d |
+| 3 | `src/run_interface/naming.py`, and tests reproducing today's names for every existing condition; the old naming functions call it | 0.75 d |
 | 4 | Resolution (flags from the schema, YAML, presets, defaults, the checkpoint) and validation, including composed training configs and the seed registry; `validate` | 1 d |
 | 5 | The prompt generator (interactive mode, the summary, confirmation, saved YAML, the equivalent command), with simulated sessions | 0.75 d |
 | 6 | `execute(config)`: one run loop; run.py's harvest path on it (old prompt flow kept as `--legacy-prompts`); reference outputs both ways | 1 d |

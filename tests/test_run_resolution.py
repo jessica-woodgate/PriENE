@@ -1,12 +1,12 @@
-"""From flags, a --config YAML file, a preset, answers and defaults to one RunConfig, with every problem at once (src/runs/resolve.py)"""
+"""From flags, a --config YAML file, a preset, answers and defaults to one RunConfig, with every problem at once (src/run_interface/resolve.py)"""
 import os
 
 import pytest
 import yaml
 
 from src import training_config as tc
-from src.runs import resolve as rs
-from src.runs import scenarios
+from src.run_interface import resolve as rs
+from src.run_interface import scenarios
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

@@ -1,9 +1,9 @@
-"""Interactive runs (src/runs/interactive.py): prompts from the fields, the summary, the saved YAML and the equivalent command"""
+"""Interactive runs (src/run_interface/interactive.py): prompts from the fields, the summary, the saved YAML and the equivalent command"""
 import shlex
 
 import yaml
 
-from src.runs import interactive, resolve as rs
+from src.run_interface import interactive, resolve as rs
 
 
 def scripted(answers):

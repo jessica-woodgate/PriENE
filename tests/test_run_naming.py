@@ -1,5 +1,5 @@
 """
-Names from a RunConfig (src/runs/naming.py) are today's, for every existing condition: every run folder's run.json in runs/ and sweeps/
+Names from a RunConfig (src/run_interface/naming.py) are today's, for every existing condition: every run folder's run.json in runs/ and sweeps/
 (its folder, its reports and its checkpoint), and every reference-output run's files (tests/reference_data/hashes.json).
 """
 import glob
@@ -10,8 +10,8 @@ import re
 import pytest
 
 from src.run_record import find_report
-from src.runs import naming, records
-from src.runs.config import EpisodeConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig
+from src.run_interface import naming, records
+from src.run_interface.config import EpisodeConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

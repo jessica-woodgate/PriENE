@@ -20,7 +20,7 @@ import shutil
 import sys
 import pandas as pd
 import yaml
-from ... import freezing, runner
+from ... import freezing, process_pool
 from ... import training_config as tc
 from ...convergence import training_finished
 from ...run_record import _read_json, _write_json, read_status, write_status
@@ -181,7 +181,7 @@ def train(run, poll_seconds=POLL_SECONDS, log=print, popen=None):
         return state
     log(f"training {run.name}" + (f" ({state})" if state != "not started" else ""))
     launch = {"popen": popen} if popen else {}
-    _, reason = runner.launch(expand(run.train_command(), run.spec), os.path.join(run.folder, "train_runner.log"),
+    _, reason = process_pool.launch(expand(run.train_command(), run.spec), os.path.join(run.folder, "train_runner.log"),
                               watch=lambda: early_stop_reason(run), poll_seconds=poll_seconds, **launch)
     if reason is not None:
         write_status(run.train_folder, STOPPED_EARLY, reason=reason)
@@ -195,7 +195,7 @@ def validate(run, log=print, popen=None):
         return DONE
     log(f"validating {run.name}")
     launch = {"popen": popen} if popen else {}
-    runner.launch(expand(run.validate_command(), run.spec), os.path.join(run.folder, "validate_runner.log"), **launch)
+    process_pool.launch(expand(run.validate_command(), run.spec), os.path.join(run.folder, "validate_runner.log"), **launch)
     return validation_state(run)
 
 
@@ -249,7 +249,7 @@ def run_step(spec, step, configurations, workers=1, log=print, poll_seconds=POLL
         return run.name, (state, validated)
     pending = [r for r in runs if train_state(r) not in (DONE, STOPPED_EARLY) or (train_state(r) == DONE and validation_state(r) != DONE)]
     log(f"{spec['environment'].name} {spec['name']} {step}: {len(runs)} runs, {len(pending)} with something to do")
-    return dict(runner.in_pool(pending, go, workers))
+    return dict(process_pool.in_pool(pending, go, workers))
 
 
 def collect(spec, step, configurations):

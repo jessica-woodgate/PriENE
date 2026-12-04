@@ -14,7 +14,7 @@ import os
 import yaml
 from .. import engine
 from ... import training_config as tc
-from ...runs import seeds
+from ...run_interface import seeds
 
 SweepError = engine.SweepError
 KEYS = {"environment", "name", "search", "seeds", "validation_base_seed", "workers", "output_root"}

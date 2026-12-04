@@ -2,8 +2,8 @@
 import pytest
 import yaml
 
-from src.runs import seeds
-from src.runs.config import RunConfig, ScenarioConfig, SeedConfig, SocietyConfig
+from src.run_interface import seeds
+from src.run_interface.config import RunConfig, ScenarioConfig, SeedConfig, SocietyConfig
 
 
 # --- RunConfig ---
@@ -51,8 +51,8 @@ def test_the_tools_reserved_sets_come_from_the_registry_unchanged():
 
 # --- the scenario registry ---
 
-from src.runs import scenarios
-from src.runs.scenarios.fields import Field
+from src.run_interface import scenarios
+from src.run_interface.scenarios.fields import Field
 
 
 def test_every_scenario_is_registered_with_run_pys_values():

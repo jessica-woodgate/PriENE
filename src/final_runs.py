@@ -53,8 +53,8 @@ import time
 import zipfile
 import yaml
 from . import freezing
-from . import runner
-from .runs import seeds
+from . import process_pool
+from .run_interface import seeds
 from . import training_config as tc
 from .convergence import CONVERGENCE_PREFIX, training_finished
 from .freezing import CODE_PATHS, sha256  # noqa: F401 (CODE_PATHS: the code a frozen experiment refuses changes to)
@@ -363,13 +363,13 @@ def run_state(folder, run):
 
 
 class Launcher:
-    """Runs a run's command as a process of its own (src/runner.py, which passes a stop signal, SIGTERM or SIGUSR1, on to it)"""
+    """Runs a run's command as a process of its own (src/process_pool.py, which passes a stop signal, SIGTERM or SIGUSR1, on to it)"""
     @property
     def stopping(self):
-        return runner.stopping()
+        return process_pool.stopping()
 
     def __call__(self, folder, run, log_path):
-        code = runner.launch(expand(run["command"], folder), log_path)
+        code = process_pool.launch(expand(run["command"], folder), log_path)
         state = read_status(os.path.join(folder, run["id"]))
         if code not in (0, STOPPED_EXIT_CODE) and state not in ["failed", "stopped"]:
             state = "failed"
@@ -380,7 +380,7 @@ def runner_log(folder, run):
     return os.path.join(folder, "jobs", "runner_logs", run["id"].replace("/", "__") + ".log")
 
 
-keep_failed_log = runner.keep_failed_log
+keep_failed_log = process_pool.keep_failed_log
 
 
 def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, launch=None, log=print, repo=REPO):
@@ -393,7 +393,7 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
     folder = experiment["folder"]
     launch = launch or Launcher()
     if isinstance(launch, Launcher):
-        runner.forward_stop_signals()
+        process_pool.forward_stop_signals()
     runs = manifest["runs"]
     if only:
         unknown = set(only) - {r["id"] for r in runs}
@@ -435,7 +435,7 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
                         break
                 else:
                     raise FinalRunError("testing waits for training to be verified: run --verify first")
-        for r, state in runner.in_pool(ready, go, max_workers):
+        for r, state in process_pool.in_pool(ready, go, max_workers):
             outcomes[r["id"]] = state
             log(f"{r['id']}: {state}")
         if mode == "train" and any(not s.startswith("complete") for s in outcomes.values()):

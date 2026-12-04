@@ -6,7 +6,7 @@ sweeps) and passed down. Frozen, compared by value, and written to and read from
               society=SocietyConfig(mix="heterogeneous", agent_types="maximin", num_agents=6, layout="separate"),
               seeds=SeedConfig(training=7))
 
-A scenario's own fields (ScenarioConfig.fields) are declared by its registry entry (src/runs/scenarios/), which also gives the values
+A scenario's own fields (ScenarioConfig.fields) are declared by its registry entry (src/run_interface/scenarios/), which also gives the values
 derived from them (grid size, berries, regrowth delays, the commons' defaults).
 """
 from dataclasses import asdict, dataclass, field, fields as dataclass_fields, replace

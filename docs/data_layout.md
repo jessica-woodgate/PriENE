@@ -13,7 +13,7 @@ None of them is in git except the archive.
 
 Rules:
 - An experiment's `name` is `<purpose>_<environment>`; its folder is `runs/<name>/`. A run's own folder is named from its condition
-  (`src/runs/naming.py`), which starts with its scenario.
+  (`src/run_interface/naming.py`), which starts with its scenario.
 - Nothing else is written outside these folders (a preflight writes into `runs/<name>_preflight/`).
 - `data/reward_checks/logs/` is left from the removed scripted-policy check (docs/reward_checks.md); `runs/sweeps/`,
   `runs/harvest_sweep_timing/` and `runs/harvest_*.log` are left from harvest's removed sweep steps (docs/harvest_sweep.md). They can be

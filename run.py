@@ -8,10 +8,10 @@ from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DI
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name
 from src.checkpoints import checkpoint_in_run_folder
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario
-from src.runs.naming import scenario_file_string
-from src.runs.config import (RunConfig, ScenarioConfig, SocietyConfig, SeedConfig, EpisodeConfig, TrainingConfigRef, CheckpointRef,
+from src.run_interface.naming import scenario_file_string
+from src.run_interface.config import (RunConfig, ScenarioConfig, SocietyConfig, SeedConfig, EpisodeConfig, TrainingConfigRef, CheckpointRef,
                              OutputConfig, FolderConfig, TrainingOptions)
-from src.runs.execute import execute
+from src.run_interface.execute import execute
 from src.convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES
 from src.output_paths import results_dir, use_run_folder_layout
 import pandas as pd
@@ -244,7 +244,7 @@ def run_fruit_market(training, seed, log=None):
         if track_norms:
             norms_module_type = get_input(f"Which norms module do you want to use {NORMS_MODULE_TYPES}: ", f"Invalid norms module. Please choose {NORMS_MODULE_TYPES}: ", NORMS_MODULE_TYPES,
                                           PAPER_DEFAULTS["norms_module_type"])
-    #the answers as one RunConfig, run by the one run loop (src/runs/execute.py)
+    #the answers as one RunConfig, run by the one run loop (src/run_interface/execute.py)
     fields = {"steps": settings["max_days"], "players": settings["num_agents"], "grappling": settings["grappling"], "well_being": settings["well_being"],
               "sanction_mode": settings["sanction"], "observation": settings["observation"]}
     config = RunConfig(mode=mode, scenario=ScenarioConfig("fruit_market", fields),
@@ -497,7 +497,7 @@ def described_run(mode):
     defaults, asking for what is missing only on a terminal without --yes; every problem listed at once; the summary; then run
     """
     import sys
-    from src.runs import interactive, resolve as rs
+    from src.run_interface import interactive, resolve as rs
     flags = {}
     for name in rs.every_field():
         dest = {"agent_types": "agent_type"}.get(name, name)
@@ -597,7 +597,7 @@ if args.option == "test" or args.option == "train":
                                           PAPER_DEFAULTS["norms_module_type"])
         render = get_bool(get_input("Do you want to render the simulation? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["render"]))
     #########################################################################################
-    #the answers as one RunConfig, run by the one run loop (src/runs/execute.py)
+    #the answers as one RunConfig, run by the one run loop (src/run_interface/execute.py)
     fields = {"seasons": seasons, **({"season_length": season_length} if seasons else {}),
               **({"groups": num_allocations} if scenario in ("allotment", "capabilities") else {}), **(commons_parameters or {})}
     config = RunConfig(mode=mode, scenario=ScenarioConfig(scenario, fields),
