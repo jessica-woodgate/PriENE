@@ -8,7 +8,7 @@ from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DI
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name
 from src.checkpoints import checkpoint_in_run_folder
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario
-from src.run_naming import scenario_file_string
+from src.runs.naming import scenario_file_string
 from src.runs.config import (RunConfig, ScenarioConfig, SocietyConfig, SeedConfig, EpisodeConfig, TrainingConfigRef, CheckpointRef,
                              OutputConfig, FolderConfig, TrainingOptions)
 from src.runs.execute import execute

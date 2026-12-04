@@ -44,7 +44,7 @@ from dataclasses import dataclass
 import yaml
 from . import runner
 from .runs import seeds
-from .run_naming import harvest_condition
+from .runs.naming import harvest_condition
 from .run_record import run_folder, read_status
 from . import training_config as tc
 from .convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES, training_finished

@@ -5,8 +5,8 @@ in checkpoint names against _seasons and len<length> in conditions, regrow<delay
 for the commons), are kept, so every existing checkpoint, run folder and output is found again.
 
 The functions taking settings (scenario_file_string, harvest_condition, training_checkpoint_name, fruit_market_checkpoint_name,
-output_file_string, fruit_market_file_string) are the ones run.py, src/run_naming.py and src/checkpoints.py had; they now live here
-alone, and those modules import them.
+output_file_string, fruit_market_file_string) are the ones run.py, the former src/run_naming.py and src/checkpoints.py had; they now
+live here alone (src/checkpoints.py imports them).
 """
 import functools
 import os
@@ -15,7 +15,7 @@ FRUIT_MARKET_STEPS = 1000
 FRUIT_MARKET_PLAYERS = 16
 
 
-# --- names from settings (run.py's, src/run_naming.py's and src/checkpoints.py's, unchanged) ---
+# --- names from settings (run.py's, the former src/run_naming.py's and src/checkpoints.py's, unchanged) ---
 
 def scenario_file_string(scenario, seasons, allotment_regrowth_delays=None, mixed_allotments="split", society_mix="homogeneous"):
     """

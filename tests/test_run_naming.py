@@ -131,7 +131,5 @@ def test_fruit_market_names_are_todays():
 
 def test_the_old_naming_functions_are_the_naming_modules():
     import src.checkpoints as checkpoints
-    import src.run_naming as run_naming
     assert checkpoints.training_checkpoint_name is naming.training_checkpoint_name
     assert checkpoints.fruit_market_checkpoint_name is naming.fruit_market_checkpoint_name
-    assert run_naming.harvest_condition is naming.harvest_condition and run_naming.scenario_file_string is naming.scenario_file_string

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tests.conftest import make_scenario_model
 from src.checkpoints import training_checkpoint_name, prepare_training_checkpoints, recorded_settings
-from src.run_naming import scenario_file_string, harvest_condition
+from src.runs.naming import scenario_file_string, harvest_condition
 
 def thrower_and_others(model):
     agents = {a.unique_id: a for a in model.get_living_agents()}
