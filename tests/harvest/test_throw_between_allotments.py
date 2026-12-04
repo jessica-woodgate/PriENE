@@ -3,11 +3,14 @@ Throwing berries between allotments: allotment agents can always throw berries t
 no option to throw only within one); allotment runs are named "throwbetween", apart from runs made when they could only throw within one,
 and their checkpoints' settings record it.
 """
+import os
 import subprocess
 import sys
 from tests.conftest import make_scenario_model
 from src.checkpoints import training_checkpoint_name, prepare_training_checkpoints, recorded_settings
 from src.run_interface.naming import scenario_file_string, harvest_condition
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def thrower_and_others(model):
     agents = {a.unique_id: a for a in model.get_living_agents()}
@@ -46,6 +49,6 @@ def test_recorded_settings_say_whether_agents_could_throw_between_allotments(tmp
 
 def test_throwing_between_allotments_is_not_a_flag():
     for value in ["y", "n"]:
-        result = subprocess.run([sys.executable, "run.py", "test", "--throw-between-allotments", value], capture_output=True, text=True,
+        result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "test", "--throw-between-allotments", value], capture_output=True, text=True,
                                 timeout=300)
         assert result.returncode != 0 and "is not an option" in result.stderr

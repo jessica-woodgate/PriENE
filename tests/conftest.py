@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from src.harvest.model import HarvestModel
 from src.harvest.scenarios.basic_harvest import BasicHarvest
@@ -19,6 +21,21 @@ AGENT_TYPES = [
 ]
 
 SCENARIOS = ["basic", "colours", "allotment", "capabilities"]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def session_folder(tmp_path_factory):
+    """The session runs in a temporary folder, so fixtures shared by a module's tests (which run before in_own_folder) write there too"""
+    cwd = os.getcwd()
+    os.chdir(tmp_path_factory.mktemp("session"))
+    yield
+    os.chdir(cwd)
+
+
+@pytest.fixture(autouse=True)
+def in_own_folder(tmp_path, monkeypatch):
+    """Every test runs in a temporary folder of its own, so nothing it writes to a relative path (data/, runs/, reports/) is in the project"""
+    monkeypatch.chdir(tmp_path)
 
 
 @pytest.fixture(autouse=True)
