@@ -435,7 +435,7 @@ fruit_market: Melting Pot's Fruit Market (needs requirements-fruit-market.txt)
 | `src/final_runs.py` | builds flag lists with `{python}` and the other placeholders | the same from `RunConfig`s; a frozen manifest (`final_harvest`) keeps its commands as frozen, and its runs keep working because the old flags still do |
 | `src/sweep/engine/` | plug-ins give `train_flags`/`validate_flags` | plug-ins give a base `RunConfig`; `Run.train_command` is its YAML plus `--yes` |
 | `src/sweep/harvest.py` (S, B) | through the experiment runner | unchanged on top of it |
-| `src/sweep/spec.py`, `runner.py` (the old tool) | pipe typed answers (`scenario_answers`) | pipe the same answers to `--legacy-prompts` (§5), or converted to flags; Fruit Market's pilots stay readable |
+| `src/sweep/spec.py`, `runner.py` (the old tool) | pipe typed answers (`scenario_answers`) | removed with Fruit Market's pilots (4 Dec 2026) |
 | `src/sweep/environments/*` | their own settings and flags | their settings as `RunConfig` fields, checked by the registry |
 | seeds | `final_runs.SEEDS`/`TUNING_SEEDS`, `engine.spec.RESERVED_*`, `harvest.RESERVED_*`, `experiments.DEFAULTS` | all from `configs/seeds.yaml` |
 

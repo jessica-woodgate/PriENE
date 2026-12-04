@@ -1,5 +1,10 @@
 # Fruit Market parameter sweep: design
 
+> **Superseded (4 Dec 2026).** The sweep tool this describes (`src/sweep/spec.py`, `runner.py`, `run.py`, `summarise.py`), its sweep
+> files (`configs/sweeps/fruit_market_*.yaml`) and the pilots' results (`sweeps/fruit_market/pilot_A`, `pilot_B`) were removed. Fruit
+> Market is swept by the learning-parameter sweep (`python run.py sweep --fruitmarket`, `docs/learning_sweep.md` §4.2). This document is
+> kept for its parameter ranges and the reasoning behind them.
+
 Stage 1 of the sweep: what to sweep, how, how the winners are chosen, and what it costs. **No code has been changed.** The infrastructure (stage 2) and the pilot (stage 3) follow only after you approve this.
 
 **Read for this:**

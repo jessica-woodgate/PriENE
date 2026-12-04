@@ -15,7 +15,7 @@ from src import training_config as tc
 from src.run_record import write_status, read_status
 from src.sweep import harvest as hs
 from src.sweep import harvest_summary as summary
-from src.sweep.spec import SweepError
+from src.sweep.engine import SweepError
 
 REPO = hs.REPO
 BASE = "configs/training/suggested_s1_penalty10.yaml"

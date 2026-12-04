@@ -144,7 +144,7 @@ You'll decide after step A. Step A's parameters are fixed.
   tune.
 
 ### 2.4 Early stopping (fixed now)
-Checked from the run's episode report (as `src/sweep/runner.py` does) at **episode E + 500**: 500 greedy episodes after ε reaches its
+Checked from the run's episode report (as the earlier sweep tool's runner did) at **episode E + 500**: 500 greedy episodes after ε reaches its
 floor. A run is stopped, kept and marked `stopped_early` if, over episodes E+301 to E+500:
 - mean `deceased` is **2.5 or more** of 4 agents (today's configuration is at 0.7–0.9 by then, and was 2.8 at episode 1,000 while still
   exploring with ε = 0.37); or
@@ -161,7 +161,7 @@ E) can still overtake.
 ## 3. Selection rules (fixed before running)
 
 ### 3.1 Metrics on the validation episodes
-For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/analysis/multiseed_analysis.py`
+For each run, over its 500 validation episodes (from each agent's last row in the episode, as `src/data_handling/multiseed_analysis.py`
 computes them):
 - **M4, total well-being:** the society's total berries, held plus eaten.
 - **M5, robustness:** the mean number of days the agents live.
@@ -307,7 +307,7 @@ Seeds stay at 3 in every case.
 
 ## 5. The tooling (stage 2)
 
-`src/sweep/harvest.py` and `src/sweep/harvest_summary.py`. They reuse `src/sweep/spec.py`'s searches, which now include
+`src/sweep/harvest.py` and `src/sweep/harvest_summary.py`. They reuse the sweep engine's searches (`src/sweep/engine/sampling.py`), which now include
 `latin_hypercube`, and the experiment runner's commands (`src/experiments.py`). Tests are in `tests/test_harvest_sweep.py`.
 
 | Command (`python -m src.sweep.harvest …`) | What it does |

@@ -91,28 +91,6 @@ def test_existing_harvest_rankings_are_reproduced(step):
             assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
 
 
-@pytest.mark.parametrize("pilot", ["pilot_A", "pilot_B"])
-def test_fruit_market_pilot_rankings_are_reproduced_through_the_engines_rule_set(pilot):
-    from src.sweep import spec as fm_spec, summarise
-    saved_path = os.path.join(REPO, "sweeps", "fruit_market", pilot, "ranking.csv")
-    if not os.path.exists(saved_path):
-        pytest.skip(f"needs Fruit Market's {pilot} results (sweeps/fruit_market/{pilot})")
-    import pandas as pd
-    sweep = fm_spec.load(os.path.join(REPO, "configs", "sweeps", f"fruit_market_{pilot}.yaml"))
-    results, _ = summarise.collect(sweep)
-    rule = (sweep.selection or {}).get("rule", "step_a")
-    if rule != "step_a":
-        pytest.skip(f"{pilot} uses rule {rule} (Fruit Market's step B), which isn't the engine's")
-    ranking = summarise.rank_step_a(sweep, results)
-    saved = pd.read_csv(saved_path)
-    assert list(ranking["config_id"]) == list(saved["config_id"])
-    for column in saved.columns:
-        if pd.api.types.is_numeric_dtype(saved[column]) and saved[column].dtype != bool:
-            assert np.allclose(pd.to_numeric(ranking[column], errors="coerce"), saved[column], rtol=1e-9, equal_nan=True), column
-        else:
-            assert list(ranking[column].fillna("").astype(str)) == list(saved[column].fillna("").astype(str)), column
-
-
 def test_refining_harvest_a1s_winner_through_the_shared_rule_gives_a2s_configurations(tmp_path):
     from src.sweep import harvest as hs
     a1 = hs.load(os.path.join(REPO, "configs", "sweeps", "harvest_A1.yaml"))

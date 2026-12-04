@@ -28,7 +28,7 @@ A sweep file:
     convergence_max_episodes: 10000    # training trains until converged (src/convergence.py), up to this episode
     checkpoint_every: 10
     num_threads: 1
-    search: {method: latin_hypercube, configurations: 16, sampling_seed: 0, include_base: true}   # or random, grid, list (src/sweep/spec.py)
+    search: {method: latin_hypercube, configurations: 16, sampling_seed: 0, include_base: true}   # or random, grid, list (src/sweep/engine/sampling.py)
     parameters:                        # training parameters (src/training_config.py), and exploration_episodes
       learning_rate: {log_uniform: [3.0e-5, 3.0e-3]}
       exploration_episodes: [1000, 2000, 4606]   # episodes for epsilon to reach its floor: sets epsilon_decay
@@ -62,8 +62,8 @@ from .. import training_config as tc
 from ..runs import seeds as seed_registry
 from ..convergence import training_finished
 from ..run_record import find_report, read_status, write_status
-from .spec import SweepError, _expand
-from .engine import exploration
+from .engine import SweepError, exploration
+from .engine.sampling import expand as _expand
 from .engine import refine as refinement
 
 REPO = tc.REPO

@@ -180,7 +180,8 @@ class Environment:
 
 **What stays:** harvest steps S and B (`harvest.py` and `harvest_summary.py` keep their S and B code), calling the engine's runner,
 metrics and summaries instead of their own copies. `python -m src.sweep.harvest …` and `python -m src.sweep.run …` keep working: the
-step A paths call the engine, and the generic module paths are aliases that print a deprecation line.
+step A paths call the engine, and the generic module paths are aliases that print a deprecation line. (4 Dec 2026: the earlier tool,
+`python -m src.sweep.run …`, and Fruit Market's pilots were removed.)
 
 **Risk:**
 - Harvest's existing A1/A2/S/B summaries must come out the same: the regression check (§7) guards this.
@@ -604,7 +605,7 @@ resumed or summarised there. The earlier sweeps stay where they were: harvest's 
 **Verified:**
 - **Harvest:** A1 and A2 re-rank through the engine exactly as saved (order, columns, scores to 10⁻⁹); B's and S's orders as saved;
   A1's configurations sampled exactly; A2's configurations refined exactly.
-- **Fruit Market:** `pilot_A` re-ranks through the engine's rule set as saved.
+- **Fruit Market:** `pilot_A` re-ranks through the engine's rule set as saved. (That regression was removed with the pilots, 4 Dec 2026.)
 - **Smoke runs:** harvest's end to end in 3 min 14 s; Fruit Market's, through Melting Pot, in 8 min 30 s.
 
 **Random policy's reward:**
