@@ -3,24 +3,26 @@
 Written 3 Dec 2026; §1 and the commands updated 4 Dec 2026. Every paused run resumes from its own checkpoint: relaunching its command
 continues it.
 
-## 1. Final harvest experiment (`configs/training/final_harvest.yaml`, `runs/final_harvest/`)
+## 1. Final harvest experiment (`configs/experiments/harvest_final.yaml`, `runs/harvest/harvest_final/`)
 
 The first attempt (frozen at 189ca6e2 on 3 Dec) was deleted. The experiment was frozen afresh at **24c34888** (3 Dec, 21:38) and
 trained until 4 Dec, about 10:00, when it was paused (SIGTERM: each run saved a checkpoint at the end of its episode) for the
-restructure into `src/harvest/` and `src/fruit_market/`, and again later on 4 Dec for the removal of the scripted-policy check and
-harvest's earlier sweep steps. Neither changed results (every reference output hash unchanged), so each time the experiment was
-refrozen at the new commit (`--refreeze`, docs/final_training.md §2), keeping every run. State at the second pause:
+restructure into `src/harvest/` and `src/fruit_market/`; again later on 4 Dec for the removal of the scripted-policy check and
+harvest's earlier sweep steps; and a third time for the data layout (docs/data_layout.md), when it was renamed harvest_final and moved
+from `runs/final_harvest/` (`--relocate`). None of these changed results (every reference output file's content unchanged), so each
+time the experiment was refrozen at the new commit (`--refreeze`, docs/final_training.md §2), keeping every run. State at the third
+pause:
 
 | Runs | State |
 |---|---|
 | baseline, utilitarian, maximin, egalitarian (seeds 1–5); average 1, 2, 3, 5; majoritarian 1, 4 | complete (26) |
-| average 4, majoritarian 2, 3, 5, optimist 1, 2, 3, 4 | `stopped`, to continue from their checkpoints: episodes 9,694, 8,159, 7,095, 4,200, 3,495, 2,179, 1,879, 1,696 |
+| average 4, majoritarian 2, 3, 5, optimist 1, 2, 3, 4 | `stopped`, to continue from their checkpoints: episodes 9,833, 8,301, 7,241, 4,334, 3,637, 2,333, 2,048, 1,884 |
 | optimist 5, veto 1–5 | not started |
 | 320 test runs | not started (once training is verified; every scenario without seasons first, then with) |
 
-**To resume:** `caffeinate -ims python run.py experiments configs/training/final_harvest.yaml --max-workers 8 >> runs/final_harvest/jobs/runner.log 2>&1`
-(`--status` writes `runs/final_harvest/status.md`; see docs/final_training.md). The freeze refuses any other code, so the code mustn't
-change while it runs.
+**To resume:** `caffeinate -ims python run.py experiments configs/experiments/harvest_final.yaml --max-workers 8 >> runs/harvest/harvest_final/jobs/runner.log 2>&1`
+(`--status` writes `runs/harvest/harvest_final/status.md`; see docs/final_training.md). The freeze refuses any other code, so the code
+mustn't change while it runs.
 
 ## 2. Harvest sweep step S, wave 1 (removed)
 
