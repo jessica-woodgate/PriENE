@@ -3,7 +3,7 @@ The learning-parameter sweep's pipeline (docs/learning_sweep.md): A1 (a Latin hy
 then A2 (made from A1's winner), then the chosen learning parameters written to configs/training/<environment>_learning.yaml. The same
 for every environment; its plug-in (src/sweep/environments/) gives the rest.
 
-Folders (relative to the sweep folder, sweeps/<environment>/<name>/):
+Folders (relative to the sweep folder, runs/<environment>/<environment>_sweep_<name>/):
     manifest.json, sweep.yaml, plugin_data.json, pipeline_state.json, summary.md, jobs/
     <step>/configurations.json            the step's configurations (written before anything runs)
     <step>/config_<id>/training_config.yaml

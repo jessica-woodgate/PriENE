@@ -25,7 +25,7 @@ from src.run_record import find_report
 from src.sweep.environments.base import Environment
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "fruit_market.json")
-ENVIRONMENT_CHECK = os.path.join("sweeps", "fruit_market", "environment_check", "environment_check.csv")
+ENVIRONMENT_CHECK = os.path.join("runs", "fruit_market", "fruit_market_environment_check", "environment_check.csv")
 EARLY_WINDOW = 20
 
 

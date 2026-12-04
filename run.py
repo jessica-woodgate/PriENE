@@ -388,7 +388,7 @@ sweep.add_argument("--write-final", action="store_true", help="Write the chosen 
 sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig, as runs/configs/ keeps them); sweep "
                                                    "--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
 sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")
-sweep.add_argument("--smoke", action="store_true", help="The whole pipeline with tiny budgets, in sweeps/<environment>/smoke/")
+sweep.add_argument("--smoke", action="store_true", help="The whole pipeline with tiny budgets, in runs/<environment>/<environment>_sweep_smoke/")
 sweep.add_argument("--measure-random", action="store_true", help="Measure the random policy's reward for the plug-in's data file")
 sweep.add_argument("--run", default=None, help="One run, e.g. A1/config_c03/seed_201 (as the job scripts run them)")
 sweep.add_argument("--allow-changed", action="store_true", help="Go on with code or files changed since the sweep was frozen (recorded)")

@@ -4,7 +4,7 @@ the seeds. Everything else comes from the environment's plug-in (src/sweep/envir
 budget. The file can't change rewards, the sanction, any scenario parameter, or the society type.
 
     environment: harvest
-    name: learning                   # the sweep's folder: sweeps/<environment>/<name>/
+    name: learning                   # the sweep's folder: runs/<environment>/<environment>_sweep_<name>/
     search: {method: latin_hypercube, configurations: 16, sampling_seed: 0}
     seeds: [201, 202, 203]
     validation_base_seed: 3000
@@ -23,7 +23,7 @@ KEYS = {"environment", "name", "search", "seeds", "validation_base_seed", "worke
 RESERVED_TRAINING_SEEDS = seeds.reserved_training(excluding=("sweeps",))
 RESERVED_TEST_SEEDS = seeds.reserved_test(excluding=("sweep_validation",))
 DEFAULTS = {"name": "learning", "search": {"method": "latin_hypercube", "configurations": 16, "sampling_seed": 0},
-            "seeds": [201, 202, 203], "validation_base_seed": 3000, "output_root": "sweeps"}
+            "seeds": [201, 202, 203], "validation_base_seed": 3000, "output_root": "runs"}
 #what a learning-parameter sweep may never set
 REFUSED = set(tc.REWARD_PARAMETERS) | set(tc.SANCTION_PARAMETERS) | set(tc.SCENARIO_PARAMETERS) | {"societies", "society", "agent_type",
                                                                                                     "agent_types", "society_mix"}
@@ -67,6 +67,8 @@ def load(path):
     if spec["search"]["method"] not in ("latin_hypercube", "random", "list", "grid"):
         raise SweepError(f"{path}: unknown search method {spec['search']['method']}")
     root = spec["output_root"]
-    spec["folder"] = os.path.join(root if os.path.isabs(root) else os.path.join(tc.REPO, root), raw["environment"], spec["name"])
+    #runs/<environment>/<environment>_sweep_<name>/, beside the environment's experiments (docs/data_layout.md)
+    spec["folder"] = os.path.join(root if os.path.isabs(root) else os.path.join(tc.REPO, root), raw["environment"],
+                                  f"{raw['environment']}_sweep_{spec['name']}")
     spec["environment"] = ENVIRONMENTS[raw["environment"]]
     return spec

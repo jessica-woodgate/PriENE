@@ -19,7 +19,7 @@ harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harv
 | Retired (kept readable) | The stdin-prompt runner (`runner.py`, `run.py`) and Fruit Market's training-based selection (`summarise.py`). Their commands become aliases, and their results stay readable. |
 | Training configs | `TrainingConfig` is split into learning parameters, rewards and sanction. A composed config is `<env>_learning.yaml` + a rewards file + a sanction file. Every existing file still loads to an identical config (§3.1). |
 | Commands | `python run.py sweep --harvest|--fruitmarket [--step A1|A2] [--workers N] [--dry-run] [--status] [--summarise] [--list] [--write-final [--config L]] [--smoke]` (§5). |
-| Storage | `sweeps/<env>/<sweep>/<step>/config_<id>/seed_<s>/{train,validate}/` (§6). Existing results (`runs/sweeps/harvest/`, `sweeps/fruit_market/pilot_*`) are not touched. |
+| Storage | `runs/<env>/<env>_sweep_<sweep>/<step>/config_<id>/seed_<s>/{train,validate}/` (§6; `sweeps/<env>/<sweep>/` until 4 Dec 2026, when the earlier sweeps' results were deleted). |
 | Effort | About 13 commits, about 4–6 days of work, plus the pilot (§8). |
 | **Decisions needed** | §9: the stale reference hashes; how stage 2 can commit while the frozen final runs are queued; Fruit Market's budget and early-stopping episode; Fruit Market's validation length. |
 
@@ -264,7 +264,7 @@ the generic modules retired. Each step leaves everything working (§8).
 | Reported | fruit eaten, trades (the approved "never trades" flag is reported, not ranked), grappling share, mean stamina |
 | Degenerate | one action > 80% (the approved Fruit Market threshold, stricter than the shared 95%); grappling (hold, shove, pull) > 50% of actions; diverged |
 | Early-stopping failure | at the check episode (§9.3), the last 20 episodes' substrate reward below the random policy's; NaN loss |
-| Random policy | already measured: the environment check's random policy (`sweeps/fruit_market/environment_check/`), copied with its source into `environments/data/fruit_market.json` |
+| Random policy | already measured: the environment check's random policy (`runs/fruit_market/fruit_market_environment_check/`), copied with its source into `src/fruit_market/sweep/data/fruit_market.json` |
 
 ### 4.3 Clean-up (later) and the dummy
 
@@ -302,7 +302,7 @@ python run.py sweep --harvest --measure-random # the plug-in's random-policy dat
 ### 6.1 Layout
 
 ```
-sweeps/<env>/<sweep>/
+runs/<env>/<env>_sweep_<sweep>/
   summary.md                    pipeline summary: each step's winner, the final choice, links
   pipeline_state.json
   manifest.json                 frozen: commit, sweep file hash, plug-in data hash, versions, machine (§6.2)
@@ -318,12 +318,10 @@ sweeps/<env>/<sweep>/
   jobs/                         job scripts and their logs
 ```
 
-- **Paths:** everything in the metadata is relative to `sweeps/<env>/<sweep>/`. Commands use `{python}`, `{repo}` and `{sweep}`, as
+- **Paths:** everything in the metadata is relative to `runs/<env>/<env>_sweep_<sweep>/`. Commands use `{python}`, `{repo}` and `{sweep}`, as
   the final runs' manifest does, so a sweep folder can be copied between machines and resumed or summarised there.
 - **Each run.json** records the commit, package versions, hostname, CPU and architecture (`run_record`, unchanged).
-- **Git:** `sweeps/` is already ignored by git.
-- **No collision with existing results:** the existing Fruit Market pilots live at `sweeps/fruit_market/pilot_A/` and `pilot_B/`, a
-  different `<sweep>` level from `sweeps/fruit_market/learning/`. Harvest's old sweeps are under `runs/sweeps/harvest/`.
+- **Git:** `runs/` is ignored by git.
 
 ### 6.2 Freezing
 
@@ -483,7 +481,7 @@ The same commands for every environment, here harvest (`--fruitmarket` for Fruit
    compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --fruitmarket --measure-random`. (Harvest's
    was measured by the scripted-policy check, removed on 4 Dec 2026: its value stays in `src/harvest/sweep/data/harvest.json`, and new
    rewards would need it measured another way.)
-2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `sweeps/harvest/smoke/`:
+2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `runs/harvest/harvest_sweep_smoke/`:
    - 3 configurations × 2 seeds, 30 episodes each, 5 validation episodes;
    - then A2 and write-final.
    - Fruit Market's uses 20-step episodes of 4 players.
@@ -539,9 +537,8 @@ What to check in each step's `summary.md`:
 
 ### 11.3 Where everything is
 
-§6.1. Each sweep is in `sweeps/<environment>/<name>/`, and its paths are relative, so the folder can be copied between machines and
-resumed or summarised there. The earlier sweeps stay where they were: harvest's in `runs/sweeps/harvest/`, Fruit Market's pilots in
-`sweeps/fruit_market/pilot_*`.
+§6.1. Each sweep is in `runs/<environment>/<environment>_sweep_<name>/`, and its paths are relative, so the folder can be copied between
+machines and resumed or summarised there.
 
 ---
 

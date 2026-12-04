@@ -25,7 +25,7 @@ change while it runs.
 ## 2. Harvest sweep step S, wave 1 (removed)
 
 Harvest's earlier sweep steps (A1 to S) were removed on 4 Dec 2026 (docs/harvest_sweep.md); wave 1 of step S was never finished and can't
-be resumed. Its results (`runs/sweeps/harvest/`) are left on disk, to be deleted.
+be resumed. Its results were deleted.
 
 ## 3. Still running (not paused)
 

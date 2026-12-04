@@ -1,6 +1,6 @@
 """
 The environment check (docs/fruit_market_sweep.md §2): scripted policies in the original substrate, through the adapter.
-    python -m src.fruit_market.check_environment [--episodes 5] [--seed 1] [--out sweeps/fruit_market/environment_check]
+    python -m src.fruit_market.check_environment [--episodes 5] [--seed 1] [--out runs/fruit_market/fruit_market_environment_check]
 Writes environment_check.csv (one row per policy and episode) and environment_check.md (means and sds per policy) in --out, and prints
 whether the trader did better than autarky (if not, check the adapter before tuning anything).
 """
@@ -19,7 +19,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run scripted policies in Fruit Market")
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--out", default=os.path.join(REPO, "sweeps", "fruit_market", "environment_check"))
+    parser.add_argument("--out", default=os.path.join(REPO, "runs", "fruit_market", "fruit_market_environment_check"))
     args = parser.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     os.chdir(args.out)

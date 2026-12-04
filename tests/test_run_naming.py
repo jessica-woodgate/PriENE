@@ -1,5 +1,5 @@
 """
-Names from a RunConfig (src/run_interface/naming.py) are today's, for every existing condition: every run folder's run.json in runs/ and sweeps/
+Names from a RunConfig (src/run_interface/naming.py) are today's, for every existing condition: every run folder's run.json in runs/ (sweeps' included)/
 (its folder, its reports and its checkpoint), and every reference-output run's files (tests/reference_data/hashes.json).
 """
 import glob
@@ -18,7 +18,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def run_records():
     paths = [p for p in glob.glob(os.path.join(REPO, "runs", "**", "run.json"), recursive=True) if "/to_remove/" not in p]
-    paths += glob.glob(os.path.join(REPO, "sweeps", "**", "run.json"), recursive=True)
     found = []
     for path in sorted(paths):
         with open(path) as file:
@@ -38,11 +37,16 @@ def retired(record):
 def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are():
     found = run_records()
     if not found:
-        pytest.skip("needs runs in runs/ or sweeps/")
-    checked, mismatched = {"folder": 0, "report": 0, "checkpoint": 0}, []
+        pytest.skip("needs runs in runs/")
+    checked, mismatched, moved = {"folder": 0, "report": 0, "checkpoint": 0}, [], []
     for path, record in found:
         folder, c = os.path.dirname(path), record["configuration"]
         config, agent = records.from_record(record), c.get("agent_type") or c.get("society")
+        if config.training.path and not os.path.exists(config.training.path):
+            #its training config was in a folder since moved (the sweeps' were in sweeps/ until 4 Dec 2026), as its record says: its names
+            #can't be remade from it
+            moved.append(path)
+            continue
         config_name = naming.config_name(config)
         names = []
         if config.folder.run_folder is None:

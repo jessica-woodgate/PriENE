@@ -9,7 +9,7 @@ python run.py sweep (--harvest | --fruitmarket) [...]: the learning-parameter sw
     python run.py sweep --harvest --summarise         # rewrite each step's summaries
     python run.py sweep --harvest --list              # commands by configuration; jobs/<step>_config_<id>.sh (seeds as srun steps)
     python run.py sweep --harvest --write-final [--config A2:c03] [--force]
-    python run.py sweep --harvest --smoke             # the whole pipeline with tiny budgets, in sweeps/<environment>/smoke/
+    python run.py sweep --harvest --smoke             # the whole pipeline with tiny budgets, in runs/<environment>/<environment>_sweep_smoke/
     python run.py sweep --harvest --measure-random    # the plug-in's random-policy data (before a sweep is frozen)
     python run.py sweep --harvest --run A1/config_c03/seed_201   # one run: its training (with early stopping), then its validation
 The sweep file is configs/sweeps/<environment>_learning.yaml unless --sweep-file gives another.
@@ -134,7 +134,7 @@ def main(args, log=print):
             log(environment.measure_random_policy())
             return 0
         if args.smoke:
-            spec = smoke_spec(environment, os.path.join(tc.REPO, "sweeps", name, "smoke"))
+            spec = smoke_spec(environment, os.path.join(tc.REPO, "runs", name, f"{name}_sweep_smoke"))
             pipeline.run(spec, workers=args.workers or 2, log=log, poll_seconds=2, allow_dirty=True, allow_changed=True)
             log(f"written: {pipeline.write_final(spec, out=os.path.join(spec['folder'], f'{name}_learning.yaml'), force=True)}")
             return 0

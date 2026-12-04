@@ -5,13 +5,8 @@ __pycache__/
 .coverage
 #the reference run's output files (tests/reference_outputs.py compares against hashes.json alone)
 tests/reference_data/outputs/
-#the learning-parameter sweep's runs (python run.py sweep), one folder per environment: sweeps/<environment>/<sweep>/
-/sweeps/
-#experiments' runs (python run.py experiments), one folder per experiment, named <purpose>_<environment>: each run's folder, with its
-#checkpoints and reports
+#everything runs write (docs/data_layout.md): runs/<environment>/<environment>_<purpose>/, experiments, sweeps and single runs alike
 /runs/
-#left from the removed scripted-policy check (docs/reward_checks.md): its step logs
-/data/reward_checks/logs/
 #the archived reward ablation's allotment tests with throwing between allotments: agent reports and emerged norms kept locally (too large
 #to push); their episode reports are kept
 /data/archive/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv
