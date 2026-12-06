@@ -24,8 +24,9 @@ Validates the file, then, once: copies it to `<output_root>/<environment>/<name>
 e.g. `harvest_final`; docs/data_layout.md) and the training config to `training_config.yaml`, with
 their hashes; records the git commit (refusing uncommitted changes to `src/`, `run.py` or `configs/training/` unless `--allow-dirty`,
 which is recorded), the Python and package versions and the machine; and writes `manifest.json` (every run, its folder and its exact
-command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml` or the
-experiment file differ from the frozen ones. A frozen experiment is never edited: a change is a new experiment, with a new name.
+command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml`, the
+experiment file or the package versions (Python, NumPy, TensorFlow, Keras ...) differ from the frozen ones, or, frozen with
+`--allow-dirty`, if the uncommitted code differs from what it was frozen with. A frozen experiment is never edited: a change is a new experiment, with a new name.
 
     python run.py experiments <file> --refreeze "<reason>"
 

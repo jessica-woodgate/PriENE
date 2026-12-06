@@ -339,8 +339,9 @@ runs/<env>/<env>_sweep_<sweep>/
   - samples and writes A1's configurations;
   - records the commit (refusing uncommitted changes to `src/`, `run.py` or `configs/` unless `--allow-dirty`, which is recorded), the
     versions and the machine.
-- **Every later launch** checks the commit and the hashes and refuses on a change, unless `--allow-changed` is given. That is recorded
-  in `manifest.json` with what changed.
+- **Every later launch** checks the commit, the hashes and the package versions (and, frozen with `--allow-dirty`, that the uncommitted
+  code is what it was frozen with) and refuses on a change, unless `--allow-changed` is given. That is recorded in `manifest.json` with
+  what changed.
 - **A2's configurations** are written into the manifest when A2 is generated.
 
 ---

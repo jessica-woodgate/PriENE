@@ -168,6 +168,28 @@ def test_after_freezing_a_changed_file_or_commit_refuses_to_run(tmp_path, change
         fr.run(experiment, repo=repo, launch=lambda *a: pytest.fail("launched"), log=lambda *a: None)
 
 
+def test_after_freezing_other_packages_or_other_uncommitted_code_refuse_to_run(tmp_path, monkeypatch):
+    """The package versions frozen are compared, and with --allow-dirty the uncommitted code frozen (code review B14)"""
+    from src import freezing
+    repo = git_repo(tmp_path)
+    open(os.path.join(repo, "src", "code.py"), "a").write("y = 2\n")
+    experiment = fr.load(experiment_file(tmp_path))
+    manifest = fr.freeze(experiment, allow_dirty=True, repo=repo, log=lambda *a: None)
+    assert set(manifest["dirty_sha256"]) == {"src/code.py"}
+    fr.check_frozen(experiment, repo)
+    #other uncommitted changes than those frozen
+    open(os.path.join(repo, "src", "code.py"), "a").write("z = 3\n")
+    with pytest.raises(fr.FinalRunError, match="uncommitted changes differ"):
+        fr.check_frozen(experiment, repo)
+    open(os.path.join(repo, "src", "code.py"), "w").write("x = 1\ny = 2\n")
+    fr.check_frozen(experiment, repo)
+    #another TensorFlow than the one frozen
+    versions = freezing.package_versions()
+    monkeypatch.setattr(freezing, "package_versions", lambda: {**versions, "tensorflow": "9.9.9"})
+    with pytest.raises(fr.FinalRunError, match="tensorflow is 9.9.9, not the frozen"):
+        fr.check_frozen(experiment, repo)
+
+
 def commit_code(repo, line="y = 2\n"):
     open(os.path.join(repo, "src", "code.py"), "a").write(line)
     subprocess.run(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "more"], check=True)
