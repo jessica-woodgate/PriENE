@@ -247,8 +247,10 @@ def mixed_models(long, max_episodes=None, metrics=MAIN_METRICS):
             contrasts.insert(0, "metric", metric)
             contrasts.insert(0, "test_condition", condition)
             contrasts["converged"] = bool(fit.converged)
-            contrasts["seed_variance"] = float(fit.vcomp[0]) if len(fit.vcomp) > 0 else np.nan
-            contrasts["episode_variance"] = float(fit.vcomp[1]) if len(fit.vcomp) > 1 else np.nan
+            #by name: statsmodels orders the variance components by their names (episode before training_seed)
+            variances = dict(zip(fit.model.exog_vc.names, fit.vcomp))
+            contrasts["seed_variance"] = float(variances.get("training_seed", np.nan))
+            contrasts["episode_variance"] = float(variances.get("episode", np.nan))
             contrasts["residual_variance"] = float(fit.scale)
             tables.append(contrasts)
         except (np.linalg.LinAlgError, ValueError) as error:

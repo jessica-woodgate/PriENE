@@ -113,6 +113,20 @@ def test_the_mixed_model_recovers_the_societies_difference(experiment):
     assert fit.vcomp[0] > 0
 
 
+def test_the_mixed_models_seed_variance_is_the_training_seeds():
+    """mixed_model.csv's seed and episode variances, by name: here seeds vary by sd 5 and episodes hardly at all (code review B1)"""
+    rng = np.random.default_rng(0)
+    rows = []
+    for seed in range(5):
+        seed_effect = rng.normal(0, 5)
+        for society in ["baseline", "utilitarian"]:
+            for episode in range(20):
+                rows.append({"test_condition": "basic", "metric": "m", "society": society, "training_seed": seed, "episode": episode,
+                             "value": seed_effect + rng.normal(0, 0.3) + (1.0 if society == "utilitarian" else 0.0)})
+    table = msa.mixed_models(pd.DataFrame(rows), metrics=None)
+    assert (table["seed_variance"] > 10 * table["episode_variance"]).all()
+
+
 def test_paired_tests_consistency_and_effect_sizes(experiment):
     _, results, _ = experiment
     paired = results["paired"]

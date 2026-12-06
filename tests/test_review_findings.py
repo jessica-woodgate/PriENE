@@ -21,22 +21,6 @@ def review(finding):
 
 # --- analysis (src/data_handling/) ---
 
-@review("B1")
-def test_the_mixed_models_seed_variance_is_the_training_seeds():
-    from src.data_handling.multiseed_analysis import mixed_models
-    rng = np.random.default_rng(0)
-    rows = []
-    for seed in range(5):
-        seed_effect = rng.normal(0, 5)
-        for society in ["baseline", "utilitarian"]:
-            for episode in range(20):
-                rows.append({"test_condition": "basic", "metric": "m", "society": society, "training_seed": seed, "episode": episode,
-                             "value": seed_effect + rng.normal(0, 0.3) + (1.0 if society == "utilitarian" else 0.0)})
-    table = mixed_models(pd.DataFrame(rows), metrics=None)
-    #seeds vary by sd 5, episodes hardly at all
-    assert (table["seed_variance"] > table["episode_variance"]).all()
-
-
 def _test_run(folder, society="baseline", seed=1):
     os.makedirs(os.path.join(folder, "reports"), exist_ok=True)
     with open(os.path.join(folder, "run.json"), "w") as file:
