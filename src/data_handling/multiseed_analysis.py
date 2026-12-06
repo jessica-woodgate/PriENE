@@ -67,6 +67,15 @@ def read_record(run):
         return json.load(file)
 
 
+def run_reports(run, pattern):
+    """A run's reports matching pattern, from the first of its results folders that has any (reports/ in a run folder's own layout)"""
+    for results in results_folders(run):
+        paths = sorted(glob.glob(os.path.join(results, pattern)))
+        if paths:
+            return paths
+    return []
+
+
 def episode_metrics(run):
     """One row per test episode of a run, with every metric"""
     #the first of the run's results folders (reports/ in a run folder's own layout, else data/results/current_run/) that has its reports
@@ -314,7 +323,7 @@ def norms_by_seed(folder):
         if read_status(run) != "complete":
             continue
         config = read_record(run)["configuration"]
-        for path in glob.glob(os.path.join(run, "data", "results", "current_run", "*_emerged_norms.json")):
+        for path in run_reports(run, "*_emerged_norms.json"):
             with open(path) as file:
                 episodes = json.load(file)
             norms = {name for norm_list in episodes.values() for norm in norm_list for name in norm}
@@ -330,7 +339,7 @@ def learning_curves(folder):
     rows = []
     for run in run_folders(folder, "train"):
         config = read_record(run)["configuration"]
-        reports = glob.glob(os.path.join(run, "data", "results", "current_run", "*model_episode_reports_train_*.csv"))
+        reports = run_reports(run, "*model_episode_reports_train_*.csv")
         if not reports:
             continue
         report = pd.read_csv(reports[0], usecols=lambda c: c in ["episode", "mean_reward"])

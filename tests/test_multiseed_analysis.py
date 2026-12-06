@@ -145,6 +145,21 @@ def test_norms_are_counted_by_the_seeds_they_emerged_in(experiment):
     assert kind["IF,a,THEN,eat"] == len(SEEDS) and kind["IF,rare,THEN,move"] == 1
 
 
+def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path):
+    """Every run writes into its run folder's reports/ (docs/data_layout.md) (code review B2)"""
+    test = tmp_path / "test" / "basic" / "baseline" / "train_seed_1"
+    train = tmp_path / "train" / "basic" / "baseline" / "seed_1"
+    for folder, mode in [(test, "test"), (train, "train")]:
+        (folder / "reports").mkdir(parents=True)
+        (folder / "run.json").write_text(json.dumps({"configuration": {"mode": mode, "society": "baseline", "seed": 1, "condition": "basic"}}))
+        write_status(str(folder), "complete")
+    (test / "reports" / "basic_baseline_emerged_norms.json").write_text(json.dumps({"1": [{"IF,a,THEN,eat": {}}]}))
+    pd.DataFrame({"episode": [1, 2], "mean_reward": [0.5, 1.0]}).to_csv(train / "reports" / "model_episode_reports_train_basic_baseline.csv",
+                                                                       index=False)
+    assert list(msa.norms_by_seed(str(tmp_path))["norm"]) == ["IF,a,THEN,eat"]
+    assert list(msa.learning_curves(str(tmp_path))["mean"]) == [0.5, 1.0]
+
+
 def test_learning_curves_are_mean_and_sd_across_seeds(experiment):
     _, results, _ = experiment
     curves = results["learning_curves"]

@@ -21,22 +21,6 @@ def review(finding):
 
 # --- analysis (src/data_handling/) ---
 
-def _test_run(folder, society="baseline", seed=1):
-    os.makedirs(os.path.join(folder, "reports"), exist_ok=True)
-    with open(os.path.join(folder, "run.json"), "w") as file:
-        json.dump({"configuration": {"mode": "test", "society": society, "condition": "basic", "seed": seed}}, file)
-    write_status(folder, "complete")
-
-
-@review("B2")
-def test_norms_by_seed_reads_a_run_folders_reports(tmp_path):
-    from src.data_handling.multiseed_analysis import norms_by_seed
-    run = tmp_path / "test" / "basic" / "train_seed_1" / "baseline"
-    _test_run(str(run))
-    (run / "reports" / "test_basic_baseline_emerged_norms.json").write_text(json.dumps({"1": [{"IF a THEN b": {}}]}))
-    assert len(norms_by_seed(str(tmp_path))) == 1
-
-
 @review("B3")
 def test_the_final_experiments_training_runs_are_found(tmp_path):
     from src.data_handling.multiseed_analysis import run_folders
