@@ -422,6 +422,22 @@ def test_verify_checks_every_run_records_checkpoint_checksums_and_marks_training
         "checkpoint/4_agents/baseline/agent_0/progress.json"}
 
 
+def test_testing_refuses_checkpoints_changed_since_training_was_verified(tmp_path):
+    """The checksums verify records are checked before any test run starts (code review B13)"""
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    manifest = fr.read_manifest(experiment)
+    config = tc.load(os.path.join(experiment["folder"], "training_config.yaml")).to_dict()
+    for run in [r for r in manifest["runs"] if r["mode"] == "train"]:
+        fake_trained(experiment, run, manifest["git_commit"], config)
+    assert fr.verify(experiment, repo=repo, loader=lambda path: None, log=lambda *a: None) == []
+    assert fr.checksum_changes(experiment, fr.read_manifest(experiment)) == []
+    progress = os.path.join(experiment["folder"], "train/baseline/seed_3/checkpoint/4_agents/baseline/agent_0/progress.json")
+    with open(progress, "w") as file:
+        json.dump({"episode": 3}, file)
+    with pytest.raises(fr.FinalRunError, match="seed_3: 1 checkpoint files differ"):
+        fr.run(experiment, phase="test", repo=repo, launch=lambda *a: pytest.fail("launched"), log=lambda *a: None)
+
+
 @pytest.mark.parametrize("problem", ["commit", "config", "architecture", "incomplete", "unloadable"])
 def test_verify_refuses_runs_that_dont_match_the_frozen_experiment(tmp_path, problem):
     experiment, repo = frozen(tmp_path, societies=["baseline"])

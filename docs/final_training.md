@@ -86,7 +86,8 @@ converged or reached the cap, time used, last update and any error; and the test
 
 after training: checks every training run is complete and converged or reached the cap, every agent's networks load, each run's commit
 and training config are the frozen ones, and every run used the same architecture and devices; then records every checkpoint file's
-checksum in `manifest.json` and marks training complete. Testing waits for this.
+checksum in `manifest.json` and marks training complete. Testing waits for this, and is refused if any checkpoint file differs from its
+recorded checksum (changed, added or missing since training was verified).
 
 ## The experiment folder
 

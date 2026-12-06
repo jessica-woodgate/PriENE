@@ -475,6 +475,10 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
                         break
                 else:
                     raise FinalRunError("testing waits for training to be verified: run --verify first")
+            #the checkpoints tested must be the ones verified
+            changed = checksum_changes(experiment, manifest)
+            if changed:
+                raise FinalRunError("refusing to test: " + "; ".join(changed))
         for r, state in process_pool.in_pool(ready, go, max_workers):
             outcomes[r["id"]] = state
             log(f"{r['id']}: {state}")
@@ -625,6 +629,25 @@ def content_hash(path):
     return sha256(path)
 
 
+def checkpoint_files(run_folder):
+    """Every file of a training run's checkpoint, by its path relative to the run's folder"""
+    return {os.path.relpath(path, run_folder): path for path in sorted(glob.glob(os.path.join(run_folder, "checkpoint", "**", "*"),
+                                                                              recursive=True)) if os.path.isfile(path)}
+
+
+def checksum_changes(experiment, manifest):
+    """Which training runs' checkpoints differ from the checksums verify recorded (a file changed, added or missing): problems, if any"""
+    folder = experiment["folder"]
+    problems = []
+    for run_id, recorded in sorted(manifest.get("checkpoint_checksums", {}).items()):
+        run_folder = os.path.join(folder, run_id)
+        now = {name: content_hash(path) for name, path in checkpoint_files(run_folder).items()}
+        changed = sorted(name for name in set(recorded) | set(now) if recorded.get(name) != now.get(name))
+        if changed:
+            problems.append(f"{run_id}: {len(changed)} checkpoint files differ from when training was verified (e.g. {changed[0]})")
+    return problems
+
+
 def load_checkpoint(path):
     """Load a saved network (raises if it can't be)"""
     from tensorflow import keras
@@ -665,9 +688,7 @@ def verify(experiment, log=print, repo=REPO, loader=load_checkpoint):
                     loader(os.path.join(agent, network))
                 except Exception as error:
                     problems.append(f"{r['id']}: {os.path.relpath(os.path.join(agent, network), run_folder)} doesn't load ({error})")
-        checksums[r["id"]] = {os.path.relpath(path, run_folder): content_hash(path)
-                              for path in sorted(glob.glob(os.path.join(run_folder, "checkpoint", "**", "*"), recursive=True))
-                              if os.path.isfile(path)}
+        checksums[r["id"]] = {name: content_hash(path) for name, path in checkpoint_files(run_folder).items()}
     if len(set(machines.values())) > 1:
         problems.append(f"runs used different architectures or devices: {sorted(set(machines.values()))}")
     if problems:
