@@ -3,6 +3,7 @@ Analysis of a multi-seed experiment (src/experiments.py), with the training seed
 
     python -m src.data_handling.multiseed_analysis runs/harvest/harvest_example        # an experiment's folder
     python -m src.data_handling.multiseed_analysis configs/experiments/harvest_example.yaml # or its file (which also says which runs are missing)
+    python -m src.data_handling.multiseed_analysis configs/experiments/harvest_final.yaml   # the final experiments' file (src/final_runs.py)
 
 writes into <experiment folder>/analysis/:
     episodes.csv -- one row per society x training seed x test condition x test episode, with every metric (the long table)
@@ -50,16 +51,29 @@ BASELINE = "baseline"
 # ── collecting ──────────────────────────────────────────────────
 
 def experiment_folder(path):
-    """An experiment's folder, from the folder itself or its experiment file"""
+    """An experiment's folder, from the folder itself or its experiment file (an experiment's, or the final experiments')"""
     if os.path.isdir(path):
         return os.path.abspath(path)
+    from src import final_runs
+    if final_runs.is_final_experiment(path):
+        return final_runs.load(path)["folder"]
     from src.experiments import load_experiment
     experiment = load_experiment(path)
     return os.path.join(experiment["output_root"], experiment["name"])
 
 
+def expected_test_runs(path, folder):
+    """The test runs an experiment file plans (src/experiments.plan, or src/final_runs.plan for the final experiments), as their folders"""
+    from src import final_runs
+    if final_runs.is_final_experiment(path):
+        return [os.path.join(folder, r["id"]) for r in final_runs.plan(final_runs.load(path)) if r["mode"] == "test"]
+    from src.experiments import load_experiment, plan
+    return [r.folder for r in plan(load_experiment(path)) if r.mode == "test"]
+
+
 def run_folders(folder, mode):
-    return sorted(os.path.dirname(path) for path in glob.glob(os.path.join(folder, mode, "*", "*", "*", RUN_FILE)))
+    """Every run under <folder>/<mode>/, however deep (an experiment's runs are three folders down, the final experiments' training runs two)"""
+    return sorted(os.path.dirname(path) for path in glob.glob(os.path.join(folder, mode, "**", RUN_FILE), recursive=True))
 
 
 def read_record(run):
@@ -104,7 +118,7 @@ def collect(folder, expected=None):
     """
     The long table of every test run's episodes (society, training_seed, test_condition, episode, metrics), and a report of the runs:
     those not complete, those an experiment file expects but that don't exist, and the machines they ran on
-    expected -- the planned runs (src/experiments.plan), or None
+    expected -- the planned test runs' folders (expected_test_runs), or None
     """
     rows, report = [], {"incomplete": [], "missing": [], "machines": {}}
     for run in run_folders(folder, "test"):
@@ -126,7 +140,7 @@ def collect(folder, expected=None):
         table["run"] = os.path.relpath(run, folder)
         rows.append(table)
     if expected is not None:
-        report["missing"] = [os.path.relpath(r.folder, folder) for r in expected if not os.path.exists(os.path.join(r.folder, RUN_FILE))]
+        report["missing"] = [os.path.relpath(run, folder) for run in expected if not os.path.exists(os.path.join(run, RUN_FILE))]
     episodes = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
     return episodes, report
 
@@ -465,10 +479,7 @@ def summary(levels, paired, consistent, report, norms):
 
 def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots=True, mixed=True, log=print, mixed_all_metrics=False):
     folder = experiment_folder(path)
-    expected = None
-    if not os.path.isdir(path):
-        from src.experiments import load_experiment, plan
-        expected = [r for r in plan(load_experiment(path)) if r.mode == "test"]
+    expected = None if os.path.isdir(path) else expected_test_runs(path, folder)
     out = out or os.path.join(folder, "analysis")
     os.makedirs(out, exist_ok=True)
     episodes, report = collect(folder, expected)

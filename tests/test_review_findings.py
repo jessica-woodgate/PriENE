@@ -21,15 +21,6 @@ def review(finding):
 
 # --- analysis (src/data_handling/) ---
 
-@review("B3")
-def test_the_final_experiments_training_runs_are_found(tmp_path):
-    from src.data_handling.multiseed_analysis import run_folders
-    run = tmp_path / "train" / "baseline" / "seed_1"
-    run.mkdir(parents=True)
-    (run / "run.json").write_text("{}")
-    assert run_folders(str(tmp_path), "train") == [str(run)]
-
-
 @review("B8")
 def test_merged_norms_stay_one_json_document_when_written_again(tmp_path):
     from src.data_handling.norm_processing import NormProcessing

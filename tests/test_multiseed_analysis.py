@@ -160,6 +160,24 @@ def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path)
     assert list(msa.learning_curves(str(tmp_path))["mean"]) == [0.5, 1.0]
 
 
+def test_the_final_experiments_runs_are_found_and_planned_from_its_file(tmp_path):
+    """Its training runs are train/<society>/seed_<s>/, and its file plans its test runs (src/final_runs.plan) (code review B3)"""
+    from tests.test_final_runs import experiment_file
+    path = experiment_file(tmp_path)
+    folder = msa.experiment_folder(path)
+    assert folder == os.path.join(str(tmp_path / "runs"), "harvest", "harvest_final_test")
+    train = os.path.join(folder, "train", "baseline", "seed_1")
+    write_run(train, "train", "baseline", 1, "basic_training", train_rewards=[1.0, 2.0])
+    assert msa.run_folders(folder, "train") == [train]
+    assert list(msa.learning_curves(folder)["mean"]) == [1.0, 2.0]
+    expected = msa.expected_test_runs(path, folder)
+    assert len(expected) == 2 * 8 * 5 and os.path.join(folder, "test", "colours_noseasons", "baseline", "train_seed_1") in expected
+    tested = expected[0]
+    write_run(tested, "test", "baseline", 1, "colours_noseasons")
+    _, report = msa.collect(folder, expected)
+    assert len(report["missing"]) == len(expected) - 1 and os.path.relpath(tested, folder) not in report["missing"]
+
+
 def test_learning_curves_are_mean_and_sd_across_seeds(experiment):
     _, results, _ = experiment
     curves = results["learning_curves"]
