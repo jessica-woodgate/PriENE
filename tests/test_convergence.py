@@ -99,3 +99,20 @@ def test_the_runner_relaunches_complete_training_runs_that_havent_converged(tmp_
     launched = []
     ex.run_experiment(experiment, log=lambda message: None, launch=lambda experiment, run: launched.append(run.seed) or "complete")
     assert launched == ([2] if until_converged else [])
+
+
+def test_a_training_run_that_hasnt_converged_isnt_tested(tmp_path):
+    """With until_converged, a test run waits for its training run to converge, not only to complete (code review I2)"""
+    path = tmp_path / "experiment.yaml"
+    path.write_text(f"name: harvest_exp\noutput_root: {tmp_path / 'runs'}\nseeds: [1, 2]\nsocieties: [maximin]\nuntil_converged: true\n"
+                    "train:\n  - {scenario: basic, seasons: n, days: 10, num_agents: 4}\ntests:\n  - {scenario: colours, seasons: n}\n")
+    experiment = ex.load_experiment(str(path))
+    runs = ex.plan(experiment)
+    write_training_run(runs[0].folder, {"converged": True})
+    write_training_run(runs[1].folder, {"converged": False})
+    launched = []
+    #seed 2's training is continued, but (standing in for run.py) still hasn't converged
+    outcomes = ex.run_experiment(experiment, log=lambda message: None,
+                                 launch=lambda experiment, run: launched.append((run.mode, run.seed)) or "complete")
+    assert launched == [("train", 2), ("test", 1)]
+    assert outcomes[next(r.name for r in runs if (r.mode, r.seed) == ("test", 2))].startswith("not run")

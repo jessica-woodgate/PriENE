@@ -225,10 +225,13 @@ def run_experiment(experiment, max_workers=1, log=print, launch=None):
     outcomes = {}
 
     def done(run):
+        return finished(run.folder, run.mode)
+
+    def finished(folder, mode):
         #with until_converged, a complete training run is done only once its learning has converged (or reached its max episodes)
-        if read_status(run.folder) != "complete":
+        if read_status(folder) != "complete":
             return False
-        return not (run.mode == "train" and experiment["until_converged"]) or training_finished(run.folder)
+        return not (mode == "train" and experiment["until_converged"]) or training_finished(folder)
 
     def go(run):
         if done(run):
@@ -247,8 +250,9 @@ def run_experiment(experiment, max_workers=1, log=print, launch=None):
     for mode in ["train", "test"]:
         ready = []
         for run in [r for r in runs if r.mode == mode]:
-            if run.train_folder is not None and read_status(run.train_folder) != "complete":
-                outcomes[run.name] = "not run: its training run isn't complete"
+            #a test run waits for its training run to be done: complete and, with until_converged, converged (or at its max episodes)
+            if run.train_folder is not None and not finished(run.train_folder, "train"):
+                outcomes[run.name] = "not run: its training run isn't complete" + (" (or hasn't converged)" if experiment["until_converged"] else "")
                 continue
             ready.append(run)
         for run, status in process_pool.in_pool(ready, go, max_workers):
