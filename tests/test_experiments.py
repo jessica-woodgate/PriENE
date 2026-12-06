@@ -116,6 +116,26 @@ def test_runs_go_training_first_then_tests_skipping_complete_runs_and_reporting_
     assert sorted(launched) == sorted([next(r.name for r in runs if (r.mode, r.society, r.seed) == ("train", "maximin", 2))] + blocked)
 
 
+def test_a_run_that_stopped_is_stopped_and_one_running_elsewhere_is_skipped(tmp_path, monkeypatch):
+    """The runners' launcher reads a stop (run.py's exit code 3) as stopped, not failed; a run another process is running isn't launched
+    again (code review B4)"""
+    from src import process_pool
+    experiment = ex.load_experiment(experiment_file(tmp_path))
+    runs = ex.plan(experiment)
+    stopped = runs[0]
+    os.makedirs(stopped.folder)
+    write_status(stopped.folder, "stopped", reason="asked to stop")
+    monkeypatch.setattr(process_pool, "launch", lambda command, log_path, **kwargs: process_pool.STOPPED_EXIT_CODE)
+    assert ex.launch(experiment, stopped) == "stopped"
+    running = runs[1]
+    os.makedirs(running.folder)
+    #this process's pid: alive, so read_status says running
+    write_status(running.folder, "running")
+    launched = []
+    outcomes = ex.run_experiment(experiment, log=lambda message: None, launch=fake_launcher({}, launched))
+    assert running.name not in launched and outcomes[running.name].startswith("running (skipped")
+
+
 def test_status_summarises_every_run(tmp_path, capsys):
     path = experiment_file(tmp_path)
     experiment = ex.load_experiment(path)

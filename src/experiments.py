@@ -8,8 +8,9 @@ in a process of its own (TensorFlow's seeding and determinism are process-wide, 
 
 Training runs come first: one per training condition x society type x seed. Then, for each training run that completed, one test run
 per test condition, loading that run's checkpoints and seeded from the test seed, so every trained society faces the same test
-episodes. A complete run is skipped; a run stopped partway is continued (training) or restarted (testing) by its own command; a failed
-run is reported, and the test runs of a training run that didn't complete aren't launched.
+episodes. A complete run is skipped, as is one another process is running; a run stopped partway is continued (training) or restarted
+(testing) by its own command; a failed run is reported, and the test runs of a training run that didn't complete aren't launched. Runs
+are launched by the runners' launcher (src/process_pool.py), as the final experiments' are.
 
 An experiment file:
     name: harvest_example             # <environment>_<purpose>: the folder is <output_root>/harvest/<name>/
@@ -202,12 +203,9 @@ def runner_log(experiment, run):
 
 
 def launch(experiment, run):
-    """Run one run as a process of its own; returns its status afterwards"""
-    code = process_pool.launch(run.command, runner_log(experiment, run))
-    status = read_status(run.folder)
-    if code != 0 and status != "failed":
-        status = "failed"
-    return status
+    """Run one run as a process of its own (the runners' launcher, src/process_pool.py); returns its state afterwards: complete, stopped
+    (asked to stop) or failed"""
+    return process_pool.Launcher()(run.command, run.folder, runner_log(experiment, run))
 
 
 def run_experiment(experiment, max_workers=1, log=print, launch=launch):
@@ -227,6 +225,12 @@ def run_experiment(experiment, max_workers=1, log=print, launch=launch):
     def go(run):
         if done(run):
             return run, "complete (skipped)"
+        #a complete training run that hasn't converged is continued, as an incomplete one; failed runs are retried on every launch here
+        #(final_runs retries them only with --retry-failed)
+        state = read_status(run.folder)
+        skipped = process_pool.skip_reason("incomplete" if state == "complete" else state, retry_failed=True)
+        if skipped:
+            return run, skipped
         log(f"starting {run.name}")
         return run, launch(experiment, run)
 

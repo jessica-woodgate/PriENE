@@ -23,19 +23,6 @@ def review(finding):
 
 # --- experiments (src/experiments.py) ---
 
-@review("B4")
-def test_an_experiment_run_that_stopped_is_reported_stopped_not_failed(tmp_path, monkeypatch):
-    from src import experiments, process_pool
-    folder = tmp_path / "run"
-    folder.mkdir()
-    write_status(str(folder), "stopped", reason="asked to stop")
-    #run.py's exit code for a run that stopped when asked to (execute.STOPPED_EXIT_CODE)
-    monkeypatch.setattr(process_pool, "launch", lambda command, log_path, **kwargs: 3)
-    experiment = {"output_root": str(tmp_path), "name": "harvest_x"}
-    run = types.SimpleNamespace(command=["python"], folder=str(folder), name="train/baseline/seed_1")
-    assert experiments.launch(experiment, run) == "stopped"
-
-
 # --- the sweep engine (src/sweep/) ---
 
 def _sweep_rows(scores_by_label):
