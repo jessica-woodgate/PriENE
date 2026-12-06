@@ -9,6 +9,10 @@ and runs many at a time.
                                                               to stop (SIGTERM: run.py stops at the end of its episode) and the reason
                                                               is returned with the code
     in_pool(items, go, max_workers)                         -> go(item) for each item (yielded in order), at most max_workers at once
+    Launcher()(command, run_folder, log_path)              -> a run launched and its state afterwards (its status file's, or failed if
+                                                              it exited with an error without saying so); the runners' launcher
+    skip_reason(state, retry_failed)                        -> why a run in that state isn't launched (complete, running elsewhere, failed
+                                                              and not to be retried), or None
     keep_failed_log(run_folder)                             a failed run's log moved aside before it is retried, so it is kept
     forward_stop_signals()                                  SIGTERM and SIGUSR1 to this process are passed on to every run it started
     expand(command, places)                                 a planned command for this machine: each {name} in it replaced by places[name]
@@ -21,10 +25,12 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from .run_record import LOG_FILE
+from .run_record import LOG_FILE, read_status
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGUSR1)
+#run.py's exit code for a run that stopped when asked to (at the end of its episode, its status "stopped")
+STOPPED_EXIT_CODE = 3
 
 _processes = set()
 _lock = threading.Lock()
@@ -75,6 +81,36 @@ def launch(command, log_path, cwd=REPO, watch=None, poll_seconds=30, popen=subpr
             with _lock:
                 _processes.discard(process)
     return code if watch is None else (code, reason)
+
+
+class Launcher:
+    """
+    A runner's launcher: a run's command as a process of its own (passed a stop signal, SIGTERM or SIGUSR1, once forward_stop_signals is
+    on), and the run's state afterwards from its folder's status file: complete, stopped (asked to stop), or failed, also when it exited
+    with an error without writing so (e.g. an invalid setting, refused before its folder was entered)
+    """
+    @property
+    def stopping(self):
+        return stopping()
+
+    def __call__(self, command, run_folder, log_path):
+        code = launch(command, log_path)
+        state = read_status(run_folder)
+        if code not in (0, STOPPED_EXIT_CODE) and state not in ["failed", "stopped"]:
+            state = "failed"
+        return state
+
+
+def skip_reason(state, retry_failed=False):
+    """Why a run in state (read_status's, or a runner's own) isn't launched, or None: it is complete, another process is running it, or
+    it failed and failed runs aren't retried"""
+    if state == "complete":
+        return "complete (skipped)"
+    if state == "running":
+        return "running (skipped: another process is running it)"
+    if state == "failed" and not retry_failed:
+        return "failed (skipped: pass --retry-failed to retry it)"
+    return None
 
 
 def in_pool(items, go, max_workers=1):

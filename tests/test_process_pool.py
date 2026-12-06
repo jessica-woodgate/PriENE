@@ -89,3 +89,30 @@ def test_a_planned_command_is_expanded_for_this_machine():
     command = ["{python}", "{repo}/run.py", "train", "--run-folder", "{sweep}/A1/config_c01/seed_201/train"]
     assert process_pool.expand(command, {"python": "/py", "repo": "/repo", "sweep": "/runs/harvest/harvest_sweep_learning"}) == [
         "/py", "/repo/run.py", "train", "--run-folder", "/runs/harvest/harvest_sweep_learning/A1/config_c01/seed_201/train"]
+
+
+def _run_writing(status, code):
+    """A stand-in run.py: writes its status (if any) in the run folder given, and exits with code"""
+    write = ("from src.run_record import write_status; import sys; write_status(sys.argv[1], %r); " % status) if status else ""
+    return [sys.executable, "-c", write + f"raise SystemExit({code})"]
+
+
+def test_the_launcher_gives_a_runs_state_from_its_status_and_exit_code(tmp_path):
+    launcher = process_pool.Launcher()
+    cases = [("complete", 0, "complete"), ("stopped", process_pool.STOPPED_EXIT_CODE, "stopped"), ("failed", 1, "failed"),
+             #exited with an error without saying so (e.g. refused before entering its folder), or said running and exited with one
+             (None, 2, "failed"), ("running", 1, "failed")]
+    for i, (status, code, state) in enumerate(cases):
+        folder = tmp_path / f"run_{i}"
+        folder.mkdir()
+        assert launcher(_run_writing(status, code) + [str(folder)], str(folder), str(tmp_path / "logs" / f"{i}.log")) == state, (status, code)
+    assert launcher.stopping == process_pool.stopping()
+
+
+def test_a_run_is_skipped_when_complete_running_elsewhere_or_failed_unless_retried():
+    assert process_pool.skip_reason("complete") == "complete (skipped)"
+    assert process_pool.skip_reason("running").startswith("running (skipped")
+    assert process_pool.skip_reason("failed").startswith("failed (skipped")
+    assert process_pool.skip_reason("failed", retry_failed=True) is None
+    for state in ["not started", "incomplete", "stopped"]:
+        assert process_pool.skip_reason(state) is None

@@ -24,12 +24,13 @@ from src.checkpoints import (CheckpointExistsException, checkpoint_in_run_folder
                              resolve_checkpoint, society_checkpoint_path, training_folder)
 from src.convergence import CONVERGENCE_PREFIX, ConvergenceMonitor, training_finished
 from src.output_paths import RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR, results_dir, run_folder_layout, use_run_folder_layout
+#STOPPED_EXIT_CODE: run.py's exit code for a run that stopped when asked to, as the runners read it
+from src.process_pool import STOPPED_EXIT_CODE
 from src.run_record import log_to_folder, read_status, write_run_record, write_status
 from . import naming, scenarios
 from .scenarios.base import AGENT_TYPES
 
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGUSR1)
-STOPPED_EXIT_CODE = 3
 DEFAULT_TEST_EPISODES = 1000
 
 

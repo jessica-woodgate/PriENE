@@ -85,7 +85,7 @@ FROZEN_EXPERIMENT = "run.yaml"
 FROZEN_CONFIG = "training_config.yaml"
 PREFLIGHT_EPISODES = 40
 MAX_JOB_HOURS = 24
-STOPPED_EXIT_CODE = 3
+STOPPED_EXIT_CODE = process_pool.STOPPED_EXIT_CODE
 
 
 class FinalRunError(ValueError):
@@ -413,18 +413,10 @@ def run_state(folder, run):
     return status
 
 
-class Launcher:
-    """Runs a run's command as a process of its own (src/process_pool.py, which passes a stop signal, SIGTERM or SIGUSR1, on to it)"""
-    @property
-    def stopping(self):
-        return process_pool.stopping()
-
+class Launcher(process_pool.Launcher):
+    """The runners' launcher (src/process_pool.py), given a manifest's run: its command for this machine, in its folder"""
     def __call__(self, folder, run, log_path):
-        code = process_pool.launch(expand(run["command"], folder), log_path)
-        state = read_status(os.path.join(folder, run["id"]))
-        if code not in (0, STOPPED_EXIT_CODE) and state not in ["failed", "stopped"]:
-            state = "failed"
-        return state
+        return super().__call__(expand(run["command"], folder), os.path.join(folder, run["id"]), log_path)
 
 
 def runner_log(folder, run):
@@ -457,13 +449,10 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
         if getattr(launch, "stopping", False):
             return r, "not run: stopping"
         state = run_state(folder, r)
-        if state == "complete":
-            return r, "complete (skipped)"
-        if state == "running":
-            return r, "running (skipped: another process is running it)"
+        skipped = process_pool.skip_reason(state, retry_failed)
+        if skipped:
+            return r, skipped
         if state == "failed":
-            if not retry_failed:
-                return r, "failed (skipped: pass --retry-failed to retry it)"
             keep_failed_log(os.path.join(folder, r["id"]))
         log(f"starting {r['id']}" + (f" ({state})" if state != "not started" else ""))
         return r, launch(folder, r, runner_log(folder, r))
