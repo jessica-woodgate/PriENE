@@ -5,6 +5,7 @@ experiment file (e.g. configs/experiments/harvest_final.yaml), frozen before any
     python run.py experiments <file> --freeze          # validate, copy the files once, record commit and machine, write manifest.json
     python run.py experiments <file> --refreeze REASON # move to the current commit, keeping the runs (only for code changes that leave
                                                        # every reference output hash unchanged; the earlier commit is kept)
+    python run.py experiments <file> --amend-tests REASON # change only the test settings, before any test run has started
     python run.py experiments <file> --preflight       # check determinism and exact continuation, and time the runs (scratch folder)
     python run.py experiments <file> --max-workers 8   # run the manifest locally (training, then, once verified, testing)
     python run.py experiments <file> --job-scripts     # one Slurm script per society, in jobs/ (Isambard)
@@ -378,6 +379,53 @@ def relocate(experiment, old_folder, reason, log=print, repo=REPO):
     _write_json(os.path.join(folder, MANIFEST), manifest)
     write_readme(experiment, manifest)
     log(f"Relocated {manifest['relocations'][-1]['from_name']} ({old_folder}) to {experiment['name']} ({folder}): {reason}")
+    return manifest
+
+
+#the experiment file's settings only test runs use (plan): the ones --amend-tests may change
+TEST_ONLY_KEYS = {"test_seed", "test_episodes", "norms", "norms_module", "tests"}
+
+
+def amend_tests(experiment, reason, repo=REPO, log=print):
+    """
+    Change a frozen experiment's test settings (TEST_ONLY_KEYS), keeping every training run: only while no test run has started, with
+    the code, packages and frozen training config as frozen, and the training runs planned unchanged. The experiment file is frozen
+    afresh as run.yaml, the test runs planned from it, and the change recorded with the reason in the manifest's test_amendments.
+    Returns the manifest
+    """
+    manifest = read_manifest(experiment)
+    folder = experiment["folder"]
+    try:
+        problems = freezing.changes(manifest, {name: os.path.join(folder, name) for name in manifest["files"]}, repo)
+    except freezing.FreezeError as error:
+        raise FinalRunError(str(error)) from None
+    with open(os.path.join(folder, FROZEN_EXPERIMENT)) as file:
+        frozen = yaml.safe_load(file)
+    with open(experiment["path"]) as file:
+        given = yaml.safe_load(file)
+    changed = sorted(key for key in set(frozen) | set(given) if frozen.get(key) != given.get(key))
+    if not changed:
+        problems.append(f"{experiment['path']} is the frozen {FROZEN_EXPERIMENT}: nothing to amend")
+    elif set(changed) - TEST_ONLY_KEYS:
+        problems.append(f"{experiment['path']} changes {sorted(set(changed) - TEST_ONLY_KEYS)}, not only test settings "
+                        f"{sorted(TEST_ONLY_KEYS)}: a changed experiment needs a new name")
+    runs = plan(experiment)
+    if [r for r in runs if r["mode"] == "train"] != [r for r in manifest["runs"] if r["mode"] == "train"]:
+        problems.append("the experiment's training runs differ from the frozen manifest's")
+    started = sorted(r["id"] for r in manifest["runs"] + runs if r["mode"] == "test" and os.path.exists(os.path.join(folder, r["id"])))
+    if started:
+        problems.append(f"test runs have started: {', '.join(sorted(set(started)))}")
+    if problems:
+        raise FinalRunError("tests not amended: " + "; ".join(problems))
+    shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
+    manifest["files"][FROZEN_EXPERIMENT] = {**manifest["files"][FROZEN_EXPERIMENT], "sha256": sha256(experiment["path"])}
+    manifest["test_amendments"] = manifest.get("test_amendments", []) + [{
+        "time": datetime.datetime.now().isoformat(timespec="seconds"), "reason": reason,
+        "changed": {key: [frozen.get(key), given.get(key)] for key in changed}}]
+    manifest["runs"] = runs
+    _write_json(os.path.join(folder, MANIFEST), manifest)
+    write_readme(experiment, manifest)
+    log(f"Amended {experiment['name']}'s tests ({', '.join(changed)}): {reason}")
     return manifest
 
 
@@ -879,6 +927,8 @@ def write_readme(experiment, manifest):
         f"{experiment['test_episodes']} episodes, norms {'on (' + experiment['norms_module'] + ')' if _yes(experiment['norms']) else 'off'}.",
         f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + "."
         + "".join(f" Before {h['until']}: commit {h['git_commit']} (refrozen: {h['reason']})." for h in manifest.get("code_history", [])),
+        *[f"- Tests amended {a['time']} (before any had started): " + ", ".join(f"{key} {old} -> {new}" for key, (old, new) in
+          a["changed"].items()) + f" ({a['reason']})." for a in manifest.get("test_amendments", [])],
         f"- Frozen {manifest['frozen']} on {manifest['machine']['hostname']} ({manifest['machine']['architecture']}, "
         f"Python {manifest['packages']['python']}, TensorFlow {manifest['packages'].get('tensorflow')}).", "",
         "## How to", "",
@@ -912,6 +962,9 @@ def main(path, args):
             return 0
         if args.relocate:
             relocate(experiment, os.path.abspath(args.relocate[0]), args.relocate[1])
+            return 0
+        if args.amend_tests:
+            amend_tests(experiment, args.amend_tests)
             return 0
         if args.preflight:
             problems, _ = preflight(experiment, episodes=args.preflight_episodes)

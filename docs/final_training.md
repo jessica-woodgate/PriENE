@@ -42,6 +42,14 @@ moves a frozen experiment's folder, with every run in it, to where its experimen
 has changed and nothing else (e.g. `runs/final_harvest/` to `runs/harvest/harvest_final/`, 4 Dec 2026). The frozen `run.yaml` is
 replaced by the new file and the move is recorded in the manifest's `relocations`.
 
+    python run.py experiments <file> --amend-tests "<reason>"
+
+changes a frozen experiment's test settings (`test_seed`, `test_episodes`, `norms`, `norms_module`, `tests`) and nothing else, keeping
+every training run, while no test run has started. It refuses any other change to the experiment file, code, packages or training
+config other than the frozen ones (refreeze first if the code has moved on), and any test run's folder already existing. The file is
+frozen afresh as `run.yaml`, the test runs are planned from it, and the change is recorded with the reason in the manifest's
+`test_amendments` (and the README).
+
 ## 3. Preflight
 
     python run.py experiments <file> --preflight [--preflight-episodes 40]

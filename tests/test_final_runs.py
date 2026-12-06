@@ -263,6 +263,54 @@ def test_relocating_refuses_any_other_change_to_the_experiment(tmp_path, change)
     assert os.path.exists(os.path.join(experiment["folder"], "manifest.json"))
 
 
+def edited_file(experiment, **changes):
+    with open(experiment["path"]) as file:
+        values = yaml.safe_load(file)
+    with open(experiment["path"], "w") as file:
+        yaml.safe_dump({**values, **changes}, file, sort_keys=False)
+    return fr.load(experiment["path"])
+
+
+def test_amending_the_tests_before_any_has_started_keeps_the_training_runs(tmp_path):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    before = fr.read_manifest(experiment)
+    fake_training(os.path.join(experiment["folder"], "train", "baseline", "seed_1"), "complete")
+    amended = edited_file(experiment, test_episodes=500)
+    with pytest.raises(fr.FinalRunError, match="refusing to run"):
+        fr.check_frozen(amended, repo)
+    fr.amend_tests(amended, "fewer test episodes", repo=repo, log=lambda *a: None)
+    manifest = fr.check_frozen(amended, repo)
+    tests = [r for r in manifest["runs"] if r["mode"] == "test"]
+    assert tests and all(r["command"][r["command"].index("--test-episodes") + 1] == "500" for r in tests)
+    assert [r for r in manifest["runs"] if r["mode"] == "train"] == [r for r in before["runs"] if r["mode"] == "train"]
+    assert manifest["git_commit"] == before["git_commit"]
+    assert manifest["test_amendments"][0]["changed"] == {"test_episodes": [1000, 500]}
+    assert manifest["test_amendments"][0]["reason"] == "fewer test episodes"
+    with open(os.path.join(experiment["folder"], "run.yaml")) as file:
+        assert yaml.safe_load(file)["test_episodes"] == 500
+    assert "500 episodes" in open(os.path.join(experiment["folder"], "README.md")).read()
+    assert fr.run_state(experiment["folder"], next(r for r in manifest["runs"] if r["id"] == "train/baseline/seed_1")) == "complete"
+
+
+@pytest.mark.parametrize("change", ["training setting", "a test started", "other commit", "nothing"])
+def test_amending_the_tests_refuses_training_changes_started_tests_other_code_and_no_change(tmp_path, change):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    changes = {"test_episodes": 500}
+    if change == "training setting":
+        changes["checkpoint_every"] = 20
+    elif change == "a test started":
+        fake_training(os.path.join(experiment["folder"], "test", "colours_noseasons", "baseline", "train_seed_1"), "running")
+    elif change == "other commit":
+        commit_code(repo)
+    elif change == "nothing":
+        changes = {}
+    amended = edited_file(experiment, **changes)
+    before = fr.read_manifest(experiment)
+    with pytest.raises(fr.FinalRunError, match="tests not amended"):
+        fr.amend_tests(amended, "reason", repo=repo, log=lambda *a: None)
+    assert fr.read_manifest(experiment) == before
+
+
 def test_runs_need_the_experiment_frozen_first(tmp_path):
     experiment = fr.load(experiment_file(tmp_path))
     with pytest.raises(fr.FinalRunError, match="isn't frozen"):
