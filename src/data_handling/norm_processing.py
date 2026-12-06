@@ -131,11 +131,9 @@ class NormProcessing():
         emerged_norms = dict(sorted(emerged_norms.items(), key=lambda item: item[1]["fitness"], reverse=True))
 
         filename = output_file+"_merged.json"
-        with open(filename, "a+") as file:
-            file.seek(0)
-            if not file.read(1):
-                file.write("\n")
-            file.seek(0, 2)
+        #written afresh: appending to an earlier analysis's file would leave two JSON documents in it
+        with open(filename, "w") as file:
+            file.write("\n")
             json.dump(emerged_norms, file, indent=4)
             file.write("\n")
         with open(output_file+"_merged_keys.txt", "w") as keys_file:

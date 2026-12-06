@@ -21,18 +21,6 @@ def review(finding):
 
 # --- analysis (src/data_handling/) ---
 
-@review("B8")
-def test_merged_norms_stay_one_json_document_when_written_again(tmp_path):
-    from src.data_handling.norm_processing import NormProcessing
-    processing = NormProcessing(is_cooperative=lambda name: False)
-    data = {"1": [{"IF a THEN b": {"reward": 1, "numerosity": 1, "fitness": 1, "adoption": 1}}]}
-    out = str(tmp_path / "society")
-    processing._merge_norms(data, out)
-    processing._merge_norms(data, out)
-    with open(out + "_merged.json") as file:
-        json.load(file)
-
-
 # --- experiments (src/experiments.py) ---
 
 @review("B4")

@@ -31,3 +31,13 @@ def test_merge_norms_without_days_held_fields(tmp_path):
     """Emerged norms files from runs before held days were tracked"""
     merged = harvest_norm_processing()._merge_norms({"1": [norm_entry(2)], "2": [norm_entry(3)]}, str(tmp_path / "out"))[NORM]
     assert merged == {"reward": 2, "numerosity": 5, "fitness": 2, "adoption": 8, "num_instances_across_episodes": 2}
+
+
+def test_merged_norms_stay_one_json_document_when_written_again(tmp_path):
+    """Analysing again into the same folder replaces the merged norms (code review B8)"""
+    import json
+    out = str(tmp_path / "out")
+    harvest_norm_processing()._merge_norms({"1": [norm_entry(2)]}, out)
+    harvest_norm_processing()._merge_norms({"1": [norm_entry(3)]}, out)
+    with open(out + "_merged.json") as file:
+        assert json.load(file)[NORM]["numerosity"] == 3
