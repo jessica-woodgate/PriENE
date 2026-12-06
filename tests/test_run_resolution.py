@@ -120,6 +120,46 @@ def test_a_test_run_takes_its_days_from_its_checkpoint_and_refuses_another_train
     assert "not a run's folder" in missing.problems[0]
 
 
+def test_a_test_run_takes_its_number_of_agents_from_its_checkpoint(tmp_path):
+    """The checkpoint's only <n>_agents, else the default's; a number it hasn't is refused, as is a choice left open (code review B22)"""
+    import json
+    trained = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")).to_dict()
+
+    def checkpoint(name, *counts):
+        for n in counts:
+            (tmp_path / name / f"{n}_agents").mkdir(parents=True)
+            (tmp_path / name / f"{n}_agents" / "settings.json").write_text(json.dumps({"max_days": 10 * n, "training_config": trained}))
+        return str(tmp_path / name)
+    only = rs.resolve("test", flags={"scenario": "colours", "checkpoint": checkpoint("six", 6)})
+    assert not only.problems and only.config.society.num_agents == 6 and only.sources["num_agents"] == "checkpoint"
+    assert only.config.episodes.days == 60
+    both = checkpoint("both", 4, 6)
+    default = rs.resolve("test", flags={"scenario": "colours", "checkpoint": both})
+    assert not default.problems and default.config.society.num_agents == 4 and default.config.episodes.days == 40
+    chosen = rs.resolve("test", flags={"scenario": "colours", "checkpoint": both, "num_agents": "6"})
+    assert not chosen.problems and chosen.config.society.num_agents == 6 and chosen.config.episodes.days == 60
+    missing = rs.resolve("test", flags={"scenario": "colours", "checkpoint": both, "num_agents": "8"})
+    assert "--num-agents 8: the checkpoint has no 8_agents (it has 4_agents, 6_agents)" in missing.problems
+    open_choice = rs.resolve("test", flags={"scenario": "colours", "checkpoint": checkpoint("open", 6, 8)})
+    assert "--num-agents: the checkpoint has 6_agents, 8_agents; give one" in open_choice.problems
+
+
+def test_a_fruit_market_test_reads_its_players_numerically_or_as_given(tmp_path):
+    """16_agents sorts before 2_agents as text: the default (16) is taken, or the players given (code review B22)"""
+    import json
+    trained = tc.for_scenario("fruit_market").to_dict()
+    for players in [2, 16]:
+        folder = tmp_path / "trained" / f"{players}_agents"
+        folder.mkdir(parents=True)
+        (folder / "settings.json").write_text(json.dumps({
+            "scenario": "fruit_market", "max_days": 100, "num_agents": players, "grappling": False, "well_being": "hunger",
+            "sanction": "none", "observation": "full", "training_config": trained}))
+    default = rs.resolve("test", flags={"scenario": "fruit_market", "checkpoint": str(tmp_path / "trained")})
+    assert default.values["players"] == 16
+    given = rs.resolve("test", flags={"scenario": "fruit_market", "checkpoint": str(tmp_path / "trained"), "players": "2"})
+    assert given.values["players"] == 2 and given.values["_checkpoint_path"].endswith("2_agents/")
+
+
 def test_a_recorded_test_run_resolves_again_and_refuses_days_other_than_its_checkpoints(tmp_path):
     """A test's run.json records its checkpoint's days: read back (--config), they are the checkpoint's; other days are refused (code
     review B7)"""

@@ -248,8 +248,39 @@ def _check_against_checkpoint(r, f, given, recorded):
         r.problems.append(f"{f.flag} {given}: the checkpoint was trained with {recorded}, and a test runs at its checkpoint's")
 
 
+def _checkpoint_agents(r, scenario, flags, file_values, root):
+    """
+    The number of agents a test's checkpoint is read for (its <n>_agents folder): the one given (harvest's --num-agents, Fruit Market's
+    --players), else the only one the checkpoint has, else the default's if the checkpoint has it. A number the checkpoint hasn't, or
+    several to choose from with none given, is a problem (None)
+    """
+    counts = sorted(int(name.split("_")[0]) for name in os.listdir(root) if name.endswith("_agents") and name.split("_")[0].isdigit()) \
+        if os.path.isdir(root) else []
+    name = "num_agents" if "num_agents" in {f.name for f in scenario.fields} else "players"
+    f = scenario.field(name)
+    given = flags.get(name, file_values.get(name))
+    if given is not None:
+        try:
+            agents = f.parse(given)
+        except ValueError as error:
+            r.problems.append(str(error))
+            return None
+        if agents not in counts:
+            r.problems.append(f"{f.flag} {given}: the checkpoint has no {agents}_agents" +
+                              (f" (it has {', '.join(f'{n}_agents' for n in counts)})" if counts else ""))
+            return None
+        return agents
+    if len(counts) == 1:
+        return counts[0]
+    if f.default in counts:
+        return f.default
+    if counts:
+        r.problems.append(f"{f.flag}: the checkpoint has " + ", ".join(f"{n}_agents" for n in counts) + "; give one")
+    return None
+
+
 def _from_checkpoint(r, scenario, flags, file_values, values):
-    """A test run's settings from its checkpoint (days, Fruit Market's settings, its training config), unless given"""
+    """A test run's settings from its checkpoint (days, number of agents, Fruit Market's settings, its training config), unless given"""
     from src.checkpoints import checkpoint_in_run_folder, recorded_settings, resolve_checkpoint
     value = flags.get("checkpoint", file_values.get("checkpoint"))
     if value is None:
@@ -262,11 +293,11 @@ def _from_checkpoint(r, scenario, flags, file_values, values):
     if root is None:
         r.problems.append(f"--checkpoint {value}: not a run's folder, a trained checkpoint, a folder or an archived run")
         return
-    agents = flags.get("num_agents", file_values.get("num_agents", scenario.field("num_agents").default if "num_agents" in
-                                                       {f.name for f in scenario.fields} else None))
-    folders = sorted(name for name in os.listdir(root) if name.endswith("_agents")) if os.path.isdir(root) else []
-    if agents is None and folders:
-        agents = int(folders[0].split("_")[0])
+    agents = _checkpoint_agents(r, scenario, flags, file_values, root)
+    if agents is not None and "num_agents" in {f.name for f in scenario.fields} and "num_agents" not in flags and \
+            "num_agents" not in file_values:
+        #harvest: the number of agents the checkpoint was trained with (not the field's default, nor asked)
+        values["num_agents"], r.sources["num_agents"] = agents, "checkpoint"
     settings = recorded_settings(os.path.join(root, f"{agents}_agents", "")) if agents else {}
     values["_checkpoint_path"] = os.path.join(root, f"{agents}_agents", "")
     values["_checkpoint_settings"] = settings
