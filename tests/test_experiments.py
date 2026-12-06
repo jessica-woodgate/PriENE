@@ -136,6 +136,18 @@ def test_a_run_that_stopped_is_stopped_and_one_running_elsewhere_is_skipped(tmp_
     assert running.name not in launched and outcomes[running.name].startswith("running (skipped")
 
 
+def test_the_runner_passes_stop_signals_on_and_starts_no_more_runs_once_asked_to_stop(tmp_path, monkeypatch):
+    """Launching its runs itself, the runner forwards SIGTERM/SIGUSR1 to them, and once stopping starts none (code review B12)"""
+    from src import process_pool
+    forwarded = []
+    monkeypatch.setattr(process_pool, "forward_stop_signals", lambda: forwarded.append(True))
+    monkeypatch.setattr(process_pool, "_stopping", [15])
+    monkeypatch.setattr(ex, "launch_run", lambda experiment, run: pytest.fail("launched while stopping"))
+    experiment = ex.load_experiment(experiment_file(tmp_path))
+    outcomes = ex.run_experiment(experiment, log=lambda message: None)
+    assert forwarded and all(outcome == "not run: stopping" for name, outcome in outcomes.items() if name.startswith("train"))
+
+
 def test_status_summarises_every_run(tmp_path, capsys):
     path = experiment_file(tmp_path)
     experiment = ex.load_experiment(path)

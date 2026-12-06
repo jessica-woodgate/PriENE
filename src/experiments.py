@@ -208,11 +208,19 @@ def launch(experiment, run):
     return process_pool.Launcher()(run.command, run.folder, runner_log(experiment, run))
 
 
-def run_experiment(experiment, max_workers=1, log=print, launch=launch):
+launch_run = launch
+
+
+def run_experiment(experiment, max_workers=1, log=print, launch=None):
     """
     Run every run that isn't complete, at most max_workers at a time: training runs first, then the test runs of the training runs that
-    completed. Returns {run name: status}; failed runs, and test runs whose training didn't complete, are reported
+    completed. Returns {run name: status}; failed runs, and test runs whose training didn't complete, are reported. Launching runs itself
+    (launch not given), a stop signal to this process (SIGTERM, SIGUSR1) is passed on to its runs, which stop at the end of their episode,
+    and no more are started
     """
+    if launch is None:
+        launch = launch_run
+        process_pool.forward_stop_signals()
     runs = plan(experiment)
     outcomes = {}
 
@@ -225,6 +233,8 @@ def run_experiment(experiment, max_workers=1, log=print, launch=launch):
     def go(run):
         if done(run):
             return run, "complete (skipped)"
+        if process_pool.stopping():
+            return run, "not run: stopping"
         #a complete training run that hasn't converged is continued, as an incomplete one; failed runs are retried on every launch here
         #(final_runs retries them only with --retry-failed)
         state = read_status(run.folder)
@@ -245,9 +255,10 @@ def run_experiment(experiment, max_workers=1, log=print, launch=launch):
             outcomes[run.name] = status
             log(f"{run.name}: {status}" + (f" (see {runner_log(experiment, run)} and {run.folder}/run.log)" if status == "failed" else ""))
     failed = [name for name, status in outcomes.items() if status == "failed"]
-    blocked = [name for name, status in outcomes.items() if status.startswith("not run")]
+    blocked = [name for name, status in outcomes.items() if status.startswith("not run: its training")]
+    stopping = [name for name, status in outcomes.items() if status == "not run: stopping"]
     log(f"{len(outcomes)} runs: {sum(s.startswith('complete') for s in outcomes.values())} complete, {len(failed)} failed, "
-        f"{len(blocked)} not run because their training didn't complete")
+        f"{len(blocked)} not run because their training didn't complete" + (f", {len(stopping)} not run: stopping" if stopping else ""))
     for name in failed:
         log(f"  failed: {name}")
     return outcomes
