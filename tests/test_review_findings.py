@@ -71,22 +71,6 @@ def test_a_validation_already_running_isnt_launched_again(tmp_path):
 
 # --- the run interface (src/run_interface/) ---
 
-@review("B7")
-def test_a_recorded_test_run_with_its_checkpoints_days_resolves_again(tmp_path):
-    from src.run_interface import resolve as rs
-    checkpoint = tmp_path / "trained"
-    (checkpoint / "4_agents").mkdir(parents=True)
-    trained = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")).to_dict()
-    (checkpoint / "4_agents" / "settings.json").write_text(json.dumps({"max_days": 50, "training_config": trained}))
-    first = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "agent_types": "maximin"})
-    assert not first.problems
-    path = tmp_path / "run.yaml"
-    path.write_text(yaml.safe_dump({"mode": "test", **first.config.to_dict()}))
-    mode, values = rs.read_run_file(str(path))
-    again = rs.resolve("test", file_values=values)
-    assert not again.problems, again.problems
-
-
 # --- agents and the harvest model ---
 
 @review("B9")

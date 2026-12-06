@@ -209,6 +209,10 @@ def resolve(mode, flags=None, file_values=None, preset=None, ask=None):
             r.problems.append(f"--{name.replace('_', '-')}: not a condition of {scenario.name}" + (f" (it is {', '.join(owners)}'s)" if owners else ""))
         for name in sorted(given & (own | RUN_FIELD_NAMES)):
             f = every_field()[name] if name in RUN_FIELD_NAMES else scenario.field(name)
+            if r.sources.get(name) == "checkpoint":
+                #a test runs at its checkpoint's days (Fruit Market: its steps, players ...): a value given is only a problem if it differs
+                _check_against_checkpoint(r, f, flags.get(name, file_values.get(name)), values[name])
+                continue
             #a file's value for a field that doesn't apply is only a problem when it isn't the field's default (a RunConfig's YAML
             #has every key, e.g. a training run's the test seed)
             if not f.applies_to(values, mode) and (name in flags or file_values.get(name) != f.default_for(values)):
@@ -232,6 +236,16 @@ def _mode_rules(mode, values):
     if values.get("output_root") and values.get("run_folder"):
         problems.append("--run-folder and --output-root: give one (the run folder is named outright, or made under the output root)")
     return problems
+
+
+def _check_against_checkpoint(r, f, given, recorded):
+    """A test's value for a setting its checkpoint gives: a problem only if it differs from the checkpoint's"""
+    try:
+        same = f.parse(given) == recorded
+    except ValueError:
+        same = False
+    if not same:
+        r.problems.append(f"{f.flag} {given}: the checkpoint was trained with {recorded}, and a test runs at its checkpoint's")
 
 
 def _from_checkpoint(r, scenario, flags, file_values, values):

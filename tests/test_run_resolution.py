@@ -120,6 +120,28 @@ def test_a_test_run_takes_its_days_from_its_checkpoint_and_refuses_another_train
     assert "not a run's folder" in missing.problems[0]
 
 
+def test_a_recorded_test_run_resolves_again_and_refuses_days_other_than_its_checkpoints(tmp_path):
+    """A test's run.json records its checkpoint's days: read back (--config), they are the checkpoint's; other days are refused (code
+    review B7)"""
+    import json
+    checkpoint = tmp_path / "trained"
+    (checkpoint / "4_agents").mkdir(parents=True)
+    trained = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")).to_dict()
+    (checkpoint / "4_agents" / "settings.json").write_text(json.dumps({"max_days": 50, "training_config": trained}))
+    first = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "agent_types": "maximin"})
+    assert not first.problems
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump({"mode": "test", **first.config.to_dict()}))
+    mode, values = rs.read_run_file(str(path))
+    again = rs.resolve(mode, file_values=values)
+    assert not again.problems, again.problems
+    assert again.config == first.config
+    flagged = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "days": "50"})
+    assert not flagged.problems and flagged.config.episodes.days == 50
+    other = rs.resolve("test", flags={"scenario": "colours", "checkpoint": str(checkpoint), "days": "100"})
+    assert other.problems == ["--days 100: the checkpoint was trained with 50, and a test runs at its checkpoint's"]
+
+
 def test_old_flag_names_still_work():
     assert rs.resolve("train", flags={"scenario": "basic", "agent_type": "veto"}).config.society.agent_types == "veto"
 
