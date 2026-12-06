@@ -2,8 +2,9 @@
 
 A review of the whole codebase (`dev` at `dab31368`) for bugs, inconsistencies, reuse, speed, dependencies and unclear code.
 
-**Status:** Stage 2, the report. No code has changed apart from tooling output (`docs/review_tooling/`) and one test file that only
-observes (`tests/test_review_findings.py`). Fixes wait for approval.
+**Status:** Stage 3, fixes. Approved and made: the analysis bugs (B1, B2, B3, B8); test runs taking their days and number of agents
+from their checkpoint (B7, B22); one launcher for both runners (R1, with B4, B12, I2); the freezing gaps (B13, B14); seasons (B10, which
+changes results). Not to be changed: Melting Pot's engine (B31). See [Stage 3](#stage-3-fixes) at the end.
 
 Each finding gives:
 - its **id**: B bug, I inconsistency, R reuse, S speed, D dependency, U unclear;
@@ -582,3 +583,65 @@ All EXACT unless marked.
 4. The sweep: B5, B6, B27, B28.
 5. The remaining EXACT items.
 6. The CHANGES RESULTS items, each only with approval and its reference update in a separate commit.
+
+## Stage 3: fixes
+
+Approved:
+1. fix the analysis;
+2. make test runs match their training's days and number of agents;
+3. share one launcher;
+4. fix the freezing gaps;
+5. fix seasons;
+6. make no changes to Melting Pot's engine (B31).
+
+One finding per commit, each with a test that failed before it (the B1–B10 xfail tests were moved beside their modules' tests as their
+bugs were fixed; B5, B6 and B9 are still xfail in `tests/test_review_findings.py`).
+
+| Finding | What changed | Tests | Results |
+|---|---|---|---|
+| B1 | `mixed_model.csv`'s variances taken by name | `test_multiseed_analysis.py`: `test_the_mixed_models_seed_variance_is_the_training_seeds` | analysis only |
+| B2 | norms and training reports read from a run folder's `reports/` (`run_reports`) | `test_norms_and_learning_curves_are_read_from_a_run_folders_reports` | analysis only |
+| B3 | runs found however deep; the final experiments' file planned with `final_runs.plan` (`expected_test_runs`) | `test_the_final_experiments_runs_are_found_and_planned_from_its_file` | analysis only |
+| B8 | the merged norms file written afresh | `test_norm_processing.py`: `test_merged_norms_stay_one_json_document_when_written_again` | analysis only |
+| B7 | a test's days (Fruit Market: steps, players …) accepted when they are its checkpoint's, refused when they differ | `test_run_resolution.py`: `test_a_recorded_test_run_resolves_again_and_refuses_days_other_than_its_checkpoints` | EXACT |
+| B22 | a test's number of agents from its checkpoint: the one given, its only one, or the default's; a missing one or an open choice refused; folders sorted as numbers | `test_a_test_run_takes_its_number_of_agents_from_its_checkpoint`, `test_a_fruit_market_test_reads_its_players_numerically_or_as_given` | EXACT |
+| R1 | `process_pool.Launcher` (a run's state from its status and exit code) and `process_pool.skip_reason`; `final_runs` uses them; `STOPPED_EXIT_CODE` defined once | `test_process_pool.py`: two new tests | EXACT |
+| B4 | the generic runner launches with `process_pool.Launcher` (a stopped run is stopped, not failed) and skips a run running elsewhere | `test_experiments.py`: `test_a_run_that_stopped_is_stopped_and_one_running_elsewhere_is_skipped` | EXACT |
+| B12 | the generic runner forwards SIGTERM/SIGUSR1 to its runs and starts no more | `test_the_runner_passes_stop_signals_on_and_starts_no_more_runs_once_asked_to_stop` | EXACT |
+| I2 | with `until_converged`, a training run is tested only once converged (or capped) | `test_convergence.py`: `test_a_training_run_that_hasnt_converged_isnt_tested` | EXACT |
+| B13 | testing refused if a checkpoint differs from the checksums `--verify` recorded | `test_final_runs.py`: `test_testing_refuses_checkpoints_changed_since_training_was_verified` | EXACT |
+| B14 | frozen experiments and sweeps refuse other package versions, or other uncommitted code than frozen with `--allow-dirty` | `test_after_freezing_other_packages_or_other_uncommitted_code_refuse_to_run` | EXACT |
+| B10 | the schedule put back in id order after an episode's berries are restored, and dormant berries reused lowest id first, so a continued seasons run matches an uninterrupted one | `test_seasons.py`: `test_a_seasons_episode_starts_the_same_whatever_came_before`; `test_multiseed_runs.py`: `test_a_stopped_seasons_run_continued_from_its_checkpoint_matches_an_uninterrupted_run` | **CHANGES RESULTS:** 254 outputs of the 13 seasons reference runs; no run without seasons changed. Hashes updated in a commit of their own |
+
+**B10, further than the report proposed.**
+- Putting the schedule back in order was not enough on its own.
+- A good season reuses dormant berries, and a continued run (a fresh model) has none, so it made new ones with other ids.
+- Reusing the lowest id first makes the two agree: a fresh model's new berries take the same ids, counting up from the same point.
+
+**New finding N1 (not fixed): an intermittent TensorFlow error.**
+- One reference run (`allotment_seasons_mixed-separate_average`, training) failed once, at the B8 commit, with
+  `Incompatible shapes: [0] vs. [128] [[{{node adam/truediv_3}}]]` in the compiled gradient step's Adam update
+  (`src/agent/dqn/dqn.py:142`).
+- The same run passed at every other commit, and a one-off TensorFlow error like it was seen once before, when saving the hashes.
+- No log in `runs/` (including the final experiment's) has it.
+- It appeared while several test and reference processes shared the machine.
+- It came twice more in the full suite, in tests that continue a run from its checkpoint:
+  - at the I2 commit, `test_continue_training.py::test_a_stopped_run_continues_from_the_episode_after_the_last_it_saved[allotment]`, with
+    `[128] vs. [0]`;
+  - at the B13 commit, `test_multiseed_runs.py::test_a_stopped_run_continued_from_its_checkpoint_matches_an_uninterrupted_run[colours]`, with
+    `[7,128] vs. [0]`.
+- Each time it was at the same line, with one of Adam's variables of shape `[0]`. Neither commit touches the agents.
+- The two test files run on their own passed five times out of five (110 test runs), so far it shows only under the full parallel suite
+  (3 times in about 14 full runs).
+- A run that failed this way is continued from its last checkpoint (`final_runs`: with `--retry-failed`), so results are unaffected, but
+  the cause isn't known.
+
+**Checks after each commit** (an export of the commit: the full suite with `pytest -n 6`, then `tests/reference_outputs.py`):
+
+| Commit | Suite | Reference outputs |
+|---|---|---|
+| B1, B2, B3, B7, B22, R1, B4, B12, B14 | all passed | all 1,314 hashes match |
+| B8 | all passed | all match (one earlier run failed with N1) |
+| I2, B13 | one test failed with N1 (above); the rest passed | all match |
+| B10 | all passed | not compared (its changes are the next commit's hashes) |
+| reference hashes after B10 | all passed (1,283 passed, B5, B6 and B9's 5 xfail) | all match; a second run gave identical hashes |
