@@ -42,6 +42,34 @@ def build(checkpoint_path, scenario, seasons=True, seed=42, max_days=20, max_epi
                              seasons=seasons, season_length=SEASON_LENGTH, **kwargs))
 
 
+def layout(model):
+    """Where every agent and berry is"""
+    return sorted((a.agent_type == "berry", a.unique_id, a.pos) for a in model.schedule.agents if a.pos is not None)
+
+
+@pytest.mark.parametrize("scenario", ["colours", "allotment"])
+def test_a_seasons_episode_starts_the_same_whatever_came_before(in_tmp_dir, checkpoint_path, scenario):
+    """
+    Each episode's start depends only on the seed and the episode: berries are placed in id order, as a fresh model (a continued run)
+    places them, whichever were dormant when the last episode ended, and a season's added berries are the lowest ids not in use, as a
+    fresh model makes them (code review B10)
+    """
+    episodes = 8
+    model = build(checkpoint_path, scenario, seed=3, max_days=12, max_episodes=episodes)
+    starts = {1: layout(model)}
+    reset = model._reset
+
+    def recording_reset():
+        reset()
+        starts[model.episode] = layout(model)
+    model._reset = recording_reset
+    while model.episode <= episodes:
+        model.step()
+    for episode in range(2, episodes + 1):
+        fresh = build(checkpoint_path, scenario, seed=3, max_days=12, max_episodes=episodes, start_episode=episode)
+        assert layout(fresh) == starts[episode], episode
+
+
 def agents(model):
     return sorted((a for a in model.schedule.agents if a.agent_type != "berry"), key=lambda a: a.unique_id)
 

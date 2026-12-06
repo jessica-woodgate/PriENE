@@ -74,7 +74,7 @@ class HarvestModel(SocietyModel):
         season -- index of the current season in this episode (0 = the first)
         current_season_quality -- quality of the current season (None without seasons)
         season_rng -- generator for season qualities and the berries they add or remove, seeded from seed and separate from the other random streams so seasons don't shift them
-        dormant_berries -- berry objects not used this season (off the grid and out of the schedule), reused before new berries are made
+        dormant_berries -- berry objects not used this season (off the grid and out of the schedule), reused (lowest id first) before new berries are made
         allotment_regrowth_delays -- steps a foraged berry waits before regrowing, one per allotment in allotment order (None = every berry
             regrows in the step it is foraged); only the allotment scenario takes it
         holder_regrowth_delays -- dict mapping each holder (allotment key) to its regrowth delay (None without allotment regrowth delays)
@@ -280,10 +280,11 @@ class HarvestModel(SocietyModel):
 
     def _restore_schedule_order(self):
         """
-        Put the schedule back in its starting order (agents by id, then berries by id) at the start of every episode. Mesa's
-        RandomActivation shuffles the schedule in place each step, so without this the order agents act in (and the order the episode's
-        placement goes through them) would depend on every earlier episode; with it, it depends only on the seed and the episode.
-        Within an episode the schedule is still reshuffled in place each step, as before
+        Put the schedule back in its starting order (agents by id, then berries by id) at the start of every episode, and again once the
+        episode's berries are restored (_reset). Mesa's RandomActivation shuffles the schedule in place each step, and restoring berries
+        adds them at its end, so without this the order agents act in (and the order the episode's placement goes through them) would
+        depend on every earlier episode; with it, it depends only on the seed and the episode. Within an episode the schedule is still
+        reshuffled in place each step, as before
         """
         ordered = sorted(self.schedule.agents, key=lambda a: (a.agent_type == "berry", a.unique_id))
         self.schedule._agents = AgentSet(ordered, self)
@@ -423,6 +424,9 @@ class HarvestModel(SocietyModel):
         self.regrowth_timers = {}
         self._clear_grid()
         self._restore_episode_state()
+        #restoring the episode's berries (seasons, the commons) adds some back to the schedule's end: back in starting order, so the
+        #placement below goes through them in an order that depends only on the seed and the episode
+        self._restore_schedule_order()
         for a in self.schedule.agents:
             if a.agent_type != "berry":
                 self._reset_agent(a)
@@ -636,7 +640,7 @@ class HarvestModel(SocietyModel):
         Put another berry into use for holder, reusing a dormant one if there is one, at the cell choose_cell(berry) returns
         """
         if self.dormant_berries:
-            berry = self.dormant_berries.pop(0)
+            berry = self._take_dormant_berry()
             self.schedule.add(berry)
         else:
             berry = self._new_berry([0, self.max_width, 0, self.max_height])
@@ -645,6 +649,16 @@ class HarvestModel(SocietyModel):
         self.grid.place_agent(berry, choose_cell(berry))
         self.berries.append(berry)
         self.num_berries += 1
+        return berry
+
+    def _take_dormant_berry(self):
+        """
+        The dormant berry with the lowest id, out of the dormant berries. By id, not by how long it has been dormant: a fresh model (a
+        continued run) has no dormant berries and makes new ones with ids counting up from the same point, so either way the berry
+        put into use is the one with the lowest id not in use, whatever earlier episodes did
+        """
+        berry = min(self.dormant_berries, key=lambda b: b.unique_id)
+        self.dormant_berries.remove(berry)
         return berry
 
     def _set_berry_holder(self, berry, holder):

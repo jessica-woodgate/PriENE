@@ -160,7 +160,7 @@ class CommonsHarvest(HarvestModel):
         for berry in list(self.berries):
             self._remove_berry(berry)
         for _ in range(self.initial_stock):
-            berry = self.dormant_berries.pop(0)
+            berry = self._take_dormant_berry()
             self.schedule.add(berry)
             self.berries.append(berry)
         self.num_berries = self.initial_stock

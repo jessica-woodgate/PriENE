@@ -2,16 +2,13 @@
 Bugs found by the code review (docs/code_review.md), each shown by a test that fails on today's code. They are marked xfail(strict=True):
 a fix makes its test pass, which strict turns into a failure until the marker is removed (and the test moved next to its module's tests).
 """
-import json
 import os
 import types
 
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 
-from src import training_config as tc
 from src.run_record import write_status
 
 
@@ -67,20 +64,3 @@ def test_a_mean_loss_of_one_loss_is_that_loss():
     module.losses = [0.5]
     assert module.get_mean_loss() == 0.5
 
-
-@review("B10")
-def test_every_seasons_episode_places_berries_in_id_order(tmp_path):
-    from src.harvest.scenarios.basic_harvest import BasicHarvest
-    model = BasicHarvest("homogeneous", 4, 12, "baseline", 8, 8, 8, 6, True, str(tmp_path / "ckpt") + "/", False, False, seed=3,
-                         seasons=True, season_length=2)
-    orders = []
-    reset = model._reset
-
-    def recording_reset():
-        reset()
-        berries = [a.unique_id for a in model.schedule.agents if a.agent_type == "berry"]
-        orders.append((berries == sorted(berries), berries == [b.unique_id for b in model.berries]))
-    model._reset = recording_reset
-    while model.episode <= 8:
-        model.step()
-    assert orders and all(sorted_ and matching for sorted_, matching in orders), orders

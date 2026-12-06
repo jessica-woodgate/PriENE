@@ -27,12 +27,15 @@ def restore_working_directory():
     os.chdir(cwd)
 
 
-def train(folder, seed, agent_type="utilitarian", episodes=3, scenario="colours", start=1, checkpoint_every=1, stop_after=None):
-    """A short training run in folder (its data/ written there): episodes of 10 days, or stopped stop_after steps into an episode"""
+def train(folder, seed, agent_type="utilitarian", episodes=3, scenario="colours", start=1, checkpoint_every=1, stop_after=None,
+          season_length=None):
+    """A short training run in folder (its data/ written there): episodes of 10 days, or stopped stop_after steps into an episode; with
+    seasons of season_length days if given"""
     os.makedirs(folder, exist_ok=True)
     os.chdir(folder)
+    seasons = {"seasons": True, "season_length": season_length} if season_length else {}
     model = _build(scenario, "homogeneous", 12, agent_type, True, os.path.abspath("ck") + "/", True, False, "run", episodes, 10,
-                   seed=seed, start_episode=start)
+                   seed=seed, start_episode=start, **seasons)
     model.checkpoint_every = checkpoint_every
     if start > 1:
         model.reseed_for_continuing()
@@ -121,6 +124,18 @@ def test_a_stopped_run_continued_from_its_checkpoint_matches_an_uninterrupted_ru
     train(stopped, 7, episodes=5, scenario=scenario, checkpoint_every=2, start=3)
     assert list(report(stopped)["episode"]) == [1, 2, 3, 4, 5]
     assert report(stopped).equals(report(uninterrupted))
+
+
+@pytest.mark.parametrize("scenario", ["basic", "allotment"])
+def test_a_stopped_seasons_run_continued_from_its_checkpoint_matches_an_uninterrupted_run(tmp_path, scenario):
+    """With seasons, berries dormant at an episode's end are put back in id order, and reused by id (code review B10)"""
+    uninterrupted = str(tmp_path / "whole")
+    train(uninterrupted, 3, episodes=8, scenario=scenario, checkpoint_every=2, season_length=2)
+    stopped = str(tmp_path / "stopped")
+    train(stopped, 3, episodes=5, scenario=scenario, checkpoint_every=2, stop_after=4, season_length=2)
+    train(stopped, 3, episodes=8, scenario=scenario, checkpoint_every=2, start=5, season_length=2)
+    assert list(report(stopped)["episode"]) == list(range(1, 9))
+    pd.testing.assert_frame_equal(report(stopped), report(uninterrupted))
 
 
 # run.py with --output-root
