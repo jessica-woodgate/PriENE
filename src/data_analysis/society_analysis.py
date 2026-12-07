@@ -16,7 +16,7 @@ class SocietyAnalysis():
     """
     What analysing societies' outcomes shares, whatever the environment: significance tests between societies (ANOVA, Tukey's HSD and
     Cohen's d), the Gini coefficient, ranking societies on their metrics' central tendencies, and the plots and tables they're shown
-    in. An environment's analysis (e.g. src/harvest/data_handling/data_analysis.py) subclasses it with its own metrics and graphs.
+    in. An environment's analysis (src/data_analysis/environments/, e.g. harvest.py) subclasses it with its own metrics and graphs.
     Instance variables:
         num_agents -- number of agents in the simulation
         filepath -- path of file to save data to

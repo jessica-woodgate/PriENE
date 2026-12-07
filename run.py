@@ -2,7 +2,7 @@ import os
 #pygame (imported for rendering) otherwise prints a banner, which would get into --list's commands
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 from src.harvest.scenarios.commons_harvest import CommonsHarvest
-from src.harvest.data_handling.data_analysis import DataAnalysis
+from src.data_analysis.environments.harvest import DataAnalysis
 from src.harvest.agent import NORMS_MODULE_TYPES
 from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DIR
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name

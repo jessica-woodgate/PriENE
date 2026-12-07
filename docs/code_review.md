@@ -2,6 +2,11 @@
 
 A review of the whole codebase (`dev` at `dab31368`) for bugs, inconsistencies, reuse, speed, dependencies and unclear code.
 
+Paths are as they were then. Since 7 Dec 2026: `src/data_handling/` is `src/data_analysis/` (its `data_analysis.py` is
+`society_analysis.py`), harvest's analysis (`src/harvest/data_handling/data_analysis.py` and `metrics.py`) is
+`src/data_analysis/environments/harvest.py`, and the sweep plug-ins (`src/<environment>/sweep/plugin.py`) are
+`src/sweep/environments/<environment>.py`.
+
 **Status:** Stage 3, fixes. Approved and made: the analysis bugs (B1, B2, B3, B8); test runs taking their days and number of agents
 from their checkpoint (B7, B22); one launcher for both runners (R1, with B4, B12, I2); the freezing gaps (B13, B14); seasons (B10, which
 changes results). Not to be changed: Melting Pot's engine (B31). See [Stage 3](#stage-3-fixes) at the end.

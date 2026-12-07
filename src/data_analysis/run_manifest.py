@@ -5,9 +5,9 @@ sanction settings. Report files have the same names in every run (e.g. model_epi
 rewards), and a report's seed column is the run's own seed (a test run's is the test seed, the same for every training seed), so the
 manifest is how files are told apart once they leave their folders.
 
-    python -m src.data_handling.run_manifest runs/harvest/harvest_reward_trials            # writes runs/harvest/harvest_reward_trials/manifest.csv
-    python -m src.data_handling.run_manifest runs/harvest/harvest_reward_trials --out manifest.csv
-    python -m src.data_handling.run_manifest runs/harvest/harvest_reward_trials --export runs/harvest/harvest_reward_trials/results   # and every file by reward, seed and society
+    python -m src.data_analysis.run_manifest runs/harvest/harvest_reward_trials            # writes runs/harvest/harvest_reward_trials/manifest.csv
+    python -m src.data_analysis.run_manifest runs/harvest/harvest_reward_trials --out manifest.csv
+    python -m src.data_analysis.run_manifest runs/harvest/harvest_reward_trials --export runs/harvest/harvest_reward_trials/results   # and every file by reward, seed and society
 
 Everything comes from each run's run.json (src/run_record.py), not from folder names. A test run's reward config is its training run's
 (the training run whose checkpoint it tested).

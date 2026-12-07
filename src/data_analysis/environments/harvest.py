@@ -1,6 +1,42 @@
+"""
+Harvest's analysis: the only harvest-specific analysis code; everything else in src/data_analysis/ is shared.
+    episode_metrics(agent_report_path), gini -- the paper's episode metrics M1-M5 (below), used by the multi-seed analysis
+        (src/data_analysis/multiseed_analysis.py) and harvest's sweep plug-in (src/sweep/environments/harvest.py)
+    HARVEST_NORMS -- which of harvest's norms are cooperative, and which are left out, for the norm processing (norm_processing.py)
+    DataAnalysis -- the paper's per-experiment analysis (run.py's analysis option), on SocietyAnalysis (society_analysis.py)
+
+Harvest's episode metrics (the paper's M1-M5), from each agent's last row in a test episode of its agent report; an agent's berries are
+those it holds and has eaten:
+    M1_inequality -- Gini coefficient of the agents' berries (lower is better)
+    M2_minimum -- the fewest berries an agent has
+    M3_maximum -- the most berries an agent has
+    M4_total -- the society's total berries
+    M5_robustness -- how long agents survive: the mean number of days they live in the episode
+"""
 import pandas as pd
-from src.data_handling.data_analysis import SocietyAnalysis
-from src.data_handling.norm_processing import NormProcessing, central_tendency
+from src.data_analysis.society_analysis import SocietyAnalysis
+from src.data_analysis.norm_processing import NormProcessing, central_tendency
+
+AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
+
+
+def gini(values):
+    """As the paper's analysis (DataAnalysis._calculate_gini): 0 for perfect equality"""
+    x = sorted(values)
+    n, total = len(x), sum(x)
+    if n == 0 or total == 0:
+        return 0.0
+    b = sum(xi * (n - i) for i, xi in enumerate(x)) / (n * total)
+    return 1 + 1 / n - 2 * b
+
+
+def episode_metrics(agent_report_path):
+    """M1-M5 for each episode of a harvest agent report (one row per episode)"""
+    agents = pd.read_csv(agent_report_path, usecols=AGENT_COLUMNS)
+    last = agents.groupby(["episode", "agent_id"]).tail(1).assign(total=lambda d: d["berries"] + d["berries_consumed"])
+    return last.groupby("episode").agg(M1_inequality=("total", gini), M2_minimum=("total", "min"), M3_maximum=("total", "max"),
+                                       M4_total=("total", "sum"), M5_robustness=("day", "mean")).reset_index()
+
 
 #harvest's norms for the norm processing: a cooperative norm throws a berry; throwing or eating with no berries is left out when merging
 HARVEST_NORMS = {"is_cooperative": lambda norm_name: "throw" in norm_name,
@@ -10,7 +46,7 @@ HARVEST_NORMS = {"is_cooperative": lambda norm_name: "throw" in norm_name,
 class DataAnalysis(SocietyAnalysis):
     """
     Harvest's analysis (the paper's): each society's berries and days survived at the end of each episode, their central tendencies, the
-    best society on each, significance tests between societies (SocietyAnalysis, src/data_handling/data_analysis.py), the emerged norms,
+    best society on each, significance tests between societies (SocietyAnalysis, src/data_analysis/society_analysis.py), the emerged norms,
     and graphs
     Instance variables:
         num_agents -- number of agents in the simulation

@@ -1,9 +1,9 @@
 """
 Analysis of a multi-seed experiment (src/experiments.py), with the training seed as the unit of replication:
 
-    python -m src.data_handling.multiseed_analysis runs/harvest/harvest_example        # an experiment's folder
-    python -m src.data_handling.multiseed_analysis configs/experiments/harvest_example.yaml # or its file (which also says which runs are missing)
-    python -m src.data_handling.multiseed_analysis configs/experiments/harvest_final.yaml   # the final experiments' file (src/final_runs.py)
+    python -m src.data_analysis.multiseed_analysis runs/harvest/harvest_example        # an experiment's folder
+    python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_example.yaml # or its file (which also says which runs are missing)
+    python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml   # the final experiments' file (src/final_runs.py)
 
 writes into <experiment folder>/analysis/:
     episodes.csv -- one row per society x training seed x test condition x test episode, with every metric (the long table)
@@ -22,7 +22,7 @@ writes into <experiment folder>/analysis/:
     summary.md -- where results are and aren't consistent across seeds, and any missing, incomplete or mixed-machine runs
 
 Metrics (one value per test episode):
-    M1_inequality ... M5_robustness -- harvest's, from its agent reports (src/harvest/data_handling/metrics.py)
+    M1_inequality ... M5_robustness -- harvest's, from its agent reports (src/data_analysis/environments/harvest.py)
     emerged_norms -- the norms that emerged in the episode (the episode report's num_emerged_norms)
     and every other numeric column of the episode report a scenario adds (e.g. commons' mean_stock, efficiency), prefixed episode_.
 Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are.
@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.harvest.data_handling.metrics import episode_metrics as harvest_metrics, gini  # noqa: F401 (gini: as it was imported from here)
+from src.data_analysis.environments.harvest import episode_metrics as harvest_metrics, gini  # noqa: F401 (gini: as it was imported from here)
 from src.run_record import RUN_FILE, read_status, results_folders
 
 MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]

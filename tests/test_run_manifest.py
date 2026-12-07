@@ -1,12 +1,12 @@
 """
-The run manifest (src/data_handling/run_manifest.py): one row per file of every run under an experiment's folder, with the run's mode,
+The run manifest (src/data_analysis/run_manifest.py): one row per file of every run under an experiment's folder, with the run's mode,
 scenario, society, training seed and reward config from its run.json, whatever its files are called; a test run takes its training run's
 reward config.
 """
 import json
 import os
 import pytest
-from src.data_handling import run_manifest as rm
+from src.data_analysis import run_manifest as rm
 from src import training_config as tc
 
 

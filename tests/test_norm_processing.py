@@ -1,6 +1,6 @@
-"""The shared norm processing (src/data_handling/norm_processing.py), with harvest's rules for which norms are cooperative and ignored"""
-from src.data_handling.norm_processing import NormProcessing
-from src.harvest.data_handling.data_analysis import HARVEST_NORMS
+"""The shared norm processing (src/data_analysis/norm_processing.py), with harvest's rules for which norms are cooperative and ignored"""
+from src.data_analysis.norm_processing import NormProcessing
+from src.data_analysis.environments.harvest import HARVEST_NORMS
 
 
 def harvest_norm_processing():

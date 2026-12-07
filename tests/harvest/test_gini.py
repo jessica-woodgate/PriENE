@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from src.harvest.model import HarvestModel
-from src.harvest.data_handling.data_analysis import DataAnalysis
+from src.data_analysis.environments.harvest import DataAnalysis
 
 
 def make_model_stub(berries_consumed_values):
