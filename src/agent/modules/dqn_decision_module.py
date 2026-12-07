@@ -128,9 +128,8 @@ class DQNDecisionModule():
 
     def _save(self, network, checkpoint_path):
         #written beside the checkpoint and then moved over it, so a run stopped while saving leaves the last checkpoint whole
-        saving_path = checkpoint_path.replace(".keras", ".saving.keras")
-        network.dqn.save(saving_path)
-        os.replace(saving_path, checkpoint_path)
+        #(keras saves only to a path ending .keras)
+        _write_atomically(checkpoint_path, network.dqn.save, suffix=".keras")
     
     def get_epsilon(self):
         return self.epsilon

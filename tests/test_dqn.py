@@ -1,3 +1,5 @@
+import os
+
 import keras
 import numpy as np
 
@@ -98,6 +100,23 @@ def test_dqn_train_returns_zero_below_min_experiences():
     dqn.min_experiences = 100
     target_net = make_dqn()
     assert dqn.train(target_net) == 0
+
+
+def test_a_checkpoint_in_a_folder_named_with_keras_is_saved_where_it_belongs(tmp_path):
+    from types import SimpleNamespace
+    from src.agent.modules.dqn_decision_module import DQNDecisionModule
+    folder = tmp_path / "runs.keras"
+    folder.mkdir()
+    checkpoint = str(folder / "q_network.keras")
+    saved = []
+
+    def save(path):
+        saved.append(path)
+        open(path, "w").write("weights")
+    DQNDecisionModule._save(None, SimpleNamespace(dqn=SimpleNamespace(save=save)), checkpoint)
+    #written beside the checkpoint (not in a folder renamed by replacing every ".keras"), then moved over it
+    assert os.path.dirname(saved[0]) == str(folder) and saved[0].endswith(".keras")
+    assert sorted(os.listdir(folder)) == ["q_network.keras"]
 
 
 def test_dqn_copy_weights_makes_networks_produce_identical_output():
