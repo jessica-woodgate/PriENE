@@ -10,12 +10,16 @@ import numpy as np
 import pandas as pd
 import pytest
 from src.data_analysis import environments, multiseed_analysis as msa
+from src.data_analysis.environments import harvest
+from src.data_analysis.environments.harvest import METRICS
 from src.run_record import write_status
 
 SEEDS = [1, 2, 3, 4, 5]
 EPISODES = 20
 CONDITION = "colours_4agents_10days"
 EFFECT = 2
+#the society's total berries (M4 of berries), which "kind" raises by 4 x EFFECT
+BERRIES = "M4_total_berries"
 
 
 def write_run(folder, mode, society, seed, condition, agent_rows=None, episode_rows=None, norms=None, train_rewards=None,
@@ -49,8 +53,8 @@ def experiment(tmp_path_factory):
             for episode in range(1, EPISODES + 1):
                 for agent in range(4):
                     berries = max(0, round(3 + agent + extra + seed_effect[seed] + episode_effect[episode] + rng.normal(0, 0.5)))
-                    agent_rows += [{"agent_id": agent, "episode": episode, "day": day, "berries": 0, "berries_consumed": berries if day == 10 else 0}
-                                   for day in range(1, 11)]
+                    agent_rows += [{"agent_id": agent, "episode": episode, "day": day, "berries": 0, "berries_consumed": berries if day == 10 else 0,
+                                    "days_left_to_live": 5} for day in range(1, 11)]
                 episode_rows.append({"episode": episode, "num_emerged_norms": 3 + extra, "seed": 1000, "epsilon": 0, "mean_reward": 1.0 + extra})
             norms = {"1": [{"IF,a,THEN,eat": {}}, {f"IF,b,THEN,{society}": {}}]}
             if seed == 1:
@@ -74,27 +78,26 @@ def test_every_complete_runs_episodes_are_collected_into_one_long_table(experime
     _, results, _ = experiment
     episodes = results["episodes"]
     assert len(episodes) == 2 * len(SEEDS) * EPISODES
-    assert {"society", "training_seed", "test_condition", "episode", "M1_inequality", "M2_minimum", "M3_maximum", "M4_total",
-            "M5_robustness", "emerged_norms"} <= set(episodes.columns)
+    assert {"society", "training_seed", "test_condition", "episode", "emerged_norms", "cooperative_proportion"} | set(METRICS) <= set(episodes.columns)
     assert set(episodes["training_seed"]) == set(SEEDS)
-    # robustness: every agent lived all 10 days
-    assert (episodes["M5_robustness"] == 10).all()
+    # robustness: every agent lived all 10 days, each with 5 days left to live at the end of each
+    assert (episodes["M5_robustness"] == 10).all() and (episodes["M4_total_days_left"] == 4 * 10 * 5).all()
 
 
 def test_level_one_is_each_seeds_mean_and_median_over_its_episodes(experiment):
     _, results, _ = experiment
     per_seed = results["per_seed"]
     episodes = results["episodes"]
-    row = per_seed[(per_seed["society"] == "kind") & (per_seed["training_seed"] == 3) & (per_seed["metric"] == "M4_total")].iloc[0]
-    values = episodes[(episodes["society"] == "kind") & (episodes["training_seed"] == 3)]["M4_total"]
+    row = per_seed[(per_seed["society"] == "kind") & (per_seed["training_seed"] == 3) & (per_seed["metric"] == BERRIES)].iloc[0]
+    values = episodes[(episodes["society"] == "kind") & (episodes["training_seed"] == 3)][BERRIES]
     assert row["mean"] == pytest.approx(values.mean()) and row["median"] == pytest.approx(values.median()) and row["episodes"] == EPISODES
 
 
 def test_level_two_summarises_the_per_seed_means(experiment):
     _, results, _ = experiment
     levels, per_seed = results["across_seeds"], results["per_seed"]
-    row = levels[(levels["society"] == "kind") & (levels["metric"] == "M4_total")].iloc[0]
-    means = per_seed[(per_seed["society"] == "kind") & (per_seed["metric"] == "M4_total")]["mean"]
+    row = levels[(levels["society"] == "kind") & (levels["metric"] == BERRIES)].iloc[0]
+    means = per_seed[(per_seed["society"] == "kind") & (per_seed["metric"] == BERRIES)]["mean"]
     assert row["seeds"] == len(SEEDS) and row["mean"] == pytest.approx(means.mean()) and row["sd"] == pytest.approx(means.std(ddof=1))
     assert row["t_ci_low"] < row["mean"] < row["t_ci_high"] and row["bootstrap_ci_low"] <= row["mean"] <= row["bootstrap_ci_high"]
 
@@ -102,7 +105,7 @@ def test_level_two_summarises_the_per_seed_means(experiment):
 def test_the_mixed_model_recovers_the_societies_difference(experiment):
     _, results, _ = experiment
     long = msa.to_long(results["episodes"])
-    data = long[(long["metric"] == "M4_total")]
+    data = long[(long["metric"] == BERRIES)]
     fit, reference, effects, societies = msa.mixed_model(data)
     assert reference == "baseline"
     # 4 agents x 2 more berries each
@@ -130,11 +133,11 @@ def test_the_mixed_models_seed_variance_is_the_training_seeds():
 def test_paired_tests_consistency_and_effect_sizes(experiment):
     _, results, _ = experiment
     paired = results["paired"]
-    row = paired[(paired["metric"] == "M4_total")].iloc[0]
+    row = paired[(paired["metric"] == BERRIES)].iloc[0]
     assert (row["society_a"], row["society_b"]) == ("baseline", "kind")
     assert row["p_holm"] < 0.01 and row["cohens_d"] < -1 and row["seeds"] == len(SEEDS)
     consistent = results["consistency"]
-    kind_beats = consistent[(consistent["metric"] == "M4_total") & (consistent["society_a"] == "kind")].iloc[0]
+    kind_beats = consistent[(consistent["metric"] == BERRIES) & (consistent["society_a"] == "kind")].iloc[0]
     assert kind_beats["a_beats_b"] == len(SEEDS) and kind_beats["seeds"] == len(SEEDS)
 
 
@@ -190,27 +193,106 @@ def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(exp
     assert any("train_seed_9" in message and "incomplete" in message for message in messages)
     assert any("different architectures" in message for message in messages)
     out = results["out"]
-    for name in ["episodes.csv", "per_seed.csv", "per_seed.tex", "across_seeds.csv", "mixed_model.csv", "paired_tests.csv",
-                 "consistency.csv", "norms.csv", "learning_curves.csv", f"table_{CONDITION}.tex", "summary.md",
-                 "learning_curves_basic_4agents_10days.png", f"boxplots/{CONDITION}_M4_total.png"]:
+    #the mixed model is a sensitivity check, fitted only with --mixed-model
+    for name in (["episodes.csv", "per_seed.csv", "per_seed.tex", "across_seeds.csv", "contrasts.csv", "paired_tests.csv",
+                  "consistency.csv", "norms.csv", "learning_curves.csv", "summary.md", "provenance.json",
+                  "learning_curves_basic_4agents_10days.png", f"boxplots/{CONDITION}_{BERRIES}.png"]
+                 + [f"table_{CONDITION}_{table}.tex" for table, _ in harvest.TABLES]):
         assert os.path.exists(os.path.join(out, name)), name
+    assert not os.path.exists(os.path.join(out, "mixed_model.csv"))
     with open(os.path.join(out, "summary.md")) as file:
         summary = file.read()
     assert "Best across seeds: **kind**" in summary and "different machines" in summary and "train_seed_9" in summary
-    with open(os.path.join(out, f"table_{CONDITION}.tex")) as file:
+    with open(os.path.join(out, f"table_{CONDITION}_berries.tex")) as file:
         assert "d=" in file.read()
 
 
 def test_the_main_metrics_are_each_environments_own(tmp_path):
-    #harvest's (the paper's M1-M5) come from its analysis module, not the shared analysis
-    assert msa.MAIN_METRICS == ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]
-    assert msa.LOWER_IS_BETTER == {"M1_inequality"}
+    #harvest's (the paper's M1-M5 of each variable, and the norms) come from its analysis module, not the shared analysis
+    assert msa.MAIN_METRICS == METRICS + ["emerged_norms", "cooperative_proportion"]
+    assert len(METRICS) == 12 and "M3_maximum_days_alive" not in METRICS and METRICS[-1] == "M5_robustness"
+    assert msa.LOWER_IS_BETTER == {"M1_inequality_days_left", "M1_inequality_days_alive", "M1_inequality_berries"}
+    assert msa.SELECTION_METRICS == METRICS
     with open(msa.__file__) as file:
         assert "M2_minimum" not in file.read()
     #a results folder without an environment's agent reports (Fruit Market's are fm_agent_reports_*) has none of its metrics
-    pd.DataFrame({"agent_id": [0], "episode": [1], "day": [1], "berries": [1], "berries_consumed": [1]}).to_csv(
+    pd.DataFrame({"agent_id": [0], "episode": [1], "day": [1], "berries": [1], "berries_consumed": [1], "days_left_to_live": [1]}).to_csv(
         tmp_path / "fm_agent_reports_x.csv", index=False)
     assert environments.agent_report_metrics(str(tmp_path)) is None
-    pd.DataFrame({"agent_id": [0, 1], "episode": [1, 1], "day": [5, 7], "berries": [1, 0], "berries_consumed": [2, 3]}).to_csv(
-        tmp_path / "agent_reports_x.csv", index=False)
-    assert environments.agent_report_metrics(str(tmp_path)).iloc[0]["M4_total"] == 6
+
+
+#an experiment with aggregations (docs/data_analysis.md steps 1-4): veto gives every agent 3 more berries, average 1 more, in both conditions
+AGGREGATION_EFFECTS = {"baseline": 0, "utilitarian": 0, "average": 1, "veto": 3}
+AGGREGATIONS = ["average", "veto"]
+CONDITIONS = ["colours_noseasons", "allotment_noseasons_2groups"]
+
+
+@pytest.fixture(scope="module")
+def aggregation_experiment(tmp_path_factory):
+    root = tmp_path_factory.mktemp("aggregations") / "exp"
+    rng = np.random.default_rng(1)
+    seed_effect = {s: rng.normal(0, 1.0) for s in SEEDS}
+    for condition in CONDITIONS:
+        for society, extra in AGGREGATION_EFFECTS.items():
+            for seed in SEEDS:
+                agent_rows, episode_rows = [], []
+                for episode in range(1, 11):
+                    for agent in range(4):
+                        berries = max(0, round(4 + extra + seed_effect[seed] + rng.normal(0, 0.5)))
+                        agent_rows += [{"agent_id": agent, "episode": episode, "day": day, "berries": 0,
+                                        "berries_consumed": berries if day == 10 else 0, "days_left_to_live": 5} for day in range(1, 11)]
+                    episode_rows.append({"episode": episode, "num_emerged_norms": 2, "seed": 4000, "epsilon": 0, "mean_reward": 1.0})
+                #one run in which no norm emerged has no cooperative proportion
+                norms = {} if (condition, society, seed) == (CONDITIONS[1], "veto", 1) else {
+                    str(e): [{"IF,a,THEN,throw": {}}, {"IF,b,THEN,eat": {}}] for e in range(1, 11)}
+                write_run(str(root / "test" / condition / society / f"train_seed_{seed}"), "test", society, seed, condition, agent_rows,
+                          episode_rows, norms)
+    results = msa.analyse(str(root), bootstrap_reps=200, plots=False, aggregations=AGGREGATIONS, log=lambda message: None)
+    return root, results
+
+
+def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_other_society(aggregation_experiment):
+    _, results = aggregation_experiment
+    chosen = results["selection"]
+    assert set(chosen[chosen["selected"]]["aggregation"]) == {"veto"}
+    assert set(chosen["test_condition"]) == set(CONDITIONS) | {msa.ALL_CONDITIONS}
+    #step 2: every aggregation against every society that isn't one (2 x 2 per family), PriENE's rows picked out
+    family = results["all_contrasts"]
+    family = family[(family["test_condition"] == CONDITIONS[0]) & (family["metric"] == BERRIES)]
+    assert len(family) == 4 and family["priene"].sum() == 2
+    priene = results["contrasts"]
+    row = priene[(priene["test_condition"] == CONDITIONS[0]) & (priene["metric"] == BERRIES) & (priene["society_b"] == "baseline")].iloc[0]
+    assert row["society_a"] == "veto" and row["conclusion"] == "different" and row["difference"] == pytest.approx(12, abs=1.5)
+    assert row["df"] == 4 * 5 - 4 - 4
+
+
+def harvest_agent_report(path):
+    """Two agents in one episode: agent 0 dies on day 2 with 1 berry held and 2 eaten; agent 1 lives to day 3 with 3 eaten"""
+    pd.DataFrame({"agent_id": [0, 0, 1, 1, 1], "episode": [1] * 5, "day": [1, 2, 1, 2, 3], "berries": [0, 1, 0, 0, 0],
+                  "berries_consumed": [1, 2, 1, 2, 3], "days_left_to_live": [4, 3, 6, 5, 4]}).to_csv(path, index=False)
+
+
+def test_harvests_metrics_follow_the_analysis_plan(tmp_path):
+    """docs/data_analysis.md step 0: days left summed over the days alive, the day of death, berries held and eaten; M5 the episode length"""
+    harvest_agent_report(tmp_path / "agent_reports_x.csv")
+    row = environments.agent_report_metrics(str(tmp_path)).iloc[0]
+    assert row["M4_total_days_left"] == (4 + 3) + (6 + 5 + 4) and row["M2_minimum_days_left"] == 7 and row["M3_maximum_days_left"] == 15
+    assert row["M2_minimum_days_alive"] == 2 and row["M4_total_days_alive"] == 5 and "M3_maximum_days_alive" not in row
+    assert row["M4_total_berries"] == 6 and row["M1_inequality_berries"] == 0
+    assert row["M5_robustness"] == 3
+
+
+def test_the_sweeps_metrics_are_unchanged(tmp_path):
+    """The sweep keeps its own M1-M5 (sweep_metrics): berries held and eaten, and M5 the agents' mean days lived"""
+    harvest_agent_report(tmp_path / "agent_reports_x.csv")
+    row = environments.agent_report_metrics(str(tmp_path), sweep=True).iloc[0]
+    assert row["M4_total"] == 6 and row["M2_minimum"] == 3 and row["M5_robustness"] == 2.5
+
+
+def test_a_cooperative_norm_throws_a_berry(tmp_path):
+    assert harvest.is_cooperative("IF,medium berries,THEN,throw,worse off agent,same group")
+    assert not harvest.is_cooperative("IF,high health,THEN,eat") and not harvest.is_cooperative("IF,a,THEN,share")
+    path = tmp_path / "norms.json"
+    path.write_text(json.dumps({"1": [{"IF,a,THEN,throw": {}}, {"IF,b,THEN,eat": {}}], "2": [{"IF,c,THEN,move": {}}]}))
+    norms = harvest.norm_metrics(str(path)).set_index("episode")
+    assert norms.loc[1, "cooperative_proportion"] == 0.5 and norms.loc[2, "cooperative_proportion"] == 0

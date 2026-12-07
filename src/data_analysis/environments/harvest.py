@@ -1,33 +1,119 @@
 """
 Harvest's analysis: the only harvest-specific analysis code; everything else in src/data_analysis/ is shared.
-    episode_metrics(agent_report_path) -- the paper's episode metrics M1-M5 (below), used by the multi-seed analysis
-        (src/data_analysis/multiseed_analysis.py) and harvest's sweep plug-in (src/sweep/environments/harvest.py)
+    episode_metrics(agent_report_path) -- the paper's episode metrics M1-M5 for the multi-seed analysis (src/data_analysis/
+        multiseed_analysis.py, docs/data_analysis.md), below
+    norm_metrics(emerged_norms_path) -- each episode's emerged norms and the proportion that are cooperative
+    sweep_metrics(agent_report_path) -- the learning-parameter sweep's metrics (src/sweep/environments/harvest.py), below: unchanged by
+        the analysis's, so the sweep's selection stays as approved
     HARVEST_NORMS -- which of harvest's norms are cooperative, and which are left out, for the norm processing (norm_processing.py)
     DataAnalysis -- the paper's per-experiment analysis (run.py's analysis option), on SocietyAnalysis (society_analysis.py)
 
-Harvest's episode metrics (the paper's M1-M5), from each agent's last row in a test episode of its agent report; an agent's berries are
-those it holds and has eaten:
-    M1_inequality -- Gini coefficient of the agents' berries (lower is better; src/inequality.py)
-    M2_minimum -- the fewest berries an agent has
-    M3_maximum -- the most berries an agent has
-    M4_total -- the society's total berries
+The analysis's metrics, one row per test episode. Three variables, each one value per agent per episode:
+    days_left   -- days left to live (ag_wellbeing), accumulated over the episode: days_left_to_live (its value at the end of each step)
+                   summed over every step the agent was alive. Not the report's total_days_left_to_live, which starts at 8 and, on a
+                   step where the agent gains a berry, adds the days left from before the berry
+    days_alive  -- the day the agent died (its last row's day; t_max if it survived)
+    berries     -- berries at the end of the episode: eaten plus still carried
+For each variable, over the society's agents in the episode:
+    M1_inequality_<variable> -- Gini coefficient (lower is better; src/inequality.py)
+    M2_minimum_<variable>    -- the lowest agent
+    M3_maximum_<variable>    -- the highest agent
+    M4_total_<variable>      -- the society's total
+And once per episode:
+    M5_robustness            -- the episode's length: the last day any agent was alive (the episode report's end_day).
+                                M3_maximum_days_alive is the same number, so it isn't computed
+Norms (from the run's emerged norms file, norm_metrics):
+    cooperative_proportion   -- the share of the episode's emerged norms that are cooperative (is_cooperative); missing (not 0) for an
+                                episode in which no norm emerged
+
+The sweep's metrics (sweep_metrics), from each agent's last row in an episode; an agent's berries are those it holds and has eaten:
+    M1_inequality -- Gini coefficient of the agents' berries; M2_minimum, M3_maximum, M4_total -- the fewest, most and total berries
     M5_robustness -- how long agents survive: the mean number of days they live in the episode
 """
+import json
 import pandas as pd
 from src.data_analysis.society_analysis import SocietyAnalysis
 from src.data_analysis.norm_processing import NormProcessing, central_tendency
 from src.inequality import gini
 
 AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
+#the agent report's days left to live at the end of each step
+DAYS_LEFT_COLUMN = "days_left_to_live"
 #what the multi-seed analysis takes from harvest (environments/__init__.py): its agent reports (Fruit Market's are fm_agent_reports_*,
 #which this doesn't match), the metrics episode_metrics makes from one, its main metrics (the paper's) and which are better lower
 AGENT_REPORTS = "agent_reports_*.csv"
-MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness"]
-LOWER_IS_BETTER = {"M1_inequality"}
+VARIABLES = ["days_left", "days_alive", "berries"]
+STATISTICS = [("M1_inequality", "gini"), ("M2_minimum", "min"), ("M3_maximum", "max"), ("M4_total", "sum")]
+#M3 of days alive (the longest-lived agent's last day) is the episode's last day: the same number as M5, so only M5 is kept
+DUPLICATES = ["M3_maximum_days_alive"]
+METRICS = [f"{name}_{variable}" for variable in VARIABLES for name, _ in STATISTICS if f"{name}_{variable}" not in DUPLICATES] + ["M5_robustness"]
+NORM_METRICS = ["cooperative_proportion"]
+#the metrics the analysis tests and tabulates: M1-M4 of each variable, M5, the number of emerged norms (the episode report's) and the
+#proportion that are cooperative
+MAIN_METRICS = METRICS + ["emerged_norms"] + NORM_METRICS
+LOWER_IS_BETTER = {metric for metric in METRICS if metric.startswith("M1_inequality")}
+#the metrics PriENE's aggregation is chosen on (docs/data_analysis.md step 1): M1-M4 of every variable, and M5. Not the norms: more norms,
+#or a larger share of cooperative ones, is how the societies differ in what they learn, not an outcome for the agents
+SELECTION_METRICS = list(METRICS)
+#the paper's tables (Tables 4 and 5): one per variable (its M1-M4), and one of M5 and the norms
+TABLES = ([(variable, [m for m in (f"{name}_{variable}" for name, _ in STATISTICS) if m in METRICS]) for variable in VARIABLES]
+          + [("robustness_norms", ["M5_robustness", "emerged_norms"] + NORM_METRICS)])
+
+
+def agent_values(agent_report_path):
+    """The three variables for each agent in each episode (one row per episode x agent)"""
+    agents = pd.read_csv(agent_report_path, usecols=AGENT_COLUMNS + [DAYS_LEFT_COLUMN])
+    agents = agents.sort_values(["episode", "agent_id", "day"], kind="stable")
+    by_agent = agents.groupby(["episode", "agent_id"])
+    last = by_agent.last()
+    return pd.DataFrame({"days_left": by_agent[DAYS_LEFT_COLUMN].sum(), "days_alive": last["day"],
+                         "berries": last["berries"] + last["berries_consumed"]}).reset_index()
 
 
 def episode_metrics(agent_report_path):
-    """M1-M5 for each episode of a harvest agent report (one row per episode)"""
+    """M1-M4 of each variable, and M5, for each episode of a harvest agent report (one row per episode)"""
+    values = agent_values(agent_report_path)
+    by_episode = values.groupby("episode")
+    table = pd.DataFrame(index=by_episode.size().index)
+    for variable in VARIABLES:
+        for name, statistic in STATISTICS:
+            if f"{name}_{variable}" in DUPLICATES:
+                continue
+            #as floats: a Gini aggregated with a Python function can come back as objects, which the statistics can't use
+            table[f"{name}_{variable}"] = by_episode[variable].agg(gini if statistic == "gini" else statistic).astype(float)
+    table["M5_robustness"] = by_episode["days_alive"].max()
+    return table.reset_index()
+
+
+def is_cooperative(norm_name):
+    """
+    A cooperative norm is one whose action throws a berry to another agent (the paper's IF <pre> THEN share), e.g.
+    "IF,medium berries,...,THEN,throw,worse off agent,same group"
+    """
+    return "throw" in norm_name.split("THEN", 1)[-1].lower()
+
+
+def norm_metrics(emerged_norms_path, cooperative=is_cooperative):
+    """
+    For each episode of a run's emerged norms file ({episode: [{norm name: statistics}, ...]}): the number of emerged norms, of
+    cooperative ones, and the proportion cooperative (missing for an episode with no emerged norms, so it doesn't count as 0). Every
+    norm counts, as in NormProcessing._count_norms (the paper's Fig. 3)
+    """
+    with open(emerged_norms_path) as file:
+        episodes = json.load(file)
+    rows = []
+    for episode, norm_list in episodes.items():
+        names = [name for norm in norm_list for name in norm]
+        cooperative_count = sum(cooperative(name) for name in names)
+        rows.append({"episode": int(episode), "norms": len(names), "cooperative_norms": cooperative_count,
+                     "cooperative_proportion": cooperative_count / len(names) if names else float("nan")})
+    #typed even when empty (a run in which no norm emerged), so a merge doesn't turn the metrics into objects
+    return pd.DataFrame(rows, columns=["episode", "norms", "cooperative_norms", "cooperative_proportion"]).astype(
+        {"episode": int, "norms": int, "cooperative_norms": int, "cooperative_proportion": float})
+
+
+def sweep_metrics(agent_report_path):
+    """The sweep's M1-M5 for each episode of a harvest agent report (one row per episode)"""
     agents = pd.read_csv(agent_report_path, usecols=AGENT_COLUMNS)
     last = agents.groupby(["episode", "agent_id"]).tail(1).assign(total=lambda d: d["berries"] + d["berries_consumed"])
     return last.groupby("episode").agg(M1_inequality=("total", gini), M2_minimum=("total", "min"), M3_maximum=("total", "max"),
@@ -35,7 +121,7 @@ def episode_metrics(agent_report_path):
 
 
 #harvest's norms for the norm processing: a cooperative norm throws a berry; throwing or eating with no berries is left out when merging
-HARVEST_NORMS = {"is_cooperative": lambda norm_name: "throw" in norm_name,
+HARVEST_NORMS = {"is_cooperative": is_cooperative,
                  "is_ignored": lambda norm_name: ("throw" in norm_name or "eat" in norm_name) and "no berries" in norm_name}
 
 

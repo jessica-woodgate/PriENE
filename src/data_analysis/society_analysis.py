@@ -18,6 +18,10 @@ class SocietyAnalysis():
     What analysing societies' outcomes shares, whatever the environment: significance tests between societies (ANOVA, Tukey's HSD and
     Cohen's d), the Gini coefficient, ranking societies on their metrics' central tendencies, and the plots and tables they're shown
     in. An environment's analysis (src/data_analysis/environments/, e.g. harvest.py) subclasses it with its own metrics and graphs.
+    Its significance tests (_perform_anova, _test_all_variables_significance) treat every episode as an independent replicate. They are
+    valid only for one trained run per society. For a multi-seed experiment, such as harvest_final, the tests and effect sizes come from
+    src/data_analysis/multiseed_analysis.py, which tests the runs (docs/data_analysis.md). Run on pooled episodes from several seeds,
+    these tests find differences that aren't there. The plots and the Gini coefficient here are still fine for exploring one run.
     Instance variables:
         num_agents -- number of agents in the simulation
         filepath -- path of file to save data to
