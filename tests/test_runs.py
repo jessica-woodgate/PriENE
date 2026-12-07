@@ -198,6 +198,22 @@ def test_the_summary_names_the_run_folder_the_run_writes_when_given_training_con
     assert naming.config_name(test) == execute.training_config_of(test, checkpoint_trained_with(tmp_path / "c", composed))[1] == "fast_learning"
 
 
+def test_fruit_market_runs_with_other_training_configs_get_folders_of_their_own(tmp_path):
+    import dataclasses
+    import os
+    from src import training_config as tc
+    from src.run_interface import naming
+    from src.run_interface.config import TrainingConfigRef
+    own = os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")
+    other = tmp_path / "fast.yaml"
+    tc.save(tc.load(own).with_values({"learning_rate": 0.0321}), str(other))
+    base = RunConfig(mode="train", scenario=ScenarioConfig("fruit_market", {}), society=SocietyConfig("homogeneous", "baseline", 16))
+    plain = naming.condition(base, naming.config_name(base))
+    assert naming.config_name(dataclasses.replace(base, training=TrainingConfigRef(path=own))) is None
+    fast = dataclasses.replace(base, training=TrainingConfigRef(path=str(other)))
+    assert naming.config_name(fast) == "fast" and naming.condition(fast, naming.config_name(fast)) == plain + "_fast"
+
+
 def test_will_says_what_relaunching_a_complete_direct_run_does(tmp_path, monkeypatch):
     import dataclasses
     from src.run_interface import interactive, naming

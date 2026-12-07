@@ -377,7 +377,7 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         #the checkpoint's own, or a given file or parts checked against it, as a harvest test's
         training_config = training_config_of(config, checkpoint_path)[0]
     flags = {"continue_run": config.training_options.continue_run}
-    enter_run_folder(config, naming.fruit_market_file_string(False, settings, mix, "x")[:-len("_x")],
+    enter_run_folder(config, naming.fruit_market_condition(settings, mix, naming.config_name(config)),
                      {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
                       "write_data": config.outputs.write_data, "max_episodes": max_episodes,
                       "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags, ask_continue)

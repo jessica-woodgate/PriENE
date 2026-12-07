@@ -139,6 +139,11 @@ def _harvest(config):
             "commons_parameters": ({k: s.get(k) for k in ("carrying_capacity", "growth_rate", "initial_stock")} if s.name == "commons" else None)}
 
 
+def fruit_market_condition(settings, society_mix, config_name=None):
+    """A Fruit Market run's condition, as its run folder names it: its settings, then its training config's name if it has one"""
+    return fruit_market_file_string(False, settings, society_mix, "x")[:-len("_x")] + (f"_{config_name}" if config_name else "")
+
+
 def fruit_market_settings(config):
     """A Fruit Market RunConfig's settings, as run.py records them beside its checkpoint (and names its outputs from)"""
     s = config.scenario
@@ -177,7 +182,7 @@ def checkpoint_name(config, config_name=None):
 def condition(config, config_name=None):
     """A run's condition, as its run folder (--output-root) names it"""
     if config.scenario.name == "fruit_market":
-        return fruit_market_file_string(False, fruit_market_settings(config), config.society.mix, "x")[:-len("_x")]
+        return fruit_market_condition(fruit_market_settings(config), config.society.mix, config_name)
     h = _harvest(config)
     return harvest_condition(h["scenario"], h["seasons"], h["season_length"], h["num_allocations"], h["mixed_allotments"], h["society_mix"],
                              h["num_agents"], h["max_days"], h["commons_parameters"], config_name)
@@ -257,8 +262,9 @@ def config_name(config):
     name_path = config.training.path or config.training.learning
     if config.mode == "test" and name_path is None:
         return None
-    if config.scenario.name == "fruit_market":
-        return None
     given = given_training_config(config)
+    if config.scenario.name == "fruit_market":
+        #named only when given and not Fruit Market's own (configs/training/fruit_market.yaml)
+        return None if given is None or given == tc.for_scenario("fruit_market") else tc.config_name(name_path)
     training_config = given if given is not None else tc.for_scenario(config.scenario.name)
     return None if training_config == tc.DEFAULT else tc.config_name(name_path or tc.scenario_config_path(config.scenario.name))
