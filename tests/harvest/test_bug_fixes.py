@@ -103,6 +103,22 @@ def test_the_sanction_sees_the_effect_of_every_action(in_tmp_dir, monkeypatch, a
     assert next_state[2] == pytest.approx((agent.berry_health_payoff * agent.berries + agent.health + agent.health_decay) / agent.health_decay)
 
 
+def test_a_scenarios_extra_agent_values_are_written_in_its_column_order(tmp_path, monkeypatch):
+    from tests.conftest import make_scenario_model
+    model = make_scenario_model(tmp_path, "capabilities", "baseline")
+    #a step, so each agent has acted
+    model.step()
+    model._agent_rows = []
+    written = []
+    model.write_data = True
+    monkeypatch.setattr(model, "_write_agent_report_row", written.append)
+    monkeypatch.setattr(model, "extra_agent_report_columns", lambda: ["first", "second"])
+    #the scenario gives its values in another order than its columns
+    monkeypatch.setattr(model, "extra_agent_report_values", lambda agent: {"second": 2, "first": 1})
+    model._collect_agent_data(model.get_living_agents()[0])
+    assert written[0][-2:] == [1, 2] and model._agent_rows[0][-2:] == [1, 2]
+
+
 def test_an_unknown_principle_raises_clearly():
     with pytest.raises(UnrecognisedPrinciple, match="multiobjective"):
         EthicsModule(0.4, "multiobjective")

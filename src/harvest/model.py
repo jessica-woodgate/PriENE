@@ -769,10 +769,11 @@ class HarvestModel(SocietyModel):
                   agent.current_group_thrown_to, agent.current_agent_thrown_to, agent.current_reward, agent.current_sanction, self._num_agent_norms(agent), self.season, self._current_season_quality(),
                   self._seasonal_berry_target(agent), self._allotment_regrowth_delay(agent)]
         extra_values = self.extra_agent_report_values(agent)
-        self._agent_rows.append(values + [extra_values[column] for column in self.extra_agent_report_columns()])
+        #the scenario's values by column name, in its columns' order (the report's header), whatever order it gives them in
+        row = values + [extra_values[column] for column in self.extra_agent_report_columns()]
+        self._agent_rows.append(row)
         if self.write_data and not self.training:
-            #the scenario's values in the order it gives them, as a one-row DataFrame of them would write them
-            self._write_agent_report_row(values + list(extra_values.values()))
+            self._write_agent_report_row(row)
 
     def _collect_model_episode_data(self):
         #every row of the agent reporter is added with index 0, so select this episode's rows by value, not by index
