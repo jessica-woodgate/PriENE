@@ -57,7 +57,16 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
 
        python -m pytest -n 8
 
-   With Melting Pot installed, the Fruit Market tests run too; without it, they are skipped.
+   With Melting Pot installed, the Fruit Market tests run too; without it, they are skipped. `-rs` lists each skip's reason.
+
+   Then, in the same session, make the first runs and check their names. `runs/` isn't in git, so on a fresh clone the test of
+   existing runs' names (`tests/test_run_naming.py`) is skipped ("needs runs in runs/") until a run exists. The sweep's smoke test
+   (step 2.1) writes runs into `runs/harvest/harvest_sweep_smoke/`, and the test then checks them:
+
+       python run.py sweep --harvest --smoke
+       python -m pytest -rs tests/test_run_naming.py
+
+   It should pass with nothing skipped.
    - Not on a login node. Many tests start `run.py` as a subprocess; with 8 workers this can reach a login node's per-user limit on
      threads, and the runs then fail as they import numpy (`pthread_create failed`, a segfault or a `KeyboardInterrupt`).
    - `run.py` and the tests keep numpy's and scipy's BLAS (OpenBLAS) to one thread unless `OPENBLAS_NUM_THREADS` is set outside;
@@ -77,7 +86,8 @@ The method is in `docs/learning_sweep.md` (§11 is its user guide). Each step be
 Market. The sweep file is `configs/sweeps/<environment>_learning.yaml`.
 
 1. **Smoke test** in an interactive session. It runs the whole pipeline with tiny budgets into
-   `runs/<environment>/<environment>_sweep_smoke/`, and should end with "written: …":
+   `runs/<environment>/<environment>_sweep_smoke/`, and should end with "written: …" (harvest's was run in step 1.5; run it again
+   after changing the code):
 
        python run.py sweep --harvest --smoke
 
