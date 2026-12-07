@@ -1,0 +1,211 @@
+# Analysis plan: harvest_final
+
+Written and committed **before** `runs/harvest/harvest_final/analysis/` is produced. Any change made after seeing results goes
+under *Deviations*, with its date and reason. The code is `src/data_analysis/multiseed_analysis.py`, with harvest's metrics in
+`src/data_analysis/environments/harvest.py`. One command runs every step:
+
+    python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml \
+        --aggregations veto optimist average majoritarian
+
+The original paper's per-experiment analysis (ANOVA and Tukey on episodes, `SocietyAnalysis`) is not used: it treats every episode
+as a replicate (see below).
+
+## What was looked at before writing this
+
+Every training and test run had finished. Before writing, only these were looked at:
+- the training status (`status.md`): which runs converged and which reached the cap;
+- one test run (allotment / average / seed 1): its agent and episode reports and norms file, to check the metrics' definitions
+  (M5 against `end_day`, the norm counts) and to give the equivalence margin's size in units (step 4).
+
+No society was compared with another, and no other test run was read.
+
+## The experiment in one paragraph
+
+There are 8 societies: 4 that use one principle or none, and 4 that aggregate several principles. Each society was trained 5 times,
+with seeds 1–5, giving 40 trained runs. Each run was tested in 8 conditions (4 scenarios, each without and with seasons), for 500
+test episodes per condition. All runs use the same test seed, so every run sees the same 500 test episodes.
+
+## The one idea everything rests on
+
+A trained run is one replicate, not 500. The 500 test episodes all come from the same trained networks: they measure that run very
+precisely, but they say nothing about how a different training run of the same society would turn out. So every test below compares
+**run means**, with 5 runs per society. Tests that treat episodes as replicates (the earlier paper's ANOVA and Tukey on episodes, or a
+mixed model with no run term) report differences that aren't there. In a simulation with no real difference
+(`python -m src.data_analysis.analysis_null_simulation`), they did so 55–59% of the time instead of 5%, while the main test (step 2)
+did so 4–7% of the time:
+
+| Test | 2 societies (200 simulated experiments) | 8 societies, each against the first (300) |
+|---|---|---|
+| main test: run means, seed as block (step 2) | 6.5% | 4.4% |
+| paired t on run means (sensitivity check) | 6.5% | 4.8% |
+| mixed model with a run term, t on the runs' df (`--mixed-model`) | 7.0% | not run |
+| mixed model with a run term, z | 17% | not run |
+| mixed model without a run term, z | 59% | not run |
+| episode-level ANOVA (the original paper's) | 57.5% | 55% |
+
+The simulation's variance components are assumptions, not estimates from this experiment: seed SD 0.5, run SD 1.0, episode SD 0.5,
+noise SD 3.0, 5 seeds and 100 episodes. How badly the episode-level tests fail depends on them (the more a run's own level varies
+against the noise, the worse). The main test's level doesn't. With 200 experiments, a rate's standard error is about 1.5 points.
+
+## Step by step
+
+### Step 0: from agent reports to one number per run
+
+1. **Episode metrics.** For every test episode, compute each metric from the agent reports, the step-by-step data of each agent
+   (`src/data_analysis/environments/harvest.py`, `episode_metrics`). This gives one value per metric per episode.
+2. **Run means.** For each run (society × seed) and condition, average each metric over its 500 test episodes. This gives one
+   number per run, metric and condition (`per_seed.csv`). The median and the SD over episodes are kept too: the median for
+   description, the SD for the effect size.
+3. **Society summary.** For a society, the mean of its 5 run means is its result (`across_seeds.csv`). The tests use the 5 run
+   means themselves, not just this summary, because the spread between runs is what tells us how sure we can be.
+
+#### The metrics (`src/data_analysis/environments/harvest.py`)
+
+Each agent gets three values per episode, from its rows in the agent report (one row per day it is alive):
+
+| Variable | What it is, for one agent in one episode |
+|---|---|
+| `days_left` | days left to live (ag_wellbeing), accumulated over the episode: `days_left_to_live` (its value at the end of each step) added up over every step the agent was alive |
+| `days_alive` | the day it died (or the last day, if it survived) |
+| `berries` | berries at the end of the episode: all it ate plus any still carried |
+
+The report's own running total, `total_days_left_to_live`, isn't used for `days_left`. It starts at 8 rather than 0, and on a step
+where the agent gains a berry it adds the days left from before the berry. That makes it about 0.3% lower per episode, and the
+shortfall grows with the berries an agent eats or receives, which would slightly disadvantage societies that share.
+
+For each variable, over the society's agents (4 per episode):
+
+- **M1 inequality**: Gini coefficient (lower is better; `src/inequality.py`);
+- **M2 minimum**: the agent with the least;
+- **M3 maximum**: the agent with the most;
+- **M4 total**: the whole society's total.
+
+Once per episode:
+
+- **M5 robustness**: the episode's length, the last day any agent was alive. It equals the episode report's `end_day` (checked on
+  allotment / average / seed 1: all 500 episodes match). M3 of days alive is the same number by definition, so it is not computed.
+- **Emerged norms**: the number of norms that emerged in the episode. The norms file's count matches the episode report's
+  `num_emerged_norms` in all 500 episodes.
+- **Cooperative proportion**: the share of those norms that are cooperative. These are norms whose action (after `THEN`) throws a
+  berry, e.g. `IF,...,THEN,throw,worse off agent,same group`. An episode in which no norm emerged is left out rather than counted as 0.
+  In the run checked, cooperative norms emerged in only 8% of episodes, so the run means will be small numbers, mostly driven by those
+  episodes. A run in which no norm emerged in any episode of a condition has no run mean there: step 2 then uses the other runs (its
+  df falls by one), and step 3 doesn't test the metric and says so (`across_conditions.csv`, `summary.md`).
+
+These are the analysis's metrics. The learning-parameter sweep keeps its own (`sweep_metrics`): berries only, and M5 the agents' mean
+days lived, as its selection rule was approved on them.
+
+That gives 14 metrics, and each one is tested separately. The episode report's other columns (`mean_reward`, `max_health` and so on)
+are summarised in `per_seed.csv` and `across_seeds.csv` but not tested.
+
+### Step 1: choose PriENE from the aggregations
+
+For each condition, PriENE is the aggregation that does best overall. It is chosen by a rule fixed now, before any results are seen:
+
+1. In that condition, rank the 4 aggregations on each of the 12 outcome metrics (M1–M4 of the three variables, without M3 of days alive, and M5), using their
+   means over the 5 seeds (1 = best, in each metric's own direction). The two norm metrics are left out: they describe what the
+   societies learn, not how well their agents do.
+2. Average each aggregation's ranks. The lowest average rank is PriENE. A tie goes to the aggregation ranked first on more metrics,
+   and then alphabetically. Ties are reported.
+3. Do the same once on each run's mean over all 8 conditions. This gives the overall PriENE, used in step 3.
+
+Two checks are reported with the choice (`selection.csv`, `aggregation_contrasts.csv`):
+
+- **Stability.** In how many of the 5 seeds, taken one at a time, the same aggregation would have been chosen. 5 of 5 is a clear
+  winner. 2 of 5 means the choice is close to a toss-up.
+- **Do the aggregations actually differ?** Each aggregation is tested against each other aggregation with the same test as step 2,
+  as a family of its own (6 pairs, Holm within them).
+  If they don't differ, the paper should say that PriENE's results hold for whichever aggregation is used, not that one aggregation
+  suits that scenario.
+
+### Step 2: compare PriENE with the other societies (the main test)
+
+For each condition and metric:
+
+1. Take the 40 run means and fit `run_mean ~ society + seed`. The seed is a block: seed 3 of every society shares a seed, so any
+   effect of the seed itself is taken out.
+2. Test **every aggregation** against each of the 4 other societies, which is 16 comparisons. Correct for all 16 at once, with Holm's
+   method for p-values and Bonferroni for the "family" confidence intervals.
+3. Report the 4 comparisons for the aggregation chosen as PriENE in step 1 (`priene_contrasts.csv`).
+
+**Why test all four and then pick PriENE's rows, rather than test only PriENE?** Step 1 chose PriENE because it looked best in
+these same runs. Some of that lead is luck. Testing the winner of four as if it had been chosen in advance overstates how sure we are,
+because each of the four had a chance to get lucky. Correcting for all 16 comparisons makes the claim "the aggregation chosen as
+PriENE beats society X" hold whichever aggregation was chosen. This costs some power, and it is the price of choosing from the same
+data. One bias remains: the chosen aggregation's size of effect is a little optimistic, because the chosen one is the one whose luck
+ran its way. The paper should say so.
+
+Each comparison reports:
+
+- the **difference** in the metric's units, with its 95% CI and its family interval;
+- **p** (t-test, 28 df) and **p_holm**;
+- **d_episode**: the difference divided by the spread of single test episodes within a run. It is comparable to the d in the
+  earlier paper and to the 0.2 / 0.5 / 0.8 labels, and it is the d in the tables. (`d_seed_means`, from the spread of run means, comes
+  out several times larger for the same difference and is not labelled.)
+
+### Step 3: all conditions at once
+
+The same 40 networks were tested in all 8 conditions, so condition is a repeated measure of each run. For each metric, one analysis
+on all the run means (`across_conditions.csv`; a split-plot ANOVA, with Greenhouse–Geisser correction for the conditions) asks:
+
+- **society**: do the societies differ, averaged over the conditions? This is tested against the run-to-run variation, with 28 df.
+- **condition**: do the conditions differ?
+- **society × condition**: does the gap between societies depend on the condition?
+- **aggregation × condition**: among the aggregations only, does which one does best depend on the condition? If it does, choosing
+  PriENE per condition is justified. If it doesn't, one aggregation should be named PriENE for every condition (the overall PriENE
+  from step 1).
+
+The overall PriENE is then compared with the other societies on each run's mean over all conditions, with the same test as step 2
+(rows with condition `all_conditions`). There, the within-run episode SD (for d_episode and the margin) is pooled over the conditions'
+own SDs, so the differences between conditions don't widen it.
+
+### Step 4: different, equivalent, or can't tell
+
+A comparison that isn't significant doesn't show that two societies are the same: with 5 runs per society, small differences can't
+be detected. So every comparison in steps 1–3 also gets an equivalence test (TOST): is the difference shown to lie within
+±0.2 within-run episode SDs (the margin, `--equivalence-margin`)? This is the conventional "small" effect size, fixed here before
+any results. On the run checked (allotment / average / seed 1) it is, for example, ±5.7 berries for M4 total berries, ±2.8 berries for
+M2 minimum berries, ±0.035 for the Gini coefficients and ±3.9 days for M5 robustness. Each comparison is then:
+
+- **different**: Holm p < 0.05;
+- **equivalent**: the difference is shown to be inside the margin (Holm-corrected);
+- **inconclusive**: neither. The data can't tell. Write "no difference was detected", never "they perform the same".
+
+Claims such as "joint best" in the paper need **equivalent**. Otherwise, write that the CI includes 0.
+
+## Sensitivity checks (supplement; they don't replace the main test)
+
+- Paired t-tests on run means (each pair's own variance, df = 4), on step 2's pairs and Holm-corrected over the same family.
+  Disagreements with step 2 are listed in `summary.md`.
+- The episode-level mixed model with a run term (`--mixed-model`), which should agree with step 2. Each fit is made twice (L-BFGS
+  then Powell, and Powell alone) and the better likelihood kept: with the run term, L-BFGS alone can stop at a far worse fit.
+- Consistency: in how many of the 5 seeds society A beats society B.
+
+## Reporting
+
+- Per condition, one table per variable with its M1–M4, and one with M5 and the norms (`table_<condition>_<variable>.tex`, as the
+  paper's Tables 4 and 5). Each gives each society's mean (median) of run means, and d_episode of PriENE against it. `*` marks
+  different and `=` marks equivalent. The PriENE row names the aggregation it is. Marks against the societies that aren't
+  aggregations come from step 2's family; marks against the other aggregations come from their own family (step 1).
+- **Number of tests.** There are 14 metrics × 9 condition sets (8 conditions and all of them together), each with 16 comparisons.
+  Holm corrects within each set of 16 only, so a few of the many results will be significant by chance. Report every family, and
+  base claims on patterns that hold across metrics and conditions, and on step 3, not on single results.
+- The aggregation chosen per condition, its stability (seeds chosen in), and whether the aggregations differ.
+- Step 3's tests per metric.
+- Runs that reached the 10,000-episode cap without converging (7 of 40) are included. Name their societies and seeds, and say so if
+  they cluster in one society. From `status.md`: utilitarian seeds 2 and 4, average seeds 3 and 4, majoritarian seed 2, optimist
+  seed 4 and veto seed 1. Five of the seven are aggregations, so the paper should say that PriENE is chosen partly from runs that
+  hadn't converged.
+- Learning curves (mean ± SD across seeds) and the norms that emerged in all 5 seeds.
+
+## Reproduce
+
+    git checkout <commit recorded in analysis/provenance.json>
+    python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml --aggregations veto optimist average majoritarian
+
+`provenance.json` records the commit, package versions, arguments, and the SHA-256 of every report read and every output written.
+Run the analysis from a clean commit: it warns if `src/` has uncommitted changes.
+
+## Deviations
+
+(none yet)
