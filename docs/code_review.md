@@ -636,6 +636,7 @@ bugs were fixed; B5, B6 and B9 were the last, and `tests/test_review_findings.py
 | B29 | a scenario's extra agent report values written by column name | `test_bug_fixes.py` | none (commons already in order) |
 | B30 | a network checkpoint written with `_write_atomically` | `test_dqn.py` | none |
 | B9 | one loss gives that loss as the mean | `test_dqn.py` (moved from `test_review_findings.py`, now removed) | none in the reference outputs |
+| D1 | `environment.yml` from conda-forge (every pin checked for linux-aarch64, Python 3.11), with `pyyaml` and `h5py`; `requirements-fruit-market.txt` pins Melting Pot and everything it needs beyond `environment.yml`, installed with `--no-deps`, so `constraints-prenv.txt` was removed | none (`pip install --dry-run --no-deps` satisfied in prenv) | none |
 | I6 | one Gini coefficient, `src/inequality.py`, for every model and the analysis | `test_gini.py`: `test_the_one_gini_gives_the_known_values`, `test_every_gini_is_the_shared_one` | none |
 
 **B31 not fixed, by decision.** No change to Melting Pot's engine or its Lua behaviour, including from PriENE's own level. Fruit Market

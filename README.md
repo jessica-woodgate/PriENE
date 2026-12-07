@@ -14,26 +14,23 @@ This repository includes the codebase for the paper "Combining Normative Ethics 
 PriENE is a framework for implementing multiple normative ethics principles in decision-making capacities of norm-learning agents. This codebase facilitates the creation of agents that aggregate multiple principles to evaluate the effects of their actions on the well-being of other agents. By operationalising principles, PriENE agents learn behaviours that promote prosocial norms which balance individual interests with collective well-being. Evaluations in simulated harvesting scenarios demonstrate that PriENE agents enhance fairness and sustainability compared to agents that implement individual principles.
 
 ## Initialisation
-To set up the environment, create a conda environment using:
+Create the conda environment (from conda-forge; the same file on macOS, Linux and Isambard 3), and activate it:
 
 ```bash
 conda env create -f environment.yml
-```
-
-Activate the environment:
-
-```bash
 conda activate prenv
 ```
 
-Fruit Market also needs Melting Pot:
+That is everything harvest needs. Fruit Market also needs Melting Pot, installed into the activated environment:
 
 ```bash
-pip install -c constraints-prenv.txt -r requirements-fruit-market.txt
-pip install --no-deps dm-meltingpot==2.4.1
+pip install --no-deps -r requirements-fruit-market.txt
 ```
 
-To run on Isambard 3, see `docs/isambard3.md`.
+`--no-deps` matters: Melting Pot also declares `pygame-ce` (which would overwrite `pygame`) and an unpinned TensorFlow, which its
+substrate doesn't need. Everything else it needs is pinned in that file or comes with `environment.yml`.
+
+To run on Isambard 3, follow `docs/isambard3.md` step by step.
 
 ## Usage
 

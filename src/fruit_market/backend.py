@@ -19,8 +19,7 @@ LEVEL_NAME = "priene_trade"
 INDIVIDUAL_OBSERVATIONS = ["READY_TO_SHOOT", "STAMINA", "INVENTORY", "MY_OFFER", "HUNGER", "POSITION", "ORIENTATION", "HELD_BY"]
 GLOBAL_OBSERVATIONS = ["WORLD.TREES"]
 INSTALL_HINT = ("The fruit_market scenario needs Melting Pot, which isn't installed. Install it with\n"
-                "    pip install -c constraints-prenv.txt -r requirements-fruit-market.txt\n"
-                "    pip install --no-deps dm-meltingpot==2.4.1")
+                "    pip install --no-deps -r requirements-fruit-market.txt")
 
 class MeltingPotMissing(HarvestException):
     def __init__(self):

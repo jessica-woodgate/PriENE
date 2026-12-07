@@ -1,8 +1,12 @@
-# Optional: what the fruit_market scenario needs on top of the existing environment. Install in two steps, so Melting Pot's own unpinned
-# dependencies (tensorflow, pygame-ce, ...) aren't installed and nothing already installed changes:
-#   pip install -c constraints-prenv.txt -r requirements-fruit-market.txt
-#   pip install --no-deps dm-meltingpot==2.4.1
-# Only the packages Melting Pot's substrate code imports, at the versions the constrained install resolved to (13 Nov 2026):
+# What Fruit Market needs on top of environment.yml: Melting Pot and the packages its substrate code imports, every one pinned. Install
+# into the activated prenv with
+#   pip install --no-deps -r requirements-fruit-market.txt
+# --no-deps: Melting Pot also declares opencv-python, pygame-ce (which would overwrite pygame) and an unpinned tensorflow, none of which
+# its substrate needs; everything else these packages need (absl-py, numpy, scipy, pyyaml, ml-dtypes, opt-einsum, wrapt,
+# typing-extensions, ...) comes with environment.yml. A separate file, not part of environment.yml, because conda can't install one
+# package without its dependencies, and so that harvest's environment builds where dmlab2d can't (its aarch64 wheels need glibc 2.35;
+# docs/isambard3.md). Versions as installed in prenv (13 Nov 2026).
+dm-meltingpot==2.4.1
 dmlab2d==1.0.2
 dm-env==1.6
 dm-tree==0.1.10
@@ -13,3 +17,4 @@ chex==0.1.90
 jax==0.4.34
 jaxlib==0.4.34
 toolz==1.2.0
+attrs==26.1.0
