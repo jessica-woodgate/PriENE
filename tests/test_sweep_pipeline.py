@@ -306,6 +306,20 @@ def test_the_command_line_writes_one_job_script_per_configuration_with_its_seeds
     assert sum(line.startswith("# A1 ") for line in lines) == 4
 
 
+def test_a_validation_already_running_isnt_launched_again(tmp_path):
+    import types
+    from src.sweep.engine import runs
+
+    def popen(*args, **kwargs):
+        raise AssertionError("launched a validation that is running")
+    environment = types.SimpleNamespace(name="harvest", validation_episodes=10, validate_flags=lambda: [], report_prefix="")
+    spec = {"folder": str(tmp_path), "environment": environment, "name": "x", "validation_base_seed": 3000}
+    run = runs.Run(spec, "A1", "c00", {}, 201)
+    os.makedirs(run.validate_folder)
+    write_status(run.validate_folder, "running")
+    assert runs.validate(run, log=lambda message: None, popen=popen) == "running"
+
+
 def test_the_job_scripts_ask_for_memory_per_cpu_and_refuse_over_24_hours(tmp_path):
     from src.sweep.engine import cli
     path = sweep_file(tmp_path)

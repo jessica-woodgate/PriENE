@@ -114,8 +114,10 @@ def train(run, poll_seconds=POLL_SECONDS, log=print, popen=None):
 
 
 def validate(run, log=print, popen=None):
-    if validation_state(run) == DONE:
-        return DONE
+    state = validation_state(run)
+    #a validation running elsewhere (e.g. a job script's --run beside the pipeline) isn't launched again, as train() does
+    if state in (DONE, "running"):
+        return state
     log(f"validating {run.name}")
     launch = {"popen": popen} if popen else {}
     process_pool.launch(expand(run.validate_command(), run.spec), os.path.join(run.folder, "validate_runner.log"), **launch)
