@@ -91,6 +91,20 @@ def test_a_dry_run_prints_the_summary_and_the_resolved_yaml_and_runs_nothing(tmp
     assert not (tmp_path / "runs").exists()
 
 
+def test_a_flag_given_with_its_default_value_still_overrides_the_run_file(tmp_path):
+    out = run_py(tmp_path, ["train", "--dry-run", "--seed", "7", "--checkpoint-every", "5", "--days", "200", *CONDITION])
+    run_file = tmp_path / "run.yaml"
+    run_file.write_text(out[out.index("mode: train"):])
+    assert "training: 7" in run_file.read_text() and "checkpoint_every: 5" in run_file.read_text()
+    #--seed 42 and --checkpoint-every 1 are argparse's defaults: given, they still win over the file's values (flags > --config)
+    again = run_py(tmp_path, ["train", "--dry-run", "--config", str(run_file), "--seed", "42", "--checkpoint-every", "1"])
+    resolved = again[again.index("mode: train"):]
+    assert "training: 42" in resolved and "checkpoint_every: 1" in resolved
+    #not given: the file's values
+    kept = run_py(tmp_path, ["train", "--dry-run", "--config", str(run_file)])
+    assert "training: 7" in kept[kept.index("mode: train"):]
+
+
 def test_a_described_run_with_problems_runs_nothing_and_lists_them(tmp_path):
     result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--yes", "--scenario", "allotment", "--society-mix",
                              "heterogeneous", "--layout", "separate", "--groups", "3", "--num-agents", "5", "--steps", "10"],

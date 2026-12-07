@@ -515,6 +515,14 @@ if args.option == "experiments":
         parser.error(f"{', '.join(final_only)} are for final experiment files (kind: final_training, src/final_runs.py)")
     raise SystemExit(run_experiments(args.experiment_file, args.max_workers, args.list, args.status))
 
+def given_flags(argv):
+    """The destinations of the options given on the command line: parsed again with every default suppressed"""
+    import copy
+    quiet = copy.deepcopy(parser)
+    for action in quiet._actions:
+        action.default = argparse.SUPPRESS
+    return set(vars(quiet.parse_known_args(argv)[0]))
+
 def described_run(mode):
     """
     A run described by one RunConfig (docs/run_interface.md §2.4-2.8): resolved from the flags given, the --config file, the preset and the
@@ -522,11 +530,13 @@ def described_run(mode):
     """
     import sys
     from src.run_interface import interactive, resolve as rs
+    #the flags actually given (a flag given with argparse's default value is still given, and wins over --config's file)
+    given = given_flags(sys.argv[1:])
     flags = {}
     for name in rs.every_field():
         dest = {"agent_types": "agent_type"}.get(name, name)
         value = getattr(args, dest, None)
-        if value is not None and value != parser.get_default(dest):
+        if dest in given and value is not None:
             flags[name] = value
     file_values = None
     if args.config:
