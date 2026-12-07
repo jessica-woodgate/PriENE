@@ -636,6 +636,7 @@ bugs were fixed; B5, B6 and B9 were the last, and `tests/test_review_findings.py
 | B29 | a scenario's extra agent report values written by column name | `test_bug_fixes.py` | none (commons already in order) |
 | B30 | a network checkpoint written with `_write_atomically` | `test_dqn.py` | none |
 | B9 | one loss gives that loss as the mean | `test_dqn.py` (moved from `test_review_findings.py`, now removed) | none in the reference outputs |
+| I6 | one Gini coefficient, `src/inequality.py`, for every model and the analysis | `test_gini.py`: `test_the_one_gini_gives_the_known_values`, `test_every_gini_is_the_shared_one` | none |
 
 **B31 not fixed, by decision.** No change to Melting Pot's engine or its Lua behaviour, including from PriENE's own level. Fruit Market
 stays not reproducible with a fixed seed, so its results vary between runs of the same seed.
@@ -662,6 +663,36 @@ stays not reproducible with a fixed seed, so its results vary between runs of th
   (3 times in about 14 full runs).
 - A run that failed this way is continued from its last checkpoint (`final_runs`: with `--retry-failed`), so results are unaffected, but
   the cause isn't known.
+
+**N1, investigated (7 Dec 2026).**
+- **Seen again:** 3 more times in this stage's checks, all in the tests or reference outputs:
+  - `continued_basic_homogeneous_split`'s continued training, twice (`[8,128]`, `[7,128] vs. [0]`);
+  - `commons` heterogeneous training (`[128,5] vs. [0]`);
+  - `test_modes.py::test_training_updates_the_networks_and_decays_epsilon`, a run training from scratch, in the gradients' sum:
+    `AddN ... Input 0: [0] != input 1: [64]` (`dqn.py:141`).
+  - Every rerun passed.
+- **What it is:** a tensor of size 0 partway through the compiled training step, in different operations. The values are right and
+  the error is intermittent, so it looks like a race inside TensorFlow's executor (TensorFlow 2.16.2 with Keras 3.15.1, CPU only;
+  no Metal).
+- **What it isn't:**
+  - continuing from a checkpoint, as one failure trained from scratch;
+  - Python's hash randomisation, as 80 fixed `PYTHONHASHSEED`s passed;
+  - long training, saving or fresh graphs. None of these failed, all 12 processes at once on 8 cores with TensorFlow's default threads:
+    - 48 runs of the failing reference step;
+    - about 480,000 steps of the bare learning loop;
+    - 1,800 episodes of the real harvest model;
+    - 12,000 freshly built networks.
+- **Where it shows:** only in processes given no thread count (the tests and reference outputs), each then using TensorFlow's
+  default pools across every core, and only while the machine was oversubscribed. The real runners always pass `--num-threads 1`, and
+  no log of the final experiment's 360 runs has it.
+- **Mitigation (not a root-cause fix):**
+  - The tests (`tests/conftest.py`) and the reference outputs (`tests/reference_outputs.py`) now run TensorFlow on one thread, as the
+    real runs do, through `TF_NUM_INTEROP_THREADS` and `TF_NUM_INTRAOP_THREADS`.
+  - Run commands, and so `run.json` and `settings.json`, are unchanged.
+  - As N1 can't be made to happen on demand, the evidence it's gone is the checks passing from here: at its earlier rate (about 1 in
+    7 full checks), about 20 clean checks in a row.
+- **The root cause** may be fixed by a newer TensorFlow. Upgrading would change package versions, which frozen experiments refuse
+  (B14), so not before `harvest_final`'s analysis.
 
 **New finding N2 (fixed): `run.py train --dry-run` trained.** `--dry-run` was a sweep option only, so `train` and `test` ignored it and
 ran, although docs/run_interface.md §2.8 describes it for them. Now it prints the summary and the resolved YAML, never prompts, and runs

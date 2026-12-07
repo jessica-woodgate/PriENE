@@ -30,7 +30,12 @@ import tempfile
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#TensorFlow on one thread in every run (intra- and inter-op), as the real runs are (--num-threads 1), through the environment so no
+#run's command (nor its run.json or settings.json) changes; the workers and every run.py step inherit it. See N1, docs/code_review.md
+os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
+os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
+
+REPO =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFERENCE_DIR = os.path.join(REPO, "tests", "reference_data")
 HASHES_FILE = os.path.join(REFERENCE_DIR, "hashes.json")
 OUTPUTS_DIR = os.path.join(REFERENCE_DIR, "outputs")

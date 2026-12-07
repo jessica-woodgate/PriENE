@@ -1,5 +1,11 @@
 import os
 
+#TensorFlow on one thread (intra- and inter-op) in every test process and every run.py a test starts, as the real runs are
+#(--num-threads 1); set before TensorFlow starts. With its default pools across every core, N1 (docs/code_review.md) appeared,
+#rarely, under the parallel suite
+os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
+os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
+
 import pytest
 from src.harvest.model import HarvestModel
 from src.harvest.scenarios.basic_harvest import BasicHarvest
