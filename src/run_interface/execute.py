@@ -22,7 +22,7 @@ from src import training_config as tc
 from src.checkpoints import (CheckpointExistsException, checkpoint_in_run_folder, checkpoint_max_days, checkpoint_training_config,
                              finished_episode, loading_checkpoint_path, prepare_training_checkpoints, record_agent_types,
                              resolve_checkpoint, society_checkpoint_path, training_folder)
-from src.convergence import CONVERGENCE_PREFIX, ConvergenceMonitor, training_finished
+from src.convergence import CONVERGENCE_PREFIX, ConvergenceMonitor
 from src.output_paths import RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR, results_dir, run_folder_layout, use_run_folder_layout
 #STOPPED_EXIT_CODE: run.py's exit code for a run that stopped when asked to, as the runners read it
 from src.process_pool import STOPPED_EXIT_CODE
@@ -116,29 +116,18 @@ def agent_types_to_run(society_mix):
 
 # --- what a run needs, from its RunConfig ---
 
-def _load(path):
-    return tc.load(path)
-
-
 def training_config_of(config, checkpoint_path=None):
     """
     The run's training config and its name in names (None for the scenario's own), as run.py chose them: training uses the file or parts
     given, else the scenario's own; testing uses the one the checkpoint was trained with unless one is given, which must be that one
     """
     ref = config.training
-    given = None
-    if ref.path:
-        given = _load(ref.path)
-    elif ref.learning:
-        sanction = ref.sanction
-        sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
-        given = tc.compose(tc.read_part("learning", ref.learning), tc.read_part("rewards", ref.rewards) if ref.rewards else None,
-                           tc.read_part("sanction", sanction) if sanction is not None else None)
+    #the config given and its name as the run folder carries it: naming's, so the summary names the folder the run writes
+    given = naming.given_training_config(config)
     name_path = ref.path or ref.learning
     if config.mode == "train":
         training_config = given if given is not None else tc.for_scenario(config.scenario.name)
-        name = None if training_config == tc.DEFAULT else tc.config_name(name_path or tc.scenario_config_path(config.scenario.name))
-        return training_config, name
+        return training_config, naming.config_name(config)
     recorded = checkpoint_training_config(checkpoint_path)
     if given is None:
         if recorded is not None:
@@ -150,7 +139,7 @@ def training_config_of(config, checkpoint_path=None):
     if given != trained_with:
         raise SystemExit(f"{name_path} isn't the training config the checkpoint in {checkpoint_path} was trained with (recorded in its "
                          f"settings.json)")
-    return given, (None if given == tc.DEFAULT else tc.config_name(name_path))
+    return given, naming.config_name(config)
 
 
 def checkpoint_root(config):
@@ -195,16 +184,16 @@ def enter_run_folder(config, condition, configuration, flags, ask_continue=None)
     os.chdir(folder)
     log_to_folder(folder)
     status = read_status(folder)
-    until_converged = config.training_options.until_converged
-    if status == "complete" and mode == "train" and until_converged and not training_finished(folder):
+    #what a complete run does: naming.on_complete, as the summary's "will" says it
+    action = naming.on_complete(config, folder, flags.get("continue_run")) if status == "complete" else None
+    if action == "continue (not converged)":
         #a training run that stopped when exploration decayed (or before converging) trains on from its checkpoint until converged
         print(f"{folder} is complete, but its learning hasn't converged: continuing it from its checkpoint until it has.")
         flags["continue_run"] = True
-    elif (status == "complete" and mode == "train" and config.folder.experiment.endswith("_" + naming.ADHOC)
-          and _continue_complete(folder, flags, ask_continue)):
+    elif action in ("continue", "ask") and _continue_complete(folder, flags, ask_continue):
         #a complete direct training run (no experiment) trains on from its checkpoint only when asked to (--continue y, or the prompt)
         flags["continue_run"] = True
-    elif status == "complete" and mode == "test" and config.folder.experiment.endswith("_" + naming.ADHOC):
+    elif action == "rerun":
         #a direct test run (no experiment) is run again when asked again, e.g. with other norms: its earlier outputs moved aside
         earlier = f"earlier_{len(glob.glob('earlier_*')) + 1}"
         os.makedirs(earlier)
@@ -237,7 +226,7 @@ def enter_run_folder(config, condition, configuration, flags, ask_continue=None)
                               "test_seed": config.seeds.test if mode == "test" else None, "experiment": config.folder.experiment,
                               "checkpoint_every": options.checkpoint_every, "num_threads": config.threads, "folder": folder,
                               **({"until_converged": True, "convergence_max_episodes": options.convergence_max_episodes}
-                                 if mode == "train" and until_converged else {}),
+                                 if mode == "train" and options.until_converged else {}),
                               #the run's description (a RunConfig), which --config reads from run.json to run it again
                               "run_config": config.to_dict()})
     write_status(folder, "running")

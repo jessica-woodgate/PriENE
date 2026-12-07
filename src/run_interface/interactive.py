@@ -53,15 +53,20 @@ def asker(read=input, write=print, mode="train"):
 def will(config):
     """What the run will do: start, continue from episode N, do nothing (complete), or restart (an incomplete test)"""
     from src.checkpoints import finished_episode
-    from src.convergence import training_finished
     from src.run_record import read_status
     agent = config.society.agent_types
     config = naming.in_a_run_folder(config)
     folder = naming.run_folder(config, agent, naming.config_name(config))
     if folder is not None and os.path.isdir(folder):
         status = read_status(folder)
-        if status == "complete" and not (config.mode == "train" and config.training_options.until_converged and not training_finished(folder)):
+        #a complete run: what execute.enter_run_folder does with it (naming.on_complete)
+        action = naming.on_complete(config, folder, config.training_options.continue_run) if status == "complete" else None
+        if action == "nothing":
             return "do nothing (complete)"
+        if action == "rerun":
+            return "run again (complete; its earlier outputs moved aside)"
+        if action == "ask":
+            return "ask whether to continue it from its checkpoint (complete; --continue y|n says)"
         if status == "running":
             return "refuse: it is already running"
         if status in ("incomplete", "failed", "stopped", "complete"):

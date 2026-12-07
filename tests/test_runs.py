@@ -175,3 +175,46 @@ def test_a_test_given_the_default_training_config_is_refused_if_its_checkpoint_w
     #the default, for a checkpoint trained with its scenario's own (not recorded) or recorded as the default, is accepted
     assert execute.training_config_of(config, checkpoint_trained_with(tmp_path / "own", None))[0] == tc.load(default_path)
     assert execute.training_config_of(config, checkpoint_trained_with(tmp_path / "same", tc.load(default_path)))[0] == tc.load(default_path)
+
+
+def composed_parts(tmp_path):
+    """Training config parts (a learning part of its own) and the config they compose to"""
+    import os
+    from src import training_config as tc
+    learning, rewards, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "harvest.yaml")).with_values({"learning_rate": 0.0321}))
+    (tmp_path / "fast_learning.yaml").write_text(yaml.safe_dump(learning))
+    (tmp_path / "harvest_rewards.yaml").write_text(yaml.safe_dump(rewards))
+    from src.run_interface.config import TrainingConfigRef
+    return TrainingConfigRef(learning=str(tmp_path / "fast_learning.yaml"), rewards=str(tmp_path / "harvest_rewards.yaml"), sanction=0.4)
+
+
+def test_the_summary_names_the_run_folder_the_run_writes_when_given_training_config_parts(tmp_path):
+    from src.run_interface import execute, naming
+    parts = composed_parts(tmp_path)
+    train = RunConfig(mode="train", scenario=ScenarioConfig("basic", {"seasons": False}), training=parts)
+    assert naming.config_name(train) == execute.training_config_of(train)[1] == "fast_learning"
+    composed = execute.training_config_of(train)[0]
+    test = RunConfig(mode="test", scenario=ScenarioConfig("basic", {"seasons": False}), training=parts)
+    assert naming.config_name(test) == execute.training_config_of(test, checkpoint_trained_with(tmp_path / "c", composed))[1] == "fast_learning"
+
+
+def test_will_says_what_relaunching_a_complete_direct_run_does(tmp_path, monkeypatch):
+    import dataclasses
+    from src.run_interface import interactive, naming
+    from src.run_interface.config import TrainingOptions
+    from src.run_record import write_status
+    monkeypatch.chdir(tmp_path)
+
+    def complete(config):
+        import os
+        folder = naming.run_folder(naming.in_a_run_folder(config), config.society.agent_types, naming.config_name(config))
+        os.makedirs(folder)
+        write_status(folder, "complete")
+        return config
+    society = SocietyConfig("homogeneous", "baseline", 4)
+    test = complete(RunConfig(mode="test", scenario=ScenarioConfig("basic", {"seasons": False}), society=society))
+    assert interactive.will(test).startswith("run again")
+    train = complete(RunConfig(mode="train", scenario=ScenarioConfig("basic", {"seasons": False}), society=society))
+    assert interactive.will(train).startswith("ask")
+    assert interactive.will(dataclasses.replace(train, training_options=TrainingOptions(continue_run=True))).startswith("continue")
+    assert interactive.will(dataclasses.replace(train, training_options=TrainingOptions(continue_run=False))) == "do nothing (complete)"

@@ -8,7 +8,6 @@ The functions taking settings (scenario_file_string, harvest_condition, training
 output_file_string, fruit_market_file_string) are the ones run.py, the former src/run_naming.py and src/checkpoints.py had; they now
 live here alone (src/checkpoints.py imports them).
 """
-import functools
 import os
 
 FRUIT_MARKET_STEPS = 1000
@@ -217,10 +216,36 @@ def run_folder(config, agent_type, config_name=None):
     return folder_of(config.folder.output_root, config.folder.experiment, config.mode, condition(config, config_name), agent_type, seed_label)
 
 
-@functools.lru_cache(maxsize=None)
-def _config_is_default(path):
+def given_training_config(config):
+    """The training config a run is given, a file (--training-config) or composed parts (--learning, --rewards, --sanction); else None"""
     from src import training_config as tc
-    return tc.load(path) == tc.DEFAULT
+    ref = config.training
+    if ref.path:
+        #a relative path is the repository's, as resolve takes it
+        return tc.load(ref.path if os.path.isabs(ref.path) else os.path.join(tc.REPO, ref.path))
+    if ref.learning:
+        sanction = ref.sanction
+        sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
+        return tc.compose(tc.read_part("learning", ref.learning), tc.read_part("rewards", ref.rewards) if ref.rewards else None,
+                          tc.read_part("sanction", sanction) if sanction is not None else None)
+    return None
+
+
+def on_complete(config, folder, continue_run=None):
+    """
+    What relaunching a complete run does (execute.enter_run_folder does it, and the summary's "will" says it): "continue (not converged)"
+    for training until converged that hasn't; for a direct (adhoc) training run, "continue" or "nothing" as --continue says, else "ask";
+    "rerun" for a direct test run (its earlier outputs moved aside); otherwise "nothing"
+    """
+    from src.convergence import training_finished
+    adhoc = config.folder.experiment.endswith("_" + ADHOC)
+    if config.mode == "train" and config.training_options.until_converged and not training_finished(folder):
+        return "continue (not converged)"
+    if config.mode == "train" and adhoc:
+        return {True: "continue", False: "nothing", None: "ask"}[None if continue_run is None else bool(continue_run)]
+    if config.mode == "test" and adhoc:
+        return "rerun"
+    return "nothing"
 
 
 def config_name(config):
@@ -229,11 +254,11 @@ def config_name(config):
     is the scenario's own; a test run's only when a config is given (and isn't the scenario's own), as run.py names them
     """
     from src import training_config as tc
-    path = config.training.path
-    if config.mode == "test" and path is None:
+    name_path = config.training.path or config.training.learning
+    if config.mode == "test" and name_path is None:
         return None
     if config.scenario.name == "fruit_market":
         return None
-    path = path or tc.scenario_config_path(config.scenario.name)
-    path = path if os.path.isabs(path) else os.path.join(tc.REPO, path)
-    return None if _config_is_default(path) else tc.config_name(path)
+    given = given_training_config(config)
+    training_config = given if given is not None else tc.for_scenario(config.scenario.name)
+    return None if training_config == tc.DEFAULT else tc.config_name(name_path or tc.scenario_config_path(config.scenario.name))
