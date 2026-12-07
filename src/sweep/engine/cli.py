@@ -17,6 +17,7 @@ The sweep file is configs/sweeps/<environment>_learning.yaml unless --sweep-file
 import os
 import shlex
 import sys
+from ... import freezing
 from ... import process_pool
 from ... import training_config as tc
 from . import SweepError, pipeline
@@ -60,11 +61,17 @@ def status(spec, log=print):
             log(f"  {run.label}/seed_{run.seed}: training {pipeline.train_state(run)}{episodes}, validation {pipeline.validation_state(run)}")
 
 
-def list_commands(spec, args, log=print):
+def list_commands(spec, args, log=print, repo=tc.REPO):
+    """
+    The job-script route (docs/learning_sweep.md §11.1): the sweep frozen (or checked against what was frozen), each listed step's
+    configurations written, so every command's training config exists before any job starts, then one script per configuration
+    """
+    pipeline.freeze_or_check(spec, args.allow_dirty, args.allow_changed, repo)
     folder = os.path.join(spec["folder"], "jobs")
     os.makedirs(os.path.join(folder, "logs"), exist_ok=True)
     flag = spec["environment"].flag
     for step, configurations in known_steps(spec):
+        pipeline.write_configurations(spec, step, configurations)
         for c in configurations:
             if c.carried:
                 continue
@@ -94,8 +101,10 @@ def list_commands(spec, args, log=print):
             os.chmod(path, 0o755)
 
 
-def run_one(spec, name, log=print):
-    """One run (step/config_<id>/seed_<s>, as --list and the job scripts give it): its training, then its validation"""
+def run_one(spec, name, log=print, repo=tc.REPO, allow_changed=False):
+    """One run (step/config_<id>/seed_<s>, as --list and the job scripts give it): its training, then its validation, once the code and
+    files are checked against the frozen sweep"""
+    pipeline.freeze_or_check(spec, allow_changed=allow_changed, repo=repo)
     for step, configurations in known_steps(spec):
         for run in pipeline.runs_of(spec, step, configurations):
             if run.name == name:
@@ -116,7 +125,7 @@ def smoke_spec(environment, folder):
     return spec
 
 
-def main(args, log=print):
+def main(args, log=print, repo=tc.REPO):
     try:
         name = environment_name(args)
         environment = ENVIRONMENTS[name]
@@ -132,7 +141,7 @@ def main(args, log=print):
         if args.status:
             status(spec, log)
         elif args.list:
-            list_commands(spec, args, log)
+            list_commands(spec, args, log, repo)
         elif args.dry_run:
             for step, configurations in known_steps(spec):
                 pending = [r for r in pipeline.runs_of(spec, step, configurations) if pipeline.pending(r)]
@@ -140,14 +149,21 @@ def main(args, log=print):
                 for run in pending:
                     log(f"  {run.name}: {run.values or 'c00'}")
         elif args.summarise:
+            #each step's state recorded as the pipeline records it, so the next step (A2, from A1's winner) can be listed
             state = pipeline.read_state(spec)
-            for step, configurations in known_steps(spec):
-                pipeline.summarise_step(spec, step, configurations, pipeline.reference(step))
+            for step in pipeline.STEPS:
+                try:
+                    configurations = pipeline.step_configurations(spec, step, state)
+                except SweepError:
+                    break
+                if not os.path.isdir(pipeline.step_folder(spec, step)):
+                    break
+                pipeline.record_step(spec, step, configurations, state)
             pipeline.write_pipeline_summary(spec, state)
         elif args.write_final:
             log(f"written: {pipeline.write_final(spec, args.config, force=args.force)}")
         elif args.run:
-            log(f"{args.run}: {run_one(spec, args.run, log)}")
+            log(f"{args.run}: {run_one(spec, args.run, log, repo, args.allow_changed)}")
         else:
             state = pipeline.run(spec, workers=args.workers or spec.get("workers", 1), steps=[args.step] if args.step else pipeline.STEPS,
                                  log=log, allow_dirty=args.allow_dirty, allow_changed=args.allow_changed)
@@ -155,6 +171,6 @@ def main(args, log=print):
             if not args.step and finals == pipeline.STEPS:
                 log(f"written: {pipeline.write_final(spec, force=args.force)}")
         return 0
-    except (SweepError, tc.TrainingConfigError) as error:
+    except (SweepError, tc.TrainingConfigError, freezing.FreezeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

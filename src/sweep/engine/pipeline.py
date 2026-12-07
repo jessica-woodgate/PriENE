@@ -26,7 +26,7 @@ from .states import DONE, NOT_CONVERGED, STOPPED_EARLY
 from .summary import collect, finished, rank_step, summarise_step, winner, write_pipeline_summary
 
 #the engine's entry point: these, and the parts' names the command line and tests use
-__all__ = ["run", "run_step", "read_state", "write_state", "freeze_or_check", "chosen_values", "write_final",
+__all__ = ["run", "run_step", "record_step", "read_state", "write_state", "freeze_or_check", "chosen_values", "write_final",
            "Configuration", "PARAMETERS", "STEPS", "a1_configurations", "base_parts", "changes", "config_id", "describe", "reference",
            "refine", "step_configurations", "step_folder", "training_config", "Run", "early_stop_reason", "expand", "pending", "runs_of",
            "train", "train_state", "validate", "validation_state", "DONE", "NOT_CONVERGED", "STOPPED_EARLY", "collect", "finished",
@@ -47,10 +47,7 @@ def run(spec, workers=1, steps=STEPS, log=print, poll_seconds=POLL_SECONDS, pope
     for step in steps:
         configurations = step_configurations(spec, step, state)
         run_step(spec, step, configurations, workers, log, poll_seconds, popen)
-        results, ranking = summarise_step(spec, step, configurations, reference(step), plots)
-        best = winner(ranking) if finished(results) else None
-        state["steps"][step] = {"finished": finished(results), "winner": config_id(best), "winner_label": best, "summarised": _now()}
-        write_state(spec, state)
+        results, best = record_step(spec, step, configurations, state, plots)
         if not finished(results):
             log(f"{step} isn't finished: its runs are still to do (run the sweep again to go on)")
             break
@@ -60,6 +57,16 @@ def run(spec, workers=1, steps=STEPS, log=print, poll_seconds=POLL_SECONDS, pope
         log(f"{step}: best {best}")
     write_pipeline_summary(spec, state)
     return state
+
+
+def record_step(spec, step, configurations, state, plots=True):
+    """A step summarised and its state (finished, winner) recorded, as run() and --summarise do: the next step is made from it.
+    Returns (results, the winner's label or None)"""
+    results, ranking = summarise_step(spec, step, configurations, reference(step), plots)
+    best = winner(ranking) if finished(results) else None
+    state["steps"][step] = {"finished": finished(results), "winner": config_id(best), "winner_label": best, "summarised": _now()}
+    write_state(spec, state)
+    return results, best
 
 
 # --- the pipeline's state ---

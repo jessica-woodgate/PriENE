@@ -294,7 +294,7 @@ def test_the_command_line_writes_one_job_script_per_configuration_with_its_seeds
     from src.sweep.engine import cli
     path = sweep_file(tmp_path)
     lines = []
-    cli.main(cli_args(sweep_file=path, list=True, account="acct"), log=lines.append)
+    cli.main(cli_args(sweep_file=path, list=True, account="acct"), log=lines.append, repo=git_repo(tmp_path))
     jobs = os.path.join(sweep_spec.load(path)["folder"], "jobs")
     scripts = sorted(os.listdir(jobs))
     assert scripts == ["A1_config_c00.sh", "A1_config_c01.sh", "A1_config_c02.sh", "A1_config_c03.sh", "logs"]
@@ -322,11 +322,35 @@ def test_a_validation_already_running_isnt_launched_again(tmp_path):
 
 def test_the_job_scripts_ask_for_memory_per_cpu_and_refuse_over_24_hours(tmp_path):
     from src.sweep.engine import cli
-    path = sweep_file(tmp_path)
-    cli.main(cli_args(sweep_file=path, list=True, time="12:00:00", mem_per_cpu="8G"), log=lambda *a: None)
+    path, repo = sweep_file(tmp_path), git_repo(tmp_path)
+    cli.main(cli_args(sweep_file=path, list=True, time="12:00:00", mem_per_cpu="8G"), log=lambda *a: None, repo=repo)
     text = open(os.path.join(sweep_spec.load(path)["folder"], "jobs", "A1_config_c01.sh")).read().splitlines()
     assert "#SBATCH --mem-per-cpu=8G" in text and "#SBATCH --time=12:00:00" in text
-    assert cli.main(cli_args(sweep_file=path, list=True, time="25:00:00"), log=lambda *a: None) == 1
+    assert cli.main(cli_args(sweep_file=path, list=True, time="25:00:00"), log=lambda *a: None, repo=repo) == 1
+
+
+def test_the_job_script_route_freezes_the_sweep_writes_its_configs_and_lists_a2_once_a1_is_summarised(tmp_path):
+    from src.sweep.engine import cli
+    path, repo = sweep_file(tmp_path), git_repo(tmp_path)
+    spec = sweep_spec.load(path)
+    assert cli.main(cli_args(sweep_file=path, list=True), log=lambda *a: None, repo=repo) == 0
+    assert os.path.exists(os.path.join(spec["folder"], "manifest.json"))
+    #every command's training config is there before any job starts
+    for c in pipeline.step_configurations(spec, "A1", pipeline.read_state(spec)):
+        for r in pipeline.runs_of(spec, "A1", [c]):
+            assert os.path.exists(r.config_path())
+    #the jobs' runs (as --run runs them), then --summarise records A1's winner, so --list can write A2's scripts
+    pipeline.run_runs(spec, "A1", pipeline.runs_of(spec, "A1", pipeline.step_configurations(spec, "A1", pipeline.read_state(spec))),
+                      log=lambda *a: None, poll_seconds=0, popen=FakeRun)
+    assert cli.main(cli_args(sweep_file=path, summarise=True), log=lambda *a: None, repo=repo) == 0
+    assert pipeline.read_state(spec)["steps"]["A1"]["winner"]
+    assert cli.main(cli_args(sweep_file=path, list=True), log=lambda *a: None, repo=repo) == 0
+    assert any(name.startswith("A2_config_") for name in os.listdir(os.path.join(spec["folder"], "jobs")))
+    #a changed sweep file stops the job-script route as it stops the pipeline
+    with open(path, "a") as file:
+        file.write("# edited\n")
+    assert cli.main(cli_args(sweep_file=path, list=True), log=lambda *a: None, repo=repo) == 1
+    assert cli.main(cli_args(sweep_file=path, run="A1/config_c00/seed_201"), log=lambda *a: None, repo=repo) == 1
 
 
 def test_the_command_line_status_reads_the_run_folders(tmp_path):
