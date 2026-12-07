@@ -404,7 +404,7 @@ sweep.add_argument("--fruit-market", action="store_true", help="Sweep Fruit Mark
 sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
 sweep.add_argument("--step", choices=["A1", "A2"], default=None, help="Run only this step")
 sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
-sweep.add_argument("--dry-run", action="store_true", help="Only say what would run")
+sweep.add_argument("--dry-run", action="store_true", help="Only say what would run (train and test: the summary and the resolved YAML)")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
 sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
 sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig), or a run's folder or run.json, to run it again; sweep "
@@ -532,6 +532,18 @@ def described_run(mode):
         file_mode, file_values = rs.read_run_file(args.config)
         if file_mode not in (None, mode):
             raise SystemExit(f"Error: {args.config} is a {file_mode} run, not {mode}")
+    if args.dry_run:
+        #only the summary and the resolved YAML: never prompts, and nothing is run or written
+        import yaml
+        resolution = rs.resolve(mode, flags, file_values, preset=args.preset)
+        if resolution.problems:
+            print(f"Error: {len(resolution.problems)} problems; nothing was run.", file=sys.stderr)
+            for problem in resolution.problems:
+                print(f"  {problem}", file=sys.stderr)
+            raise SystemExit(2)
+        print(interactive.summary(resolution))
+        print(yaml.safe_dump(resolution.config.to_dict(), sort_keys=False), end="")
+        raise SystemExit(0)
     if sys.stdin.isatty() and not args.yes:
         resolution = interactive.session(mode, flags, file_values, preset=args.preset or "paper")
         if resolution.config is None:
@@ -546,7 +558,7 @@ def described_run(mode):
         print(interactive.summary(resolution))
     execute(resolution.config)
 
-if args.option in ("test", "train") and (args.config or args.yes or args.preset):
+if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run):
     described_run(args.option)
     raise SystemExit(0)
 

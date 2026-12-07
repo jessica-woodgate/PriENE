@@ -80,6 +80,17 @@ def test_prompted_and_described_fruit_market_runs_give_the_same_outputs(tmp_path
     assert made["prompted"][0] and made["prompted"] == made["described"]
 
 
+def test_a_dry_run_prints_the_summary_and_the_resolved_yaml_and_runs_nothing(tmp_path):
+    #piped answers (as an old job script's heredoc) aren't prompts: a dry run without the fields runs nothing and lists them
+    result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--dry-run"], cwd=tmp_path, capture_output=True,
+                            text=True, input="basic\nn\n200\nhomogeneous\nbaseline\n4\ny\n", timeout=120)
+    assert result.returncode == 2 and "problems; nothing was run" in result.stderr
+    assert not (tmp_path / "runs").exists()
+    out = run_py(tmp_path, ["train", "--dry-run", "--days", "200", *CONDITION])
+    assert "Run (train)" in out and "will" in out and "mode: train" in out
+    assert not (tmp_path / "runs").exists()
+
+
 def test_a_described_run_with_problems_runs_nothing_and_lists_them(tmp_path):
     result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--yes", "--scenario", "allotment", "--society-mix",
                              "heterogeneous", "--layout", "separate", "--groups", "3", "--num-agents", "5", "--steps", "10"],

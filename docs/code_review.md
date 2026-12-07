@@ -636,6 +636,10 @@ bugs were fixed; B5, B6 and B9 are still xfail in `tests/test_review_findings.py
 - A run that failed this way is continued from its last checkpoint (`final_runs`: with `--retry-failed`), so results are unaffected, but
   the cause isn't known.
 
+**New finding N2 (fixed): `run.py train --dry-run` trained.** `--dry-run` was a sweep option only, so `train` and `test` ignored it and
+ran, although docs/run_interface.md §2.8 describes it for them. Now it prints the summary and the resolved YAML, never prompts, and runs
+and writes nothing (`tests/test_run_paths.py`: `test_a_dry_run_prints_the_summary_and_the_resolved_yaml_and_runs_nothing`).
+
 **Checks after each commit** (an export of the commit: the full suite with `pytest -n 6`, then `tests/reference_outputs.py`):
 
 | Commit | Suite | Reference outputs |
