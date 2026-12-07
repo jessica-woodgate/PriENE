@@ -15,6 +15,7 @@ and runs many at a time.
                                                               and not to be retried), or None
     keep_failed_log(run_folder)                             a failed run's log moved aside before it is retried, so it is kept
     forward_stop_signals()                                  SIGTERM and SIGUSR1 to this process are passed on to every run it started
+    slurm_header(job_name, ntasks, cpus_per_task, time_limit, ...) -> a Slurm job script's #SBATCH lines (Isambard 3 Grace)
     expand(command, places)                                 a planned command for this machine: each {name} in it replaced by places[name]
                                                               (e.g. {python}, {repo}, and the experiment's or sweep's folder)
 """
@@ -28,6 +29,27 @@ from concurrent.futures import ThreadPoolExecutor
 from .run_record import LOG_FILE, read_status
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#Slurm job scripts (final_runs.job_scripts, the sweep's --list), for Isambard 3 Grace (docs/isambard3.md): every Isambard system's
+#longest walltime, and memory for each CPU until the partition's default is known
+MAX_JOB_HOURS = 24
+DEFAULT_MEM_PER_CPU = "4G"
+
+
+def slurm_header(job_name, ntasks, cpus_per_task, time_limit, mem_per_cpu=DEFAULT_MEM_PER_CPU, account=None, partition=None):
+    """
+    A job script's first lines: one node (never the whole node, nor a GPU), ntasks runs of cpus_per_task CPUs, logs per job in
+    jobs/logs/, and SIGUSR1 ten minutes before the time limit (each run then stops at the end of its episode, with a checkpoint).
+    Refuses (ValueError) a time limit over MAX_JOB_HOURS
+    """
+    hours, minutes, seconds = (int(part) for part in time_limit.split(":"))
+    if hours * 3600 + minutes * 60 + seconds > MAX_JOB_HOURS * 3600:
+        raise ValueError(f"--time {time_limit} is over {MAX_JOB_HOURS}:00:00")
+    lines = ["#!/bin/bash", f"#SBATCH --job-name={job_name}", "#SBATCH --nodes=1", f"#SBATCH --ntasks={ntasks}",
+             f"#SBATCH --cpus-per-task={cpus_per_task}", f"#SBATCH --mem-per-cpu={mem_per_cpu}", f"#SBATCH --time={time_limit}",
+             "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600"]
+    lines += [f"#SBATCH --account={account}"] if account else []
+    lines += [f"#SBATCH --partition={partition}"] if partition else []
+    return lines
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGUSR1)
 #run.py's exit code for a run that stopped when asked to (at the end of its episode, its status "stopped")
 STOPPED_EXIT_CODE = 3

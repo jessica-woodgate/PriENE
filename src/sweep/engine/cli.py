@@ -17,6 +17,7 @@ The sweep file is configs/sweeps/<environment>_learning.yaml unless --sweep-file
 import os
 import shlex
 import sys
+from ... import process_pool
 from ... import training_config as tc
 from . import SweepError, pipeline
 from . import spec as sweep_spec
@@ -72,11 +73,12 @@ def list_commands(spec, args, log=print):
             for run in runs:
                 log(shlex.join(pipeline.expand(run.train_command(), spec)))
                 log(shlex.join(pipeline.expand(run.validate_command(), spec)))
-            lines = ["#!/bin/bash", f"#SBATCH --job-name={spec['environment'].name}_{spec['name']}_{step}_{c.id}", "#SBATCH --nodes=1",
-                     f"#SBATCH --ntasks={len(runs)}", "#SBATCH --cpus-per-task=1", f"#SBATCH --time={args.time}",
-                     "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600"]
-            lines += [f"#SBATCH --account={args.account}"] if args.account else []
-            lines += [f"#SBATCH --partition={args.partition}"] if args.partition else []
+            try:
+                lines = process_pool.slurm_header(f"{spec['environment'].name}_{spec['name']}_{step}_{c.id}", len(runs), 1, args.time,
+                                                  getattr(args, "mem_per_cpu", None) or process_pool.DEFAULT_MEM_PER_CPU, args.account,
+                                                  args.partition)
+            except ValueError as error:
+                raise SweepError(str(error)) from None
             if args.setup:
                 with open(args.setup) as file:
                     lines += [line.rstrip("\n") for line in file]

@@ -501,8 +501,9 @@ The same commands for every environment, here harvest (`--fruit-market` for Frui
    recorded).
 5. **Run it:**
    - locally, `python run.py sweep --harvest --workers 8` (under `caffeinate -ims` on a Mac);
-   - on Isambard, `python run.py sweep --harvest --list [--time 20:00:00 --account A --partition P --setup F]` writes
-     `jobs/<step>_config_<id>.sh`, one per configuration with its seeds as concurrent `srun` steps; submit each from the sweep folder.
+   - on Isambard 3, `python run.py sweep --harvest --list [--time 12:00:00 --mem-per-cpu 4G --setup configs/slurm/isambard3_setup.sh]`
+     writes `jobs/<step>_config_<id>.sh`, one per configuration with its seeds as concurrent `srun` steps; submit each from the sweep
+     folder (docs/isambard3.md).
 
    **Running it again continues it:** finished runs are skipped, stopped training runs continue from their checkpoints, and stopped
    validations restart. A2 is generated from A1's winner when A1 has finished (rerun `--list` for A2's job scripts). After A2, the chosen

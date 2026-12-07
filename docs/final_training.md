@@ -73,10 +73,11 @@ checkpoint and is recorded as stopped; relaunching it continues it.
 
 On Isambard 3:
 
-    python run.py experiments <file> --job-scripts --time 20:00:00 --account <account> --partition <partition> --setup <file>
+    python run.py experiments <file> --job-scripts --time 20:00:00 --setup configs/slurm/isambard3_setup.sh [--mem-per-cpu 4G]
     cd <output_root>/<environment>/<name> && sbatch jobs/<society>.sh        # for each society
 
-writes one Slurm script per society (one node, 5 tasks of 1 CPU, no `--exclusive` for the job), running the society's 5 seeds as
+writes one Slurm script per society (one node, 5 tasks of 1 CPU with `--mem-per-cpu`, 4G by default, no `--exclusive` for the job;
+docs/isambard3.md), running the society's 5 seeds as
 concurrent `srun --exclusive` steps through the runner, so each step checks the frozen files and skips a complete seed. The setup file's
 lines (e.g. `module load cray-python`, activating the environment) are run first. Slurm sends SIGUSR1 ten minutes before the time
 limit and the script passes it on, so each run saves and stops; resubmitting the script continues the incomplete seeds. A run killed

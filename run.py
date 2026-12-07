@@ -390,6 +390,7 @@ final.add_argument("--verify", action="store_true", help="After training: check 
 final.add_argument("--job-scripts", action="store_true", help="Write one Slurm script per society to the experiment's jobs/")
 final.add_argument("--time", default="24:00:00", help="Job scripts: --time (at most 24:00:00)")
 final.add_argument("--cpus-per-task", type=int, default=1, help="Job scripts: CPUs for each seed's run")
+final.add_argument("--mem-per-cpu", default="4G", help="Job scripts: memory for each CPU (Slurm --mem-per-cpu)")
 final.add_argument("--account", default=None, help="Job scripts: Slurm account")
 final.add_argument("--partition", default=None, help="Job scripts: Slurm partition")
 final.add_argument("--setup", default=None, help="Job scripts: a file of lines to run first (e.g. module load cray-python, activating an environment)")

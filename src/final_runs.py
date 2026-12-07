@@ -85,7 +85,7 @@ MANIFEST = "manifest.json"
 FROZEN_EXPERIMENT = "run.yaml"
 FROZEN_CONFIG = "training_config.yaml"
 PREFLIGHT_EPISODES = 40
-MAX_JOB_HOURS = 24
+MAX_JOB_HOURS = process_pool.MAX_JOB_HOURS
 STOPPED_EXIT_CODE = process_pool.STOPPED_EXIT_CODE
 
 
@@ -755,7 +755,8 @@ def verify(experiment, log=print, repo=REPO, loader=load_checkpoint):
 
 # --- Slurm job scripts ---
 
-def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None, partition=None, setup=(), repo=REPO, python=None):
+def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None, partition=None, setup=(), repo=REPO, python=None,
+                mem_per_cpu=process_pool.DEFAULT_MEM_PER_CPU):
     """
     One Slurm script per society in jobs/ (submitted by hand from the experiment folder: sbatch jobs/<society>.sh): its seeds as
     concurrent job steps, each launched through the runner (so the frozen files and commit are checked and a complete seed skipped).
@@ -763,22 +764,18 @@ def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None
     with a checkpoint, so resubmitting the script continues the incomplete seeds. Returns the scripts' paths
     """
     read_manifest(experiment)
-    hours, minutes, seconds = (int(part) for part in time_limit.split(":"))
-    if hours * 3600 + minutes * 60 + seconds > MAX_JOB_HOURS * 3600:
-        raise FinalRunError(f"--time {time_limit} is over {MAX_JOB_HOURS}:00:00")
+    try:
+        process_pool.slurm_header("", 1, 1, time_limit)
+    except ValueError as error:
+        raise FinalRunError(str(error)) from None
     folder = experiment["folder"]
     os.makedirs(os.path.join(folder, "jobs", "logs"), exist_ok=True)
     python = python or sys.executable
     frozen = os.path.join(folder, FROZEN_EXPERIMENT)
     paths = []
     for society in experiment["societies"]:
-        lines = ["#!/bin/bash", f"#SBATCH --job-name={experiment['name']}_{society}", "#SBATCH --nodes=1",
-                 f"#SBATCH --ntasks={len(experiment['seeds'])}", f"#SBATCH --cpus-per-task={cpus_per_task}", f"#SBATCH --time={time_limit}",
-                 "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600"]
-        if account:
-            lines.append(f"#SBATCH --account={account}")
-        if partition:
-            lines.append(f"#SBATCH --partition={partition}")
+        lines = process_pool.slurm_header(f"{experiment['name']}_{society}", len(experiment["seeds"]), cpus_per_task, time_limit,
+                                          mem_per_cpu, account, partition)
         lines += ["", f"# {society}'s training runs, seeds {experiment['seeds']}, as concurrent job steps. Submit from the experiment folder:",
                   f"#   cd {folder} && sbatch jobs/{society}.sh", "# Resubmitting continues incomplete seeds and skips complete ones.",
                   "set -u", *setup, f"REPO={repo}", f"PYTHON={python}", f"EXPERIMENT_FILE={frozen}", "",
@@ -980,7 +977,8 @@ def main(path, args):
             if args.setup:
                 with open(args.setup) as file:
                     setup = [line.rstrip("\n") for line in file]
-            for script in job_scripts(experiment, args.time, args.cpus_per_task, args.account, args.partition, setup):
+            for script in job_scripts(experiment, args.time, args.cpus_per_task, args.account, args.partition, setup,
+                                      mem_per_cpu=args.mem_per_cpu):
                 print(script)
             return 0
         if args.list:

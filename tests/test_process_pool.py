@@ -4,6 +4,8 @@ import signal
 import sys
 import time
 
+import pytest
+
 from src import process_pool
 
 
@@ -116,3 +118,16 @@ def test_a_run_is_skipped_when_complete_running_elsewhere_or_failed_unless_retri
     assert process_pool.skip_reason("failed", retry_failed=True) is None
     for state in ["not started", "incomplete", "stopped"]:
         assert process_pool.skip_reason(state) is None
+
+
+def test_a_slurm_header_is_one_grace_node_with_memory_per_cpu_and_refuses_over_24_hours():
+    lines = process_pool.slurm_header("job", 3, 1, "12:00:00", account="acct", partition="grace")
+    assert lines[0] == "#!/bin/bash" and all(line.startswith("#SBATCH ") for line in lines[1:])
+    for line in ["#SBATCH --job-name=job", "#SBATCH --nodes=1", "#SBATCH --ntasks=3", "#SBATCH --cpus-per-task=1", "#SBATCH --time=12:00:00",
+                 "#SBATCH --mem-per-cpu=4G", "#SBATCH --output=jobs/logs/%x_%j.out", "#SBATCH --signal=B:USR1@600",
+                 "#SBATCH --account=acct", "#SBATCH --partition=grace"]:
+        assert line in lines
+    assert not any("gpu" in line or "--exclusive" in line for line in lines)
+    assert "#SBATCH --mem-per-cpu=8G" in process_pool.slurm_header("job", 3, 1, "12:00:00", mem_per_cpu="8G")
+    with pytest.raises(ValueError, match="over 24"):
+        process_pool.slurm_header("job", 3, 1, "24:00:01")

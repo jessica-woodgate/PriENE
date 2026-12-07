@@ -306,6 +306,15 @@ def test_the_command_line_writes_one_job_script_per_configuration_with_its_seeds
     assert sum(line.startswith("# A1 ") for line in lines) == 4
 
 
+def test_the_job_scripts_ask_for_memory_per_cpu_and_refuse_over_24_hours(tmp_path):
+    from src.sweep.engine import cli
+    path = sweep_file(tmp_path)
+    cli.main(cli_args(sweep_file=path, list=True, time="12:00:00", mem_per_cpu="8G"), log=lambda *a: None)
+    text = open(os.path.join(sweep_spec.load(path)["folder"], "jobs", "A1_config_c01.sh")).read().splitlines()
+    assert "#SBATCH --mem-per-cpu=8G" in text and "#SBATCH --time=12:00:00" in text
+    assert cli.main(cli_args(sweep_file=path, list=True, time="25:00:00"), log=lambda *a: None) == 1
+
+
 def test_the_command_line_status_reads_the_run_folders(tmp_path):
     from src.sweep.engine import cli
     repo = git_repo(tmp_path)

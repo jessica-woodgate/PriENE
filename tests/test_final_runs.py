@@ -370,6 +370,14 @@ def test_one_job_script_per_society_runs_its_five_seeds_as_concurrent_steps(tmp_
         fr.job_scripts(experiment, "25:00:00")
 
 
+def test_job_scripts_ask_for_memory_per_cpu(tmp_path):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+    default = open(fr.job_scripts(experiment)[0]).read().splitlines()
+    assert "#SBATCH --mem-per-cpu=4G" in default
+    given = open(fr.job_scripts(experiment, mem_per_cpu="8G")[0]).read().splitlines()
+    assert "#SBATCH --mem-per-cpu=8G" in given
+
+
 # --- running: skip complete, continue incomplete, retry failed only when asked ---
 
 def fake_training(run_folder, status, converged=True):
