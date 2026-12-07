@@ -229,8 +229,7 @@ def given_training_config(config):
         #a relative path is the repository's (tc.repo_path), as everywhere
         return tc.load(ref.path)
     if ref.learning:
-        sanction = ref.sanction
-        sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
+        sanction = tc.number_or_path(ref.sanction)
         return tc.compose(tc.read_part("learning", ref.learning), tc.read_part("rewards", ref.rewards) if ref.rewards else None,
                           tc.read_part("sanction", sanction) if sanction is not None else None)
     return None

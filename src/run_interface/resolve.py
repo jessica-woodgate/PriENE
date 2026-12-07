@@ -329,8 +329,7 @@ def _training_config(r, mode, values):
             if not parts["learning"]:
                 r.problems.append("--rewards/--sanction need --learning (a training config's parts: learning, rewards, sanction)")
                 return
-            sanction = parts["sanction"]
-            sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
+            sanction = tc.number_or_path(parts["sanction"])
             config = tc.compose(tc.read_part("learning", parts["learning"]),
                                 tc.read_part("rewards", parts["rewards"]) if parts["rewards"] else None,
                                 tc.read_part("sanction", sanction) if sanction is not None else None)

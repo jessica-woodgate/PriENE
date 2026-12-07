@@ -134,6 +134,15 @@ def repo_path(path):
     """A training config's path: a relative one is the repository's, wherever the run starts (load, read_part, resolve and naming)"""
     return path if os.path.isabs(path) else os.path.join(REPO, path)
 
+def number_or_path(value):
+    """A sanction given as text (--sanction, a run's YAML): a number whenever it reads as one (0.4, -0.4, 1e-3), else a file's path"""
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return value
+    return value
+
 def read_part(part, source):
     """One part of a training config, from a file holding only that part's parameters (or, for the sanction, a number)"""
     if part == "sanction" and isinstance(source, (int, float)) and not isinstance(source, bool):

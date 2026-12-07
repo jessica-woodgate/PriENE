@@ -162,6 +162,26 @@ def test_a_composed_file_refuses_scenario_parameters_missing_parts_and_other_key
         tc.load(write(tmp_path / "extra.yaml", {"compose": {"learning": write(tmp_path / "l.yaml", learning)}, "gamma": 0.9}))
 
 
+@pytest.mark.parametrize("given, expected", [("0.4", 0.4), ("-0.4", -0.4), ("1e-3", 0.001), (2, 2), (None, None),
+                                             ("configs/training/sanctions/harvest.yaml", "configs/training/sanctions/harvest.yaml")])
+def test_a_sanction_given_as_text_is_a_number_whenever_it_reads_as_one(given, expected):
+    assert tc.number_or_path(given) == expected
+
+
+def test_a_negative_or_exponent_sanction_composes_as_a_number(tmp_path):
+    from src.run_interface import naming, resolve
+    from src.run_interface.config import RunConfig, ScenarioConfig, TrainingConfigRef
+    learning, rewards, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "harvest.yaml")))
+    write(tmp_path / "l.yaml", learning)
+    write(tmp_path / "r.yaml", rewards)
+    ref = TrainingConfigRef(learning=str(tmp_path / "l.yaml"), rewards=str(tmp_path / "r.yaml"), sanction="-0.4")
+    config = RunConfig(mode="train", scenario=ScenarioConfig("basic", {"seasons": False}), training=ref)
+    assert naming.given_training_config(config).sanction == -0.4
+    r = resolve.resolve("train", flags={"scenario": "basic", "learning": str(tmp_path / "l.yaml"), "rewards": str(tmp_path / "r.yaml"),
+                                        "sanction": "1e-3"})
+    assert not any("training config" in p for p in r.problems)
+
+
 def test_a_relative_training_config_path_is_the_repositorys_wherever_the_run_starts(tmp_path, monkeypatch):
     from src.run_interface import naming
     from src.run_interface.config import RunConfig, ScenarioConfig, TrainingConfigRef
