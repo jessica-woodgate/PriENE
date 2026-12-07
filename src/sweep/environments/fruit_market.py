@@ -35,8 +35,11 @@ class FruitMarket(Environment):
     #a test takes the rest of its settings from the checkpoint (its settings.json)
     validated_with = ("scenario", "society_mix")
     report_prefix = "fm_"
-    #the smoke run's (python run.py sweep --fruit-market --smoke): short episodes of a few players, so it takes minutes
-    smoke_settings = {"steps": 20, "players": 4}
+    #the smoke run's (python run.py sweep --fruit-market --smoke): short episodes of a few players, so it takes minutes. Long enough that
+    #agents eat: in 20-step episodes nearly every run's env_reward was 0, so c00's mean (the reference every score is relative to) was 0
+    #and no configuration could be scored (Isambard 3, 7 Dec 2026). At 200 steps every A1 run ate, in about the same time (each run's
+    #start-up outweighs its episodes)
+    smoke_settings = {"steps": 200, "players": 4}
     learning_config = "configs/training/fruit_market.yaml"
     rewards_config = None
     sanction_config = "configs/training/sanctions/fruit_market.yaml"

@@ -494,7 +494,8 @@ The same commands for every environment, here harvest (`--fruit-market` for Frui
 2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `runs/harvest/harvest_sweep_smoke/`:
    - 3 configurations × 2 seeds, 30 episodes each, 5 validation episodes;
    - then A2 and write-final.
-   - Fruit Market's uses 20-step episodes of 4 players.
+   - Fruit Market's uses 200-step episodes of 4 players. Shorter ones (it had 20) leave c00's env_reward at 0, and every score is relative
+     to it, so no configuration can be ranked.
 
    It ranks every configuration whatever its policy, as 30 episodes don't make a sensible one. Expect about 3 minutes for harvest and
    about 9 for Fruit Market. Check it ends with "written: …".
