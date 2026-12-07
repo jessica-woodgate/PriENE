@@ -1,43 +1,229 @@
 # Running on Isambard 3
 
-Cluster runs go to **Isambard 3 Grace**: aarch64 (ARM), CPU only, 144 cores and 240 GB a node, partition `grace` (the default),
-QoS `grace_qos`, at most 24 h a job (docs.isambard.ac.uk: specs, Slurm guide, job scheduling). Not Isambard-AI (GPUs), and not
-Isambard 3 MACS (x86, its own partitions). Project: `b35t` (log in as `<user>.b35t`; jobs are charged to the project you log in as,
-so `--account` is needed only if sbatch asks for one).
+Cluster runs go to **Isambard 3 Grace**:
+- aarch64 (ARM), CPU only, 144 cores and 240 GB a node;
+- partition `grace` (the default), QoS `grace_qos`, at most 24 h a job (docs.isambard.ac.uk: specs, Slurm guide, job scheduling);
+- not Isambard-AI (GPUs), and not Isambard 3 MACS (x86, its own partitions).
 
-## Job scripts are generated, not kept in the repository
+The project is `b35t`. Log in as `<user>.b35t`: jobs are charged to the project you log in as, so `--account` is needed only if
+sbatch asks for one.
 
-The old hand-written scripts (`runscripts/`, for Isambard-AI: `--gpus=1`, answers piped to prompts, one shared log) were removed
-(7 Dec 2026). Each runner writes its own scripts, from its frozen plan, into its own folder:
+The steps, in order:
+1. [Set up](#1-set-up-once) (once).
+2. [Run a learning-parameter sweep](#2-a-learning-parameter-sweep).
+3. [Set the ethics sanction](#3-the-ethics-sanction) (to be completed).
+4. [Train the societies](#4-train-the-societies).
+5. [Test them](#5-test-the-societies).
+6. [Analyse the results](#6-analyse-the-results).
 
-| What | Command (on Isambard 3, from the repository) | Scripts written to |
-|---|---|---|
-| Final experiments | `python run.py experiments configs/experiments/harvest_final.yaml --job-scripts --time 20:00:00 --setup configs/slurm/isambard3_setup.sh` | `runs/harvest/harvest_final/jobs/<society>.sh` |
-| Learning-parameter sweep | `python run.py sweep --fruit-market --list --time 12:00:00 --setup configs/slurm/isambard3_setup.sh` (or `--harvest`) | `runs/<environment>/<environment>_sweep_learning/jobs/<step>_config_<id>.sh` |
+Every command is run from the repository's folder on Isambard 3, with the environment active (`conda activate prenv`).
+- **Login nodes** are for light work only: editing, `git`, `--status`, `--list`, `--job-scripts`, `sbatch`.
+- **Anything that runs a model** goes in a job, or in an interactive session on a compute node:
 
-Each script is one node, one task of 1 CPU per seed with `--mem-per-cpu` (4G by default, `--mem-per-cpu` to change it), the seeds as
-concurrent `srun --exclusive` steps (the docs' alternative to job arrays), logs in `jobs/logs/%x_%j.out`, and SIGUSR1 ten minutes
-before the time limit so each run saves a checkpoint and stops; resubmitting a script continues its runs. Submit each from the folder
-it was written to (`sbatch jobs/<name>.sh`). Generate the scripts on Isambard 3: they name that machine's Python and repository.
+      srun --nodes=1 --cpus-per-task=8 --mem-per-cpu=4G --time=01:00:00 --pty /bin/bash --login
 
-`configs/slurm/isambard3_setup.sh` holds the lines every script runs first: activating the environment below.
+## 1. Set up (once)
 
-## The environment
+1. **Log in** to Isambard 3 as `<user>.b35t` (docs.isambard.ac.uk), and get the code:
 
-A conda-forge environment built on Isambard 3 (an environment from the Mac, or any x86 one, won't run on aarch64):
+       git clone https://github.com/jessica-woodgate/PriENE.git
+       cd PriENE
 
-    curl -L -O https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-aarch64.sh
-    bash Miniforge3-Linux-aarch64.sh -b -p $HOME/miniforge3
-    source $HOME/miniforge3/bin/activate
-    conda env create -f environment.yml -c conda-forge --override-channels
+2. **Install Miniforge** (conda from conda-forge, which builds for aarch64):
 
-`environment.yml` names the `defaults` channel (verified for linux-64, macOS and Windows only); every pinned package has a linux-aarch64
-build or wheel (docs/code_review.md D4), but check the solve keeps the pinned versions. Then `python -m pytest -n 8` on a compute node
-(`srun --nodes=1 --cpus-per-task=8 --time=01:00:00 --pty /bin/bash --login`).
+       curl -L -O https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-aarch64.sh
+       bash Miniforge3-Linux-aarch64.sh -b -p $HOME/miniforge3
+       source $HOME/miniforge3/bin/activate
 
-**Fruit Market** also needs Melting Pot (`requirements-fruit-market.txt`). Its `dmlab2d==1.0.2` has aarch64 wheels only for glibc
-2.35 and later: check `ldd --version` on a login node. If it is older, Fruit Market needs an aarch64 container (Apptainer or
-Podman-HPC, from Ubuntu 22.04 or later) or dmlab2d built from source.
+3. **Create the environment.** This is everything harvest needs:
 
-**Results** on Grace won't match the Mac's bit for bit (TensorFlow's aarch64 kernels): run a whole sweep or experiment on one machine
-type, and keep reference hashes per platform.
+       conda env create -f environment.yml
+       conda activate prenv
+
+   - `environment.yml` uses conda-forge, which has every pinned conda package for linux-aarch64 and Python 3.11.
+   - pip installs the rest, which has aarch64 wheels too (`docs/code_review.md` D4).
+   - An environment from the Mac, or any x86 one, won't run here: build it on Isambard 3.
+
+4. **For Fruit Market,** add Melting Pot. First check the glibc version on a login node:
+
+       ldd --version
+
+   - If it is **2.35 or later**, install:
+
+         pip install --no-deps -r requirements-fruit-market.txt
+
+     Always use `--no-deps`: Melting Pot also declares `pygame-ce` and an unpinned TensorFlow, which would change the environment.
+   - If it is **older**, `dmlab2d` 1.0.2's aarch64 wheels won't install. Fruit Market then needs an aarch64 container (Apptainer or
+     Podman-HPC, from Ubuntu 22.04 or later) or `dmlab2d` built from source. Harvest is unaffected.
+
+5. **Check the environment** on a compute node, in an interactive session (above):
+
+       python -m pytest -n 8
+
+   With Melting Pot installed, the Fruit Market tests run too; without it, they are skipped.
+
+6. **The setup file.** `configs/slurm/isambard3_setup.sh` holds the lines every generated job script runs first: activating `prenv`
+   from `$HOME/miniforge3`. If Miniforge is somewhere else, edit that line.
+
+**About results.** Results on Grace won't match the Mac's bit for bit, because TensorFlow uses different aarch64 kernels. Run a whole
+sweep or experiment on one machine type.
+
+## 2. A learning-parameter sweep
+
+The method is in `docs/learning_sweep.md` (§11 is its user guide). Each step below is shown for harvest; use `--fruit-market` for Fruit
+Market. The sweep file is `configs/sweeps/<environment>_learning.yaml`.
+
+1. **Smoke test** in an interactive session. It runs the whole pipeline with tiny budgets into
+   `runs/<environment>/<environment>_sweep_smoke/`, and should end with "written: …":
+
+       python run.py sweep --harvest --smoke
+
+2. **Commit the code.** The sweep freezes the commit at its start. It refuses uncommitted code unless given `--allow-dirty`, which is
+   recorded.
+
+3. **Write step A1's job scripts** (on a login node). This freezes the sweep, writes each configuration's training config, and writes
+   one Slurm script per configuration, its 3 seeds running as concurrent job steps:
+
+       python run.py sweep --harvest --list --time 12:00:00 --setup configs/slurm/isambard3_setup.sh [--mem-per-cpu 4G]
+
+   The scripts go to `runs/<environment>/<environment>_sweep_learning/jobs/A1_config_<id>.sh`.
+
+4. **Submit them** from the sweep's folder:
+
+       cd runs/harvest/harvest_sweep_learning
+       for script in jobs/A1_config_*.sh; do sbatch "$script"; done
+       cd -
+
+5. **Follow them:**
+   - `squeue --me` lists your jobs;
+   - each job's log is in the sweep folder's `jobs/logs/`;
+   - `python run.py sweep --harvest --status` gives each run's state and episode.
+
+   A job that reaches its time limit saves a checkpoint and stops. Resubmitting its script continues its runs.
+
+6. **When A1 is done,** record its winner and write step A2's scripts, then submit those as in step 4 (`jobs/A2_config_*.sh`):
+
+       python run.py sweep --harvest --summarise
+       python run.py sweep --harvest --list --time 12:00:00 --setup configs/slurm/isambard3_setup.sh
+
+7. **When A2 is done,** summarise it and write the chosen parameters:
+
+       python run.py sweep --harvest --summarise
+       python run.py sweep --harvest --write-final
+
+   - This writes `configs/training/<environment>_learning.yaml`.
+   - Check each step's `summary.md` first: the ranking, the excluded and degenerate runs, and the learning curves in `curves/`.
+   - To choose another configuration, use `--write-final --config A2:c03 --force`.
+   - Commit the written file: the final experiment (step 4) only accepts a training config marked final by `--write-final`.
+
+## 3. The ethics sanction
+
+*To be completed.*
+
+## 4. Train the societies
+
+Harvest's societies are trained by a final experiment (`docs/final_training.md`). Its file says everything about the runs:
+- the training config;
+- the training scenario (basic);
+- the societies;
+- seeds 1–5;
+- the stopping rule;
+- the test conditions.
+
+1. **Write the experiment file.** Copy `configs/experiments/harvest_final.yaml` to a new file with a new `name` (`harvest_<purpose>`).
+   Set `training_config` to the file step 2 wrote. Commit it.
+
+2. **Freeze it** on Isambard 3, where it will run. Freezing records the commit, the package versions and the machine, and every
+   later launch refuses a difference:
+
+       python run.py experiments configs/experiments/<file>.yaml --freeze
+
+3. **Preflight** in an interactive session. It checks determinism and exact continuation, and times a run, suggesting the job
+   `--time`:
+
+       python run.py experiments configs/experiments/<file>.yaml --preflight
+
+4. **Write the job scripts** (one per society, its 5 seeds as concurrent job steps), then submit each from the experiment's folder:
+
+       python run.py experiments configs/experiments/<file>.yaml --job-scripts --time 20:00:00 --setup configs/slurm/isambard3_setup.sh
+       cd runs/harvest/<name>
+       for script in jobs/*.sh; do sbatch "$script"; done
+       cd -
+
+5. **Follow them:**
+   - `python run.py experiments configs/experiments/<file>.yaml --status` writes `status.md` from the run folders;
+   - each job's log is in `jobs/logs/`.
+
+   A job that reaches its time limit saves a checkpoint and stops; resubmitting its script continues its seeds. A failed run is
+   retried only with `--retry-failed`.
+
+6. **Verify** when every training run is complete, in an interactive session. This checks every run, records every checkpoint's
+   checksum and marks training complete. Testing waits for it:
+
+       python run.py experiments configs/experiments/<file>.yaml --verify
+
+**Fruit Market** isn't supported by the experiment runners yet: they run harvest's scenarios only. Its societies are trained by
+`run.py` directly, one job per seed. For example, seed 1 (the run goes to
+`runs/fruit_market/fruit_market_final/train/fruit_market/seed_1/all/`):
+
+    mkdir -p jobs/logs
+    sbatch --nodes=1 --ntasks=1 --cpus-per-task=1 --mem-per-cpu=4G --time=24:00:00 --signal=B:USR1@600 \
+        --output=jobs/logs/%x_%j.out --job-name=fm_train_seed_1 \
+        --wrap "source configs/slurm/isambard3_setup.sh && exec python run.py train --scenario fruit_market --seed 1 \
+                --training-config configs/training/fruit_market_learning.yaml --num-threads 1 --purpose final \
+                --output-root runs/fruit_market --experiment fruit_market_final --yes"
+
+Submitting the same command again continues the run. Unlike the final experiment, nothing is frozen or verified.
+
+## 5. Test the societies
+
+After `--verify`, one job runs every test run of the experiment, many at a time:
+
+    mkdir -p jobs/logs
+    sbatch --nodes=1 --ntasks=1 --cpus-per-task=32 --mem-per-cpu=4G --time=24:00:00 --signal=B:USR1@600 \
+        --output=jobs/logs/%x_%j.out --job-name=<name>_test \
+        --wrap "source configs/slurm/isambard3_setup.sh && exec python run.py experiments configs/experiments/<file>.yaml --phase test --max-workers 32"
+
+- Each test run uses one CPU, so `--max-workers` matches `--cpus-per-task`.
+- At 4G a CPU, a node holds at most about 60 CPUs' worth (240 GB).
+- Complete test runs are skipped. A test run stopped by the time limit starts again when the job is resubmitted.
+- Testing refuses any checkpoint changed since `--verify`.
+- `--status` shows the test runs' states by condition.
+
+**Fruit Market:** test each trained run with `run.py` directly, in the same way, e.g. for seed 1:
+
+    --wrap "source configs/slurm/isambard3_setup.sh && exec python run.py test --scenario fruit_market \
+            --checkpoint runs/fruit_market/fruit_market_final/train/fruit_market/seed_1/all --seed 1 --test-seed 4000 --num-threads 1 \
+            --purpose final --output-root runs/fruit_market --experiment fruit_market_final --yes"
+
+## 6. Analyse the results
+
+The multi-seed analysis treats the training seed as the unit of replication. It writes into the experiment's `analysis/` folder:
+
+    sbatch --nodes=1 --ntasks=1 --cpus-per-task=4 --mem-per-cpu=4G --time=04:00:00 --output=jobs/logs/%x_%j.out --job-name=<name>_analysis \
+        --wrap "source configs/slurm/isambard3_setup.sh && exec python -m src.data_analysis.multiseed_analysis configs/experiments/<file>.yaml"
+
+- **Run time:** each mixed-model fit takes a few minutes at 1,000 test episodes. `--max-model-episodes` fits on fewer episodes.
+- **Locally instead:** the experiment's folder can be copied to a laptop and analysed there, as its paths are relative.
+
+      rsync -a <user>.b35t@<login host>:PriENE/runs/harvest/<name> runs/harvest/
+
+- **What it writes:** `docs/data_layout.md` and the module's docstring (`src/data_analysis/multiseed_analysis.py`) list every file.
+  `summary.md` says where results are and aren't consistent across seeds.
+
+## How the job scripts work
+
+Job scripts are generated, not kept in the repository. The old hand-written `runscripts/`, for Isambard-AI, were removed on
+7 Dec 2026. Each runner writes its own scripts from its frozen plan, into its own folder:
+- the sweep: `jobs/<step>_config_<id>.sh`;
+- the final experiment: `jobs/<society>.sh`.
+
+Generate them on Isambard 3, as they name that machine's Python and repository. Each script:
+- runs on one node, with one task of 1 CPU per seed and `--mem-per-cpu` (4G by default);
+- runs the seeds as concurrent `srun --exclusive` steps (the Isambard docs' alternative to job arrays);
+- writes its logs to `jobs/logs/%x_%j.out`;
+- asks Slurm for SIGUSR1 ten minutes before the time limit, so each run saves a checkpoint and stops; resubmitting the script continues
+  its runs;
+- runs the setup file's lines (`--setup`) first.
+
+Each run also checks the code and files against the frozen sweep or experiment before it starts.
