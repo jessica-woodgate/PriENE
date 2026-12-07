@@ -6,12 +6,15 @@ This repository includes the codebase for the paper "Combining Normative Ethics 
 - [Introduction](#introduction)
 - [Initialisation](#initialisation)
 - [Usage](#usage)
+- [Learning-parameter sweeps](#learning-parameter-sweeps)
+- [Experiments and analysis](#experiments-and-analysis)
 - [Testing](#testing)
 
 ## Introduction
 PriENE is a framework for implementing multiple normative ethics principles in decision-making capacities of norm-learning agents. This codebase facilitates the creation of agents that aggregate multiple principles to evaluate the effects of their actions on the well-being of other agents. By operationalising principles, PriENE agents learn behaviours that promote prosocial norms which balance individual interests with collective well-being. Evaluations in simulated harvesting scenarios demonstrate that PriENE agents enhance fairness and sustainability compared to agents that implement individual principles.
+
 ## Initialisation
-To set up the environment, create a virtual environment using:
+To set up the environment, create a conda environment using:
 
 ```bash
 conda env create -f environment.yml
@@ -23,63 +26,181 @@ Activate the environment:
 conda activate prenv
 ```
 
+Fruit Market also needs Melting Pot:
+
+```bash
+pip install -c constraints-prenv.txt -r requirements-fruit-market.txt
+pip install --no-deps dm-meltingpot==2.4.1
+```
+
+To run on Isambard 3, see `docs/isambard3.md`.
+
 ## Usage
 
-To run the code, use the following command:
-
 ```bash
-python run.py [train] [test] [graphs]
+python run.py {train,test,graphs,experiments,sweep} [options]
 ```
 
-## Arguments
+- `train`: train the norm-learning agents.
+- `test`: evaluate trained agents, without learning or exploring.
+- `graphs`: make the paper's plots.
+- `experiments`: run every run of an experiment file (see [Experiments and analysis](#experiments-and-analysis)).
+- `sweep`: run a learning-parameter sweep (see [Learning-parameter sweeps](#learning-parameter-sweeps)).
 
-The following arguments can be used with the `run.py` script:
+`python run.py --help` lists every option.
 
-- `train`: Train the norm-learning agents.
-- `test`: Evaluate the performance of trained agents.
-- `graphs`: Generate relevant plots for analysis.
+### Harvest: train in basic, test in colours, capabilities and allotment
 
-Options:
+Agents are trained in the `basic` scenario. They are then tested in `colours`, `capabilities` or `allotment`, with seasons on or off.
 
-- `-s`, `--seed`: random seed for reproducible runs (default 42).
-- `-l`, `--log`: log to the given wandb project.
+A run can be described in three ways, which can be combined. Where they overlap, flags win over `--config`, then the prompts' answers,
+then a preset:
 
-Everything else about a run is chosen through prompts. Both `train` and `test` run in any scenario (`basic`, `colours`, `capabilities`, `allotment`, `commons`), with or without seasons: the scenario sets the environment, and the mode sets everything about learning.
+- **Prompts.** `python run.py train` or `python run.py test` asks for each setting in turn. Pressing enter takes the paper's value.
+- **Flags.** For example, `--scenario`, `--seasons`, `--days`, `--agent-type`, `--num-agents` and `--checkpoint`. `--yes` takes the
+  defaults for anything not given, instead of asking.
+- **A file or an earlier run.** `--config <file.yaml>` reads a file. Every run records its settings in its `run.json`, so
+  `--config <run folder>` runs it again. `--preset paper` gives the paper's settings.
 
-- **train**: agents learn (exploration starts at 1, so agents first act at random, and decays as `exp(-0.001 × (episode − 1))` until it reaches 0.01, which ends training after about 4,600 episodes), and their networks are saved after every episode. Checkpoints are saved under `data/model_variables/trained/<name>/<n>_agents/<agent type>/agent_<id>/`, where the name holds every setting that changes what is learned, e.g. `allotment_seasons25_2allotments_regrow0-2_200days_seed42`, with a `settings.json` recording them. Training never overwrites a checkpoint: if that agent type's checkpoints already exist, it asks whether to continue that run instead, and refuses to start otherwise.
-  - **Continuing a stopped run**: run `python run.py train` again with the same answers and answer `y` when asked to continue. It carries on from the episode after the last one it finished: the last episode every agent saved its networks after (each agent's `progress.json`) and that the training report has a row for (runs saved before `progress.json` existed go by their report). It loads the saved networks, carries on epsilon's decay from that episode and appends to the training report. The replay buffer and the optimiser's state aren't saved, so they start afresh (learning resumes once the buffer holds 100 experiences). The run is built from its seed, so its agents and their groups are unchanged, then its random streams are reseeded from the seed and that episode, so it doesn't repeat its first episodes' draws.
-- **train, mixed society**: half the agents are the chosen type and half are baseline, learning together (each type only learns from its own type's experiences). The name includes `mixed` (`mixed-separate` for separate allotments), and the agents are saved under `<n>_agents/<agent type>_with_baseline/<agent type or baseline>/agent_<id>/`, with `agent_types.json` saying which agent is which type, e.g. `{"agent_0": "maximin", "agent_1": "maximin", "agent_2": "baseline", "agent_3": "baseline"}`. Testing a mixed society loads these agents if the checkpoint has them, and otherwise each type's own agents (as with the paper's checkpoints).
-- **which agents are baseline**: in a mixed society, the seed chooses which half of the agents are baseline (from its own random stream, so nothing else in the run changes), since agent ids decide resources in colours and capabilities and neither type should always get the richer ones. In allotment the layout is kept: with `split` the seed chooses whether the even or odd agents are baseline, so both types are in every allotment; with `separate` it chooses which half of the allotments the baseline agents have. A mixed checkpoint is tested with the seed it was trained with (`-s`), so each agent has the same type; another seed fails with a message listing the trained agents' types.
-- **test**: agents act on a loaded checkpoint without learning or exploring, for 1000 episodes. The prompt takes a run (`200_days`, `50_days`, `current_run`), the name of a trained checkpoint, or a path to a folder holding `<n>_agents` folders; pressing enter uses `200_days`, the agents trained in basic for the paper. The episode length comes from the checkpoint (`200_days` is 200 days; trained checkpoints use the days they were trained with). Agents trained in any scenario can be tested in any other with the same number of agents, since observations and actions only depend on the number of agents; loading a checkpoint for another number of agents fails with a message saying so. The exception is the commons, whose agents also observe its stock: they are trained and tested in the commons, and loading a checkpoint from another scenario (or the other way round) fails with a message naming both input sizes.
+`--dry-run` prints the run's settings (and where each came from), its run folder and what it will do, then stops without running.
 
-Seasons and the number of days in each season (default 25) are asked in both modes. With seasons, every season is randomly normal, good (one more berry per agent in each group) or bad (one fewer, never below 0); berry allocations always stay with the same group. In basic the whole society is one group, so a good season adds one berry per agent and a bad one removes one per agent. Output filenames get `_seasons` after the scenario (and training outputs start with `train_`), and `graphs` asks whether the run had seasons so it reads the right files.
-
-For example, to train utilitarian agents in colours with seasons, then test them in allotment:
+For example:
 
 ```bash
-python run.py train   # colours, y (seasons), enter (25 days), 200 (days), homogeneous, utilitarian, 4, ...
-python run.py train   # allotment, n, 200, heterogeneous, maximin, 4, 2 (allotments), separate, ...  (maximin with baseline agents)
-python run.py test    # allotment, y, enter, colours_seasons25_200days_seed42, homogeneous, utilitarian, 4, 2, ...
-python run.py test    # colours, n, enter (200_days: the paper's basic-trained agents), homogeneous, all, 4, ...
+# train utilitarian agents in basic, 200 days, 4 agents, with the paper's settings for everything else
+python run.py train --preset paper --agent-type utilitarian --seed 1
+
+# test them in allotment with seasons (25 days a season, 2 allotments), at test seed 4000
+python run.py test --scenario allotment --seasons y --season-length 25 --groups 2 \
+    --checkpoint runs/harvest/harvest_adhoc/train/basic_4agents_200days/seed_1/utilitarian \
+    --agent-type utilitarian --num-agents 4 --seed 1 --test-seed 4000
+
+# test them in colours without seasons
+python run.py test --scenario colours --seasons n \
+    --checkpoint runs/harvest/harvest_adhoc/train/basic_4agents_200days/seed_1/utilitarian --agent-type utilitarian --seed 1
 ```
 
-In the allotment scenario every allotment starts with an equal share of the berries, and berries in allotment 1 regrow 2 steps after they are foraged (instantly elsewhere). The grid is split into allotments of whole columns (the first allotments are one column wider when the width doesn't divide evenly). With a heterogeneous society, a prompt asks whether the two agent types are `split` (every allotment has both types) or `separate` (each type has half of the allotments, which needs an even number of allotments). Mixed runs get `_mixed` in their output filenames (`_mixed_separate` for separate allotments).
+- **Training.**
+  - Exploration starts at 1, so agents first act at random, and decays each episode to 0.01.
+  - The learning parameters, rewards and sanction come from `configs/training/harvest.yaml`. `--training-config` uses another file,
+    e.g. `configs/training/harvest_final.yaml`, the parameters chosen by the sweep.
+  - Networks are saved to the run's `checkpoint/` after every episode. `--checkpoint-every N` saves every N episodes instead.
+- **Societies.**
+  - A society is homogeneous (every agent the chosen type, or `all`: one run per type) or heterogeneous (half the agents the chosen
+    type, half baseline).
+  - The agent types are `baseline`, `utilitarian`, `maximin`, `egalitarian`, `average`, `majoritarian`, `optimist` and `veto`.
+- **Testing.**
+  - A test loads a training run's checkpoint (`--checkpoint`: the training run's folder) and runs 1,000 episodes (`--test-episodes`).
+  - Its days and number of agents come from the checkpoint. A test with other values is refused.
+  - `--seed` is the training run's seed, and `--test-seed` sets the test episodes' seed.
+  - Pressing enter at the checkpoint prompt (or `--checkpoint 200_days`) tests the paper's agents, trained in basic.
+- **Seasons.** With seasons, every season is randomly normal, good (one more berry per agent in each group) or bad (one fewer, never
+  below 0). Each season is 25 days by default (`--season-length`).
+- **Scenarios.**
+  - **colours** and **capabilities**: the agents' groups get different berry allocations.
+  - **allotment**: the grid is split into allotments of whole columns (`--groups`), each starting with an equal share of the berries.
+    Berries in some allotments regrow later after being foraged.
+- **Stopping and continuing.**
+  - A training run sent SIGTERM or SIGUSR1 stops at the end of its episode, with a checkpoint.
+  - Running the same command again continues a stopped or interrupted training run from the episode after the last one saved, with
+    its networks, optimiser state and random streams.
+  - A complete training run continues only with `--continue y`.
 
-The commons scenario is a common-pool resource with logistic regrowth (as in Gupta et al., AAMAS 2026): every agent can forage every berry, and once all agents have acted each step, the commons regrows `r × R × (1 − R / K)` berries (rounded down, or up with probability equal to the fractional part, and never above K) at random free cells, where R is the uncollected berries on the grid. A foraged berry leaves the stock, and nothing regrows once the stock is 0: the commons has collapsed for the rest of the episode. Prompts ask for the carrying capacity K (default 12 per agent, at most the grid's cells less the agents), growth rate r (default 0.25) and initial stock R0 (default K // 2), and every episode starts with R0 berries. Agents observe the stock as a fraction of carrying capacity, R / K, after their other features, and norms can use it as a precondition (`stock`, with thresholds 0.25, 0.5 and 0.75). With seasons, a good season multiplies r by 1.5 and a bad one by 0.5, instead of adding or removing berries. Regrowth has its own random stream from the seed. Checkpoint names include the commons' parameters, e.g. `commons_K48_r0.25_R024_200days_seed42`. The model episode report of a commons run ends with each episode's collapse day, mean and final stock, and efficiency (mean harvest per step divided by the maximum sustainable yield r × K / 4), and when testing, each row of the agent report ends with that step's stock, berries harvested and regrown, and growth rate.
+### Fruit Market
 
-The ethics sanction compares society's well-being (each agent's days left to live) just before and just after an agent acts, so it sees the effect of every action, including a foraged berry; health decay comes after the sanction.
+Fruit Market (Melting Pot's trade substrate) trains and tests in Fruit Market:
 
-Unequal starting health and random swaps of berry allocations between groups have been removed: every agent starts with the default health, and `--initial-healths`, `--season-quality`, `--season-swaps`, `--seasons` and `--season-length` fail with a message saying so.
+```bash
+python run.py train --scenario fruit_market --yes --dry-run      # see the settings: 16 players, 1,000 steps, ...
+python run.py train --scenario fruit_market --yes --seed 1
+python run.py test --scenario fruit_market --checkpoint runs/fruit_market/fruit_market_adhoc/train/fruit_market/seed_1/all --seed 1 --yes
+```
+
+Its settings are flags too: `--steps`, `--players`, `--grappling`, `--well-being`, `--sanction-mode` and `--observation`. A test runs
+100 episodes and takes the rest of its settings from the checkpoint. See `docs/fruit_market_design.md`.
+
+### Where outputs go
+
+Every run has a folder of its own under `runs/<environment>/`. A direct `run.py` run goes to
+`runs/<environment>/<environment>_adhoc/<mode>/<condition>/<seed>/<society>/`. Each run folder holds:
+- `run.json`: everything about the run;
+- `status.json`: whether it is running, complete, stopped or failed;
+- `run.log`: what it printed;
+- `reports/`: its reports;
+- `checkpoint/`: a training run's networks.
+
+`--run-folder` names the folder, and `--output-root` and `--experiment` place it. See `docs/data_layout.md`.
+
+## Learning-parameter sweeps
+
+One sweep method serves every environment, with the same commands (`--harvest` or `--fruit-market`):
+1. Step A1 samples 16 configurations of the learning parameters by Latin hypercube, within the plug-in's ranges, plus the current
+   values (configuration c00).
+2. Each configuration is trained with seeds 201–203 and validated at seed 3000.
+3. Step A2 tries changes around A1's best configuration.
+4. The chosen parameters are written to `configs/training/<environment>_learning.yaml`.
+
+Each sweep file is `configs/sweeps/<environment>_learning.yaml`, and each environment's settings, ranges and budget are in its plug-in,
+`src/sweep/environments/<environment>.py`.
+
+```bash
+python run.py sweep --harvest --smoke          # the whole pipeline with tiny budgets (a few minutes): check it ends with "written: ..."
+python run.py sweep --harvest --dry-run        # list A1's runs; writes nothing
+python run.py sweep --harvest --workers 8      # run it locally (under caffeinate -ims on a Mac)
+python run.py sweep --harvest --status         # each run's state and episode
+python run.py sweep --harvest --summarise      # each step's summary.md, ranking.csv, sweep_results.csv and learning curves
+```
+
+- **Commit the code first.** A sweep freezes the commit when it starts and refuses uncommitted code, unless given `--allow-dirty`
+  (which is recorded).
+- **Running the same command again continues the sweep:** finished runs are skipped and stopped runs continue. A2 starts once A1 has
+  finished. `--step A1` runs one step only.
+- **Choosing another configuration.** If a step's summary argues for one, write it with
+  `python run.py sweep --harvest --write-final --config A2:c03 --force`.
+- **Where it goes:** `runs/<environment>/<environment>_sweep_learning/`.
+- **On Isambard 3**, `--list --time 12:00:00 --setup configs/slurm/isambard3_setup.sh` writes one Slurm job script per configuration to
+  the sweep's `jobs/`. Submit each with `sbatch` from the sweep folder.
+  - Once A1's jobs are done, `--summarise` records A1's winner, and `--list` again writes A2's scripts.
+  - After A2, `--write-final` writes the chosen parameters.
+  - See `docs/isambard3.md`.
+
+The method, what each step's `summary.md` reports and how to add an environment are in `docs/learning_sweep.md` (§11).
+
+## Experiments and analysis
+
+An experiment file (`configs/experiments/*.yaml`) describes many runs: societies, training seeds and test conditions.
+
+```bash
+python run.py experiments configs/experiments/harvest_example.yaml          # run every run (finished runs are skipped)
+python run.py experiments configs/experiments/harvest_example.yaml --status
+python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_example.yaml   # the analysis, with the training seed as the unit
+```
+
+The paper's final experiment (`configs/experiments/harvest_final.yaml`) is frozen, verified and run in phases (`docs/final_training.md`):
+- 8 societies, each trained in basic with seeds 1–5;
+- tested in basic, colours, capabilities and allotment, with seasons off and on, at test seed 4000.
+
+The analysis writes into the experiment's `analysis/` folder. It covers:
+- per-seed and across-seed summaries;
+- mixed models;
+- paired tests;
+- consistency across seeds;
+- norms;
+- learning curves;
+- plots and the paper's tables.
 
 ## Testing
 
-The test suite covers pure logic (exceptions, ethics/norms/movement modules), the DQN/network layer, and full-simulation integration/regression tests. Run it from the repository root with:
+The test suite covers the agents and their modules, the DQN, the scenarios, full simulations, the run interface, the experiment runners,
+the sweep and the analysis. Run it from the repository root with:
 
 ```bash
 pytest
 ```
 
-`pytest.ini` points it at the `tests/` directory and adds the repository root to `PYTHONPATH`, so no extra setup is needed once the environment is activated.
+`pytest.ini` points it at `tests/`, adds the repository root to `PYTHONPATH` and runs the tests in 4 processes (`-n 0` runs them in
+one). `python tests/reference_outputs.py` reruns short seeded runs across the configuration space and checks every output against
+the saved hashes in `tests/reference_data/`.
 
 ## Citation
 
