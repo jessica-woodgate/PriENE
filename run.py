@@ -74,8 +74,7 @@ def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_reg
     takes raw files and generates graphs
     processed dfs contain data for each agent at the end of each episode
     seasons, allotment regrowth delay and mixed society runs are read from the same scenario folder, with "_seasons", "_regrow" and the
-    delays (e.g. "_regrow0-1"), "_mixed" ("_mixed_separate" for separate allotments) and/or "_throwbetween" (every allotment run, as
-    agents can throw berries to other allotments) after the scenario in each filename;
+    delays (e.g. "_regrow0-1") and/or "_mixed" ("_mixed_separate" for separate allotments) after the scenario in each filename;
     a mixed society has no baseline-only run, so its graphs compare the other agent types
     process_norms -- whether the run wrote rule-based norms (<file>_emerged_norms.json) to analyse
     """

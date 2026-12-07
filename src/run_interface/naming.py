@@ -1,8 +1,9 @@
 """
 Every name a run has (docs/run_interface.md §2.9), from a RunConfig: its output files' name, its training checkpoint's name, its
-run-folder condition and its run folder. Today's exact forms, including the historical ones (allotment's _throwbetween, seasons<length>
+run-folder condition and its run folder. Today's exact forms, including the historical ones (seasons<length>
 in checkpoint names against _seasons and len<length> in conditions, regrow<delays> in checkpoint names only, K<capacity>_r<rate>_R0<stock>
-for the commons), are kept, so every existing checkpoint, run folder and output is found again.
+for the commons), are kept, so every existing checkpoint, run folder and output is found again, apart from allotment's made between 24
+Nov and 7 Dec 2026, which have _throwbetween (dropped, as agents can always throw between allotments).
 
 The functions taking settings (scenario_file_string, harvest_condition, training_checkpoint_name, fruit_market_checkpoint_name,
 output_file_string, fruit_market_file_string) are the ones run.py, the former src/run_naming.py and src/checkpoints.py had; they now
@@ -18,8 +19,9 @@ FRUIT_MARKET_PLAYERS = 16
 
 def scenario_file_string(scenario, seasons, allotment_regrowth_delays=None, mixed_allotments="split", society_mix="homogeneous"):
     """
-    scenario part of output filenames; options that are on are added after the scenario so runs don't overwrite each other. Allotment
-    is always "_throwbetween" (agents can throw berries to other allotments), apart from runs made when they could only throw within one
+    scenario part of output filenames; options that are on are added after the scenario so runs don't overwrite each other. (Allotment
+    runs made between 24 Nov and 7 Dec 2026 have "_throwbetween" after this part; agents can always throw between allotments, so it was
+    dropped)
     """
     file_scenario = scenario
     if seasons:
@@ -30,8 +32,6 @@ def scenario_file_string(scenario, seasons, allotment_regrowth_delays=None, mixe
         file_scenario += "_mixed"
         if scenario == "allotment" and mixed_allotments == "separate":
             file_scenario += "_separate"
-    if scenario == "allotment":
-        file_scenario += "_throwbetween"
     return file_scenario
 
 
@@ -57,10 +57,9 @@ def training_checkpoint_name(scenario, seasons, season_length, num_allocations, 
                              society_mix="homogeneous", mixed_allotments="split", commons_parameters=None, config_name=None):
     """
     Name of a training run's checkpoint folder, from every setting that changes what is learned (the number of agents is the
-    folder inside it), e.g. allotment_seasons25_2allotments_regrow0-2_throwbetween_200days_seed42, or with a mixed society
-    allotment_2allotments_regrow0-2_throwbetween_mixed-separate_200days_seed42, or commons_K48_r0.25_R024_200days_seed42; allotment is
-    always "throwbetween" (agents can throw berries to other allotments), apart from checkpoints trained when they could only throw
-    within one
+    folder inside it), e.g. allotment_seasons25_2allotments_regrow0-2_200days_seed42, or with a mixed society
+    allotment_2allotments_regrow0-2_mixed-separate_200days_seed42, or commons_K48_r0.25_R024_200days_seed42 (allotment checkpoints
+    trained between 24 Nov and 7 Dec 2026 have "_throwbetween" after the delays)
     config_name -- the name of the training config file the run uses, when it isn't the scenario's own (e.g. basic_200days_seed42_R2
         for configs/training/R2.yaml); None for the scenario's own
     allotment_regrowth_delays -- the delays the allotments regrow with (AllotmentHarvest.default_regrowth_delays when none are chosen);
@@ -79,7 +78,7 @@ def training_checkpoint_name(scenario, seasons, season_length, num_allocations, 
     elif scenario == "allotment":
         if allotment_regrowth_delays is None:
             raise ValueError("an allotment checkpoint name needs the regrowth delays its allotments use")
-        parts += [f"{num_allocations}allotments", "regrow" + "-".join(str(delay) for delay in allotment_regrowth_delays), "throwbetween"]
+        parts += [f"{num_allocations}allotments", "regrow" + "-".join(str(delay) for delay in allotment_regrowth_delays)]
     if society_mix != "homogeneous":
         parts.append("mixed-separate" if scenario == "allotment" and mixed_allotments == "separate" else "mixed")
     parts += [f"{max_days}days", f"seed{seed}"]
@@ -158,7 +157,7 @@ def default_regrowth_delays(num_allotments):
 
 
 def file_string(config, agent_type):
-    """A run's output files' name for agent_type (e.g. train_allotment_seasons_throwbetween_maximin): its reports are
+    """A run's output files' name for agent_type (e.g. train_allotment_seasons_maximin): its reports are
     model_episode_reports_<name>.csv"""
     training = config.mode == "train"
     if config.scenario.name == "fruit_market":

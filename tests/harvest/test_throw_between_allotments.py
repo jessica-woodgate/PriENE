@@ -1,7 +1,7 @@
 """
 Throwing berries between allotments: allotment agents can always throw berries to agents in any allotment, not only their own (there is
-no option to throw only within one); allotment runs are named "throwbetween", apart from runs made when they could only throw within one,
-and their checkpoints' settings record it.
+no option to throw only within one), so names don't say so (runs made between 24 Nov and 7 Dec 2026 were named "throwbetween"), and their
+checkpoints' settings record it.
 """
 import os
 import subprocess
@@ -31,10 +31,11 @@ def test_a_berry_reaches_an_agent_in_another_allotment(tmp_path):
     assert other.health == other_health + thrower.berry_health_payoff and other.berries_consumed == other_consumed + 1
     assert thrower._throw(same.unique_id) == thrower.rewards["throw"] and thrower.berries == 0
 
-def test_allotment_runs_are_named_throwbetween():
-    assert training_checkpoint_name("allotment", False, 25, 2, [0, 2], 200, 42) == "allotment_2allotments_regrow0-2_throwbetween_200days_seed42"
-    assert scenario_file_string("allotment", False) == "allotment_throwbetween"
-    assert harvest_condition("allotment", False, 25, 2, "split", "homogeneous", 4, 200) == "allotment_throwbetween_2groups_4agents_200days"
+def test_allotment_runs_are_not_named_throwbetween():
+    #agents can always throw between allotments, so names don't say so (runs made between 24 Nov and 7 Dec 2026 did)
+    assert training_checkpoint_name("allotment", False, 25, 2, [0, 2], 200, 42) == "allotment_2allotments_regrow0-2_200days_seed42"
+    assert scenario_file_string("allotment", False) == "allotment"
+    assert harvest_condition("allotment", False, 25, 2, "split", "homogeneous", 4, 200) == "allotment_2groups_4agents_200days"
     #only allotment has allotments to throw between
     assert training_checkpoint_name("capabilities", False, 25, 2, None, 200, 42) == "capabilities_2capabilities_200days_seed42"
     assert scenario_file_string("capabilities", False) == "capabilities"

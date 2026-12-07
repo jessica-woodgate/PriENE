@@ -44,7 +44,7 @@ def test_the_plan_has_a_training_run_per_society_and_seed_and_a_test_run_per_tra
         assert flag(run.command, "--test-seed") == "4000" and flag(run.command, "--seed") == str(run.seed)
         assert run.folder.endswith(f"/train_seed_{run.seed}/{run.society}")
     conditions = {r.condition for r in test}
-    assert conditions == {"colours_4agents_10days", "allotment_seasons_throwbetween_len25_2groups_4agents_10days"}
+    assert conditions == {"colours_4agents_10days", "allotment_seasons_len25_2groups_4agents_10days"}
     for run in runs:
         assert run.command[:3] == [sys.executable, os.path.join(REPO, "run.py"), run.mode]
         assert flag(run.command, "--output-root") == str(tmp_path / "runs" / "harvest") and flag(run.command, "--num-threads") == "1"

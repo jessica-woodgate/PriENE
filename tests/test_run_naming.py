@@ -27,11 +27,15 @@ def run_records():
     return found
 
 
-#allotment runs made when berries could only be thrown within an allotment (before 24 Nov 2026): a condition run.py no longer runs, named
-#without _throwbetween so later runs never meet them
+#allotment runs made when berries could only be thrown within an allotment (before 24 Nov 2026): a condition run.py no longer runs, whose
+#names are today's again since _throwbetween was dropped (7 Dec 2026), so they aren't checked
 def retired(record):
     #recorded for every scenario then, but only allotment's names depend on it
     return record["configuration"]["scenario"] == "allotment" and record["configuration"].get("throw_between_allotments") is False
+
+
+#allotment runs made between 24 Nov and 7 Dec 2026 are named with _throwbetween, since dropped (agents can always throw between allotments)
+THROWBETWEEN = "_throwbetween"
 
 
 def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are():
@@ -64,8 +68,9 @@ def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are
             names.append(("checkpoint", naming.checkpoint_name(config, config_name), os.path.basename(trained[0].rstrip("/"))))
         for kind, made, existing in names:
             if retired(record):
-                assert made != existing, f"{path}: a retired condition's {kind} is named as today's"
                 continue
+            #named as today but for the dropped _throwbetween
+            existing = existing.replace(THROWBETWEEN, "")
             checked[kind] += 1
             if made != existing:
                 mismatched.append((path, kind, made, existing))

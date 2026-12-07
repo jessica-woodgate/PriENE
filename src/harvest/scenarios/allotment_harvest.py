@@ -15,8 +15,8 @@ class AllotmentHarvest(HarvestModel):
         berries -- list of active berry objects
         society_mix -- "homogeneous" (every agent is agent_type) or "heterogeneous" (half agent_type, half baseline)
         mixed_allotments -- how a heterogeneous society shares the allotments (see MIXED_ALLOTMENT_LAYOUTS); ignored when homogeneous
-    Agents can throw berries to agents in any allotment, not only their own (runs are named "_throwbetween", apart from runs made
-    when berries could only be thrown within an allotment)
+    Agents can throw berries to agents in any allotment, not only their own (runs made between 24 Nov and 7 Dec 2026 are named
+    "_throwbetween")
     """
     #by default allotment 1 regrows SLOW_ALLOTMENT_DELAY steps after a berry is foraged, and every other allotment instantly
     SLOW_ALLOTMENT = 1
