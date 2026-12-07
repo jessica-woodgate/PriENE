@@ -75,7 +75,11 @@ def test_every_existing_runs_folder_reports_and_checkpoint_are_named_as_they_are
             if made != existing:
                 mismatched.append((path, kind, made, existing))
     assert not mismatched, mismatched[:5]
-    assert checked["folder"] and checked["report"]
+    #something was checked: a report, and a folder if any run's folder is named from its configuration (made without --run-folder; a
+    #run given its folder, as the sweeps' and final experiments' are, is named by its runner)
+    named_folders = any(records.from_record(record).folder.run_folder is None and not retired(record) for path, record in found
+                        if path not in moved)
+    assert checked["report"] and (checked["folder"] or not named_folders)
 
 
 def reference_hashes():
