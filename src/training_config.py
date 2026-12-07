@@ -130,7 +130,8 @@ def _read(path):
         raise TrainingConfigError(f"{path} doesn't hold a mapping of parameter names to values")
     return values
 
-def _repo_path(path):
+def repo_path(path):
+    """A training config's path: a relative one is the repository's, wherever the run starts (load, read_part, resolve and naming)"""
     return path if os.path.isabs(path) else os.path.join(REPO, path)
 
 def read_part(part, source):
@@ -139,7 +140,7 @@ def read_part(part, source):
         return {"sanction": source}
     if not isinstance(source, str):
         raise TrainingConfigError(f"the {part} part must be a file" + (" or a number" if part == "sanction" else "") + f", not {source!r}")
-    values = _read(_repo_path(source))
+    values = _read(repo_path(source))
     check_parameter_names(values)
     others = [name for name in values if name not in PARTS[part]]
     if others:
@@ -173,6 +174,7 @@ def load(path):
     The training config in path (YAML or JSON): every training parameter must be given, and nothing else (except the harvest scenarios'
     rewards, which a file for another scenario can leave out); or a composed config (see COMPOSE)
     """
+    path = repo_path(path)
     values = _read(path)
     if COMPOSE in values:
         parts = values[COMPOSE]

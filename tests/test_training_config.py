@@ -160,3 +160,16 @@ def test_a_composed_file_refuses_scenario_parameters_missing_parts_and_other_key
         tc.load(write(tmp_path / "nolearning.yaml", {"compose": {"sanction": 1.0}}))
     with pytest.raises(TrainingConfigError, match="only compose"):
         tc.load(write(tmp_path / "extra.yaml", {"compose": {"learning": write(tmp_path / "l.yaml", learning)}, "gamma": 0.9}))
+
+
+def test_a_relative_training_config_path_is_the_repositorys_wherever_the_run_starts(tmp_path, monkeypatch):
+    from src.run_interface import naming
+    from src.run_interface.config import RunConfig, ScenarioConfig, TrainingConfigRef
+    relative = os.path.join("configs", "training", "harvest_final.yaml")
+    expected = tc.load(os.path.join(tc.REPO, relative))
+    monkeypatch.chdir(tmp_path)
+    assert tc.repo_path(relative) == os.path.join(tc.REPO, relative)
+    #run.py's prompt flow loads it with tc.load; resolve and naming as the repository's: all three the same file
+    assert tc.load(relative) == expected
+    config = RunConfig(mode="train", scenario=ScenarioConfig("basic", {"seasons": False}), training=TrainingConfigRef(path=relative))
+    assert naming.given_training_config(config) == expected

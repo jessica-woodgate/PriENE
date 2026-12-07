@@ -134,7 +134,8 @@ def _hash(path):
 
 
 def _repo(path):
-    return path if os.path.isabs(path) else os.path.join(REPO, path)
+    from src import training_config as tc
+    return tc.repo_path(path)
 
 
 def resolve(mode, flags=None, file_values=None, preset=None, ask=None):

@@ -226,8 +226,8 @@ def given_training_config(config):
     from src import training_config as tc
     ref = config.training
     if ref.path:
-        #a relative path is the repository's, as resolve takes it
-        return tc.load(ref.path if os.path.isabs(ref.path) else os.path.join(tc.REPO, ref.path))
+        #a relative path is the repository's (tc.repo_path), as everywhere
+        return tc.load(ref.path)
     if ref.learning:
         sanction = ref.sanction
         sanction = float(sanction) if isinstance(sanction, str) and sanction.replace(".", "", 1).isdigit() else sanction
