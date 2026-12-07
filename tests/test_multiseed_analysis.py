@@ -278,6 +278,14 @@ def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggr
         assert "cooperative_proportion: not tested: 1 run means missing" in file.read()
 
 
+def test_the_paired_tests_use_the_main_tests_pairs(aggregation_experiment):
+    """The sensitivity check is corrected over the same family as the main test, so their disagreements aren't the families'"""
+    _, results = aggregation_experiment
+    paired = results["paired"]
+    paired = paired[(paired["test_condition"] == CONDITIONS[0]) & (paired["metric"] == BERRIES)]
+    assert set(zip(paired["society_a"], paired["society_b"])) == {(a, b) for a in AGGREGATIONS for b in ["baseline", "utilitarian"]}
+
+
 def harvest_agent_report(path):
     """Two agents in one episode: agent 0 dies on day 2 with 1 berry held and 2 eaten; agent 1 lives to day 3 with 3 eaten"""
     pd.DataFrame({"agent_id": [0, 0, 1, 1, 1], "episode": [1] * 5, "day": [1, 2, 1, 2, 3], "berries": [0, 1, 0, 0, 0],

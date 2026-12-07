@@ -29,8 +29,8 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
         (1 | training_seed) + (1 | society:training_seed) + (1 | episode), with p from t on the run-level residual df. The run term
         (society:training_seed) is needed: without it the 500 episodes of one trained network count as 500 independent replicates and
         the test finds differences that aren't there (in a null simulation, 59% false positives at p < 0.05). Each fit takes minutes.
-    paired_tests.csv -- a second sensitivity check: paired t-tests on per-seed means (each pair's own variance, df = seeds - 1),
-        Holm-corrected, and Cohen's d from the per-seed means
+    paired_tests.csv -- a second sensitivity check: paired t-tests on per-seed means (each pair's own variance, df = seeds - 1), on the
+        main test's pairs, Holm-corrected over the same family, and Cohen's d from the per-seed means
     provenance.json -- the analysis's commit, package versions, arguments, and checksums of what it read and wrote
     consistency.csv -- for each pair of societies, in how many seeds society A beats society B
     norms.csv -- for each society and condition, each emerged norm and the number of seeds it emerged in
@@ -590,13 +590,17 @@ def cohens_d(a, b):
     return (a.mean() - b.mean()) / pooled if pooled and pooled > 0 else np.nan
 
 
-def paired_tests(seed_means):
-    """Paired t-tests between societies on per-seed means (matched by seed), Holm-corrected per condition and metric; Cohen's d"""
+def paired_tests(seed_means, focal=None):
+    """
+    Paired t-tests between societies on per-seed means (matched by seed), Holm-corrected per condition and metric; Cohen's d. The pairs
+    are the main test's (planned_pairs(societies, focal): with focal, e.g. the aggregations, each focal society against each other one),
+    so the two are corrected over the same family and their disagreements aren't the families'
+    """
     tables = []
     for (condition, metric), group in seed_means.groupby(["test_condition", "metric"]):
         wide = group.pivot(index="training_seed", columns="society", values="mean")
         rows = []
-        for a, b in itertools.combinations(sorted(wide.columns), 2):
+        for a, b in planned_pairs(wide.columns, focal):
             pair = wide[[a, b]].dropna()
             diff = pair[a] - pair[b]
             if len(pair) >= 2 and diff.std(ddof=1) > 0:
@@ -820,15 +824,11 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
                                              f"d_episode {r.d_episode:+.2f}, {r.better} better" for r in significant.itertuples())
                             if len(significant) else "") + ".")
             #where the sensitivity check (paired t on seed means, each pair's own variance) disagrees with the main test
+            #paired_tests tests the main test's pairs, in the same order
             check = family.merge(paired, on=["test_condition", "metric", "society_a", "society_b"], suffixes=("", "_paired"))
-            if len(check) < len(family):
-                #paired_tests orders each pair alphabetically; a planned pair may be the other way round
-                swapped = family.merge(paired, left_on=["test_condition", "metric", "society_b", "society_a"],
-                                       right_on=["test_condition", "metric", "society_a", "society_b"], suffixes=("", "_paired"))
-                check = pd.concat([check, swapped[check.columns.intersection(swapped.columns)]], ignore_index=True)
             disagree = check[(check["p_holm"] < 0.05) != (check["p_holm_paired"] < 0.05)]
             if len(disagree):
-                lines.append(f"- The paired t-tests (sensitivity check, Holm over all pairs) disagree on: "
+                lines.append(f"- The paired t-tests (sensitivity check, Holm over the same pairs) disagree on: "
                              + ", ".join(f"{r.society_a} vs {r.society_b}" for r in disagree.itertuples()) + ".")
         else:
             significant = paired[(paired["test_condition"] == condition) & (paired["metric"] == metric) & (paired["p_holm"] < 0.05)]
@@ -955,7 +955,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
         contrasts = run_level_contrasts(seed_means, focal, margin=margin)
         contrasts.to_csv(os.path.join(out, "contrasts.csv"), index=False)
         table_contrasts, levels_for_tables = contrasts, levels
-    paired = paired_tests(seed_means)
+    paired = paired_tests(seed_means, aggregations or focal)
     paired.to_csv(os.path.join(out, "paired_tests.csv"), index=False)
     consistent = consistency(seed_means)
     consistent.to_csv(os.path.join(out, "consistency.csv"), index=False)
