@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 from mesa.time import BaseScheduler
 from .. import seeding
-from ..society_model import SocietyModel, gini
+from ..inequality import gini
+from ..society_model import SocietyModel
 from ..agent.learning_agent import NORMS_MODULE_TYPES
 from ..exceptions import NumAgentsException, UnrecognisedNormsModule, FileExistsException
 from ..output_paths import results_dir

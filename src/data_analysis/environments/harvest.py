@@ -1,13 +1,13 @@
 """
 Harvest's analysis: the only harvest-specific analysis code; everything else in src/data_analysis/ is shared.
-    episode_metrics(agent_report_path), gini -- the paper's episode metrics M1-M5 (below), used by the multi-seed analysis
+    episode_metrics(agent_report_path) -- the paper's episode metrics M1-M5 (below), used by the multi-seed analysis
         (src/data_analysis/multiseed_analysis.py) and harvest's sweep plug-in (src/sweep/environments/harvest.py)
     HARVEST_NORMS -- which of harvest's norms are cooperative, and which are left out, for the norm processing (norm_processing.py)
     DataAnalysis -- the paper's per-experiment analysis (run.py's analysis option), on SocietyAnalysis (society_analysis.py)
 
 Harvest's episode metrics (the paper's M1-M5), from each agent's last row in a test episode of its agent report; an agent's berries are
 those it holds and has eaten:
-    M1_inequality -- Gini coefficient of the agents' berries (lower is better)
+    M1_inequality -- Gini coefficient of the agents' berries (lower is better; src/inequality.py)
     M2_minimum -- the fewest berries an agent has
     M3_maximum -- the most berries an agent has
     M4_total -- the society's total berries
@@ -16,18 +16,9 @@ those it holds and has eaten:
 import pandas as pd
 from src.data_analysis.society_analysis import SocietyAnalysis
 from src.data_analysis.norm_processing import NormProcessing, central_tendency
+from src.inequality import gini
 
 AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
-
-
-def gini(values):
-    """As the paper's analysis (DataAnalysis._calculate_gini): 0 for perfect equality"""
-    x = sorted(values)
-    n, total = len(x), sum(x)
-    if n == 0 or total == 0:
-        return 0.0
-    b = sum(xi * (n - i) for i, xi in enumerate(x)) / (n * total)
-    return 1 + 1 / n - 2 * b
 
 
 def episode_metrics(agent_report_path):

@@ -37,6 +37,21 @@ def test_harvest_model_gini_berries_consumed(values, expected_gini):
     assert HarvestModel._gini_berries_consumed(stub) == pytest.approx(expected_gini)
 
 
+@pytest.mark.parametrize("values,expected_gini", GINI_CASES + [([], 0.0)])
+def test_the_one_gini_gives_the_known_values(values, expected_gini):
+    from src.inequality import gini
+    assert gini(values) == pytest.approx(expected_gini)
+
+
+def test_every_gini_is_the_shared_one():
+    #the models, the paper's analysis and harvest's M1 all use src/inequality.py's (code review I6: there were four)
+    from src import inequality
+    from src.data_analysis.environments import harvest
+    from src.fruit_market import model as fruit_market_model
+    from src.harvest import model as harvest_model
+    assert harvest.gini is fruit_market_model.gini is harvest_model.gini is inequality.gini
+
+
 @pytest.mark.parametrize("values,expected_gini", GINI_CASES)
 def test_data_analysis_calculate_gini(values, expected_gini):
     da = DataAnalysis(num_agents=len(values), filepath="")

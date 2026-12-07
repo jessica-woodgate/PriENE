@@ -329,15 +329,3 @@ class SocietyModel(Model):
         if m == 0:
             return 0
         return m / self.num_agents
-
-def gini(values):
-    """
-    Gini coefficient of values (0 = all equal); 0 when they sum to 0
-    """
-    x = sorted(values)
-    s = sum(x)
-    if s == 0:
-        return 0
-    n = len(x)
-    b = sum(xi * (n - i) for i, xi in enumerate(x)) / (n * s)
-    return 1 + (1 / n) - 2 * b

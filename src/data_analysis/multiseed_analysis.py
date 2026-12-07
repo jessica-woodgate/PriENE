@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.data_analysis.environments.harvest import episode_metrics as harvest_metrics, gini  # noqa: F401 (gini: as it was imported from here)
+from src.data_analysis.environments.harvest import episode_metrics as harvest_metrics
 from src.run_record import RUN_FILE, read_status, results_folders
 
 MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]

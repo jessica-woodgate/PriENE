@@ -7,6 +7,7 @@ import statsmodels.api as sm
 from statsmodels.formula.api import ols
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from patsy import PatsyError
+from src.inequality import gini
 
 #a test that can't be done on the data (too few rows, no variance, a name the formula can't read); other errors are bugs, and are raised
 STATISTICS_ERRORS = (ValueError, ArithmeticError, np.linalg.LinAlgError, PatsyError)
@@ -81,15 +82,7 @@ class SocietyAnalysis():
         return df
 
     def _calculate_gini(self, series):
-        #sort series in ascending order
-        x = sorted(series)
-        s = sum(x)
-        if s == 0:
-            return 0
-        N = self.num_agents
-        #for each element xi, compute xi * (N - i); divide by num agents * sum
-        B = sum(xi * (N - i) for i, xi in enumerate(x)) / (N * s)
-        return 1 + (1 / N) - 2 * B
+        return gini(series)
 
     def _get_best_results(self, df, run_type, best_aggregation=None):
         best_results = []

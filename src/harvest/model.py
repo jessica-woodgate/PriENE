@@ -7,6 +7,7 @@ import csv
 import os
 from tensorflow import keras
 from src import seeding
+from src.inequality import gini
 from src.output_paths import results_dir
 from src.society_model import SocietyModel
 from src.training_config import DEFAULT as DEFAULT_TRAINING_CONFIG
@@ -961,11 +962,4 @@ class HarvestModel(SocietyModel):
 
     def _gini_berries_consumed(self):
         #over every agent, dead or alive, so an episode that ends with every agent dead still has its inequality measured
-        berries_consumed = [a.berries_consumed for a in self.schedule.agents if a.agent_type != "berry"]
-        x = sorted(berries_consumed)
-        s = sum(x)
-        if s == 0:
-            return 0
-        N = self.num_agents
-        B = sum(xi * (N - i) for i, xi in enumerate(x)) / (N * s)
-        return 1 + (1 / N) - 2 * B
+        return gini([a.berries_consumed for a in self.schedule.agents if a.agent_type != "berry"])
