@@ -68,6 +68,16 @@ def test_the_paper_preset_is_run_pys_defaults():
     assert test.values["scenario"] == "colours" and test.values["checkpoint"] == "200_days" and test.values["norms_module"] == "rule_based"
 
 
+@pytest.mark.parametrize("checkpoint, days", [("200_days", 200), ("50_days", 50), (None, 200)])
+def test_an_archived_checkpoints_days_come_from_its_name(checkpoint, days):
+    #the paper's archived checkpoints have no settings.json: their days are in their name, so the run folder isn't named "Nonedays";
+    #None: the paper preset's own checkpoint (200_days)
+    r = rs.resolve("test", flags={"checkpoint": checkpoint} if checkpoint else {}, preset="paper")
+    from src.run_interface import interactive
+    assert r.values["days"] == days and r.sources["days"] == "checkpoint"
+    assert f"colours_4agents_{days}days" in interactive.summary(r)
+
+
 def test_every_problem_is_found_at_once():
     r = rs.resolve("train", flags={"scenario": "allotment", "society_mix": "heterogeneous", "layout": "separate", "groups": "3",
                                    "num_agents": "6", "seed": "201", "until_converged": True, "write_data": "n", "steps": "100",

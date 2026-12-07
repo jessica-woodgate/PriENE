@@ -698,6 +698,11 @@ stays not reproducible with a fixed seed, so its results vary between runs of th
 ran, although docs/run_interface.md §2.8 describes it for them. Now it prints the summary and the resolved YAML, never prompts, and runs
 and writes nothing (`tests/test_run_paths.py`: `test_a_dry_run_prints_the_summary_and_the_resolved_yaml_and_runs_nothing`).
 
+**New finding N3 (fixed): a test of the paper's archived checkpoints was named `..._Nonedays`.** `200_days` and `50_days` have no
+`settings.json`, so a described test run took no days from them. The checkpoint `--preset paper` gives wasn't read at all. Now an
+archived checkpoint's days come from its name (`checkpoint_max_days`), and a preset's checkpoint is read when nothing is asked
+(`tests/test_run_resolution.py`: `test_an_archived_checkpoints_days_come_from_its_name`).
+
 **Checks after each commit** (an export of the commit: the full suite with `pytest -n 6`, then `tests/reference_outputs.py`):
 
 | Commit | Suite | Reference outputs |

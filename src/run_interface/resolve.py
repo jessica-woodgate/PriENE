@@ -192,7 +192,8 @@ def resolve(mode, flags=None, file_values=None, preset=None, ask=None):
                 break
             scenario = scenarios.get(values["scenario"])
             if mode == "test":
-                _from_checkpoint(r, scenario, flags, file_values, values)
+                #a preset's checkpoint too, when nothing will be asked (an answer could name another)
+                _from_checkpoint(r, scenario, flags, file_values, values, presets.get("checkpoint") if ask is None else None)
             for scenario_field in scenario.fields:
                 if scenario_field.name not in values:
                     settle(scenario_field, values)
@@ -283,10 +284,10 @@ def _checkpoint_agents(r, scenario, flags, file_values, root):
     return None
 
 
-def _from_checkpoint(r, scenario, flags, file_values, values):
+def _from_checkpoint(r, scenario, flags, file_values, values, preset_checkpoint=None):
     """A test run's settings from its checkpoint (days, number of agents, Fruit Market's settings, its training config), unless given"""
-    from src.checkpoints import checkpoint_in_run_folder, recorded_settings, resolve_checkpoint
-    value = flags.get("checkpoint", file_values.get("checkpoint"))
+    from src.checkpoints import checkpoint_in_run_folder, checkpoint_max_days, recorded_settings, resolve_checkpoint
+    value = flags.get("checkpoint", file_values.get("checkpoint", preset_checkpoint))
     if value is None:
         return
     try:
@@ -311,6 +312,11 @@ def _from_checkpoint(r, scenario, flags, file_values, values):
             values[name], r.sources[name] = settings[key], "checkpoint"
     elif "max_days" in settings:
         values["days"], r.sources["days"] = settings["max_days"], "checkpoint"
+    elif scenario.name != "fruit_market":
+        #a checkpoint without recorded settings (the paper's archived 200_days, 50_days): its days are in its name
+        days = checkpoint_max_days(value, root)
+        if days is not None:
+            values["days"], r.sources["days"] = days, "checkpoint"
 
 
 def _training_config(r, mode, values):
