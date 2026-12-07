@@ -113,6 +113,14 @@ def run_folders(folder, mode):
     return sorted(os.path.dirname(path) for path in glob.glob(os.path.join(folder, mode, "**", RUN_FILE), recursive=True))
 
 
+def condition_of(run, folder):
+    """
+    A test run's condition as its experiment names it: its folder under <folder>/test/ (an experiment's test/<condition>/..., the final
+    experiments' e.g. test/allotment_seasons25_2groups/...), shorter than the condition its run.json records
+    """
+    return os.path.relpath(run, os.path.join(folder, "test")).split(os.sep)[0]
+
+
 def read_record(run):
     with open(os.path.join(run, RUN_FILE)) as file:
         return json.load(file)
@@ -180,7 +188,7 @@ def collect(folder, expected=None):
         if table is None:
             report["incomplete"].append(f"{os.path.relpath(run, folder)} (no episode report)")
             continue
-        table.insert(0, "test_condition", config["condition"])
+        table.insert(0, "test_condition", condition_of(run, folder))
         table.insert(0, "training_seed", config["seed"])
         table.insert(0, "society", config["society"])
         table["run"] = os.path.relpath(run, folder)
@@ -651,7 +659,7 @@ def norms_by_seed(folder):
                 episodes = json.load(file)
             norms = {name for norm_list in episodes.values() for norm in norm_list for name in norm}
             for norm in norms:
-                seen.setdefault((config["society"], config["condition"], norm), set()).add(config["seed"])
+                seen.setdefault((config["society"], condition_of(run, folder), norm), set()).add(config["seed"])
     rows = [{"society": s, "test_condition": c, "norm": n, "seeds": len(seeds)} for (s, c, n), seeds in seen.items()]
     return pd.DataFrame(rows, columns=["society", "test_condition", "norm", "seeds"]).sort_values(["test_condition", "society", "seeds"],
                                                                                                     ascending=[True, True, False])

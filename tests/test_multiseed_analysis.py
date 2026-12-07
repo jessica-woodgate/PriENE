@@ -286,6 +286,17 @@ def test_the_paired_tests_use_the_main_tests_pairs(aggregation_experiment):
     assert set(zip(paired["society_a"], paired["society_b"])) == {(a, b) for a in AGGREGATIONS for b in ["baseline", "utilitarian"]}
 
 
+def test_a_test_run_is_labelled_by_its_experiments_name_for_the_condition(tmp_path):
+    """The folder under test/ (the experiment's short name, e.g. allotment_seasons25_2groups), not the long condition its run recorded"""
+    run = tmp_path / "test" / "colours_noseasons" / "baseline" / "train_seed_1"
+    agent_rows = [{"agent_id": 0, "episode": 1, "day": 1, "berries": 0, "berries_consumed": 1, "days_left_to_live": 3}]
+    write_run(str(run), "test", "baseline", 1, "colours_4agents_200days_training_config", agent_rows, [{"episode": 1, "num_emerged_norms": 0}],
+              norms={"1": [{"IF,a,THEN,eat": {}}]})
+    episodes, _ = msa.collect(str(tmp_path))
+    assert set(episodes["test_condition"]) == {"colours_noseasons"}
+    assert set(msa.norms_by_seed(str(tmp_path))["test_condition"]) == {"colours_noseasons"}
+
+
 def harvest_agent_report(path):
     """Two agents in one episode: agent 0 dies on day 2 with 1 berry held and 2 eaten; agent 1 lives to day 3 with 3 eaten"""
     pd.DataFrame({"agent_id": [0, 0, 1, 1, 1], "episode": [1] * 5, "day": [1, 2, 1, 2, 3], "berries": [0, 1, 0, 0, 0],
