@@ -1,0 +1,9 @@
+# Fruit Market's learning-parameter sweep (docs/learning_sweep.md): the shared method, with the Fruit Market plug-in
+# (src/sweep/environments/fruit_market.py) giving the training settings, the ranges and the budget.
+#   python run.py sweep --fruit-market --dry-run
+#   python run.py sweep --fruit-market --workers 8
+environment: fruit_market
+name: learning
+search: {method: latin_hypercube, configurations: 16, sampling_seed: 0}
+seeds: [201, 202, 203]
+validation_base_seed: 3000
