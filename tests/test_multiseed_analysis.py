@@ -266,6 +266,18 @@ def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_ot
     assert row["df"] == 4 * 5 - 4 - 4
 
 
+def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
+    """A run with no emerged norms has no cooperative proportion, so step 3 can't test it: it says so"""
+    _, results = aggregation_experiment
+    anova = results["across_conditions"]
+    berries = anova[anova["metric"] == BERRIES]
+    assert set(berries["effect"]) == {"society", "condition", "society:condition", "aggregation:condition"}
+    cooperative = anova[anova["metric"] == "cooperative_proportion"]
+    assert list(cooperative["effect"]) == ["not tested"] and "missing" in cooperative["note"].iloc[0]
+    with open(os.path.join(results["out"], "summary.md")) as file:
+        assert "cooperative_proportion: not tested: 1 run means missing" in file.read()
+
+
 def harvest_agent_report(path):
     """Two agents in one episode: agent 0 dies on day 2 with 1 berry held and 2 eaten; agent 1 lives to day 3 with 3 eaten"""
     pd.DataFrame({"agent_id": [0, 0, 1, 1, 1], "episode": [1] * 5, "day": [1, 2, 1, 2, 3], "berries": [0, 1, 0, 0, 0],

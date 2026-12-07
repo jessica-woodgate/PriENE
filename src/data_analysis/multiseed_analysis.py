@@ -399,12 +399,30 @@ def across_conditions(seed_means, aggregations=None):
     """
     rows = []
     for metric, data in seed_means.groupby("metric"):
+        #a run without this metric in a condition (e.g. no cooperative proportion where no norm emerged) unbalances the design: the
+        #metric isn't tested here, and the row says why, rather than leaving it out silently
+        problem = _unbalanced(data)
+        if problem:
+            rows.append({"metric": metric, "effect": "not tested", "note": problem})
+            continue
         tests = _split_plot(data)
         if aggregations:
             among = _split_plot(data[data["society"].isin(aggregations)])
             tests += [{**t, "effect": "aggregation:condition"} for t in among if t["effect"] == "society:condition"]
         rows += [{"metric": metric, **t} for t in tests]
-    return pd.DataFrame(rows, columns=["metric", "effect", "df_effect", "df_error", "F", "epsilon", "p", "error_term"])
+    return pd.DataFrame(rows, columns=["metric", "effect", "df_effect", "df_error", "F", "epsilon", "p", "error_term", "note"])
+
+
+def _unbalanced(data):
+    """Why one metric's run means can't go into the split-plot ANOVA (missing runs, too few societies or conditions), or None"""
+    wide = data.pivot_table(index=["society", "training_seed"], columns="test_condition", values="mean")
+    societies, seeds = wide.index.get_level_values(0).nunique(), wide.index.get_level_values(1).nunique()
+    if societies < 2 or wide.shape[1] < 2:
+        return "fewer than 2 societies or conditions"
+    missing = int(wide.isna().sum().sum()) + (societies * seeds - len(wide)) * wide.shape[1]
+    if missing:
+        return f"{missing} run means missing (a run with no value of the metric in a condition)"
+    return None
 
 
 def _split_plot(data):
@@ -716,7 +734,8 @@ def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
                      f"{counts.get('equivalent', 0)} equivalent, {counts.get('inconclusive', 0)} inconclusive. {detail}")
     lines += ["", "## Step 3: all conditions together", ""]
     for metric, group in anova.groupby("metric", sort=False):
-        lines.append(f"- {metric}: " + "; ".join(f"{r.effect} F({r.df_effect:.1f}, {r.df_error:.1f}) = {r.F:.2f}, p = {r.p:.3g}"
+        lines.append(f"- {metric}: " + "; ".join(f"not tested: {r.note}" if r.effect == "not tested" else
+                                                 f"{r.effect} F({r.df_effect:.1f}, {r.df_error:.1f}) = {r.F:.2f}, p = {r.p:.3g}"
                                                  for r in group.itertuples()))
     lines += ["", f"## Step 4: equivalence margin +/- {margin} within-run sds of a test episode", "",
               "*different*: Holm p < 0.05. *equivalent*: the difference is shown to be within the margin. *inconclusive*: neither; with five "
