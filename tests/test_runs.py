@@ -148,3 +148,30 @@ def test_field_values_parse_from_flags_prompts_and_yaml_alike():
 def test_seeds_reserved_for_another_purpose_are_found(training, test, purpose, expected):
     found = seeds.problems(training, test, purpose)
     assert [problem.split(" (")[0] for problem in found] == expected
+
+
+# --- a test's training config ---
+
+def checkpoint_trained_with(folder, training_config):
+    """A checkpoint folder whose settings.json records the training config it was trained with (None: the scenario's own)"""
+    import json
+    import os
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "settings.json"), "w") as file:
+        json.dump({} if training_config is None else {"training_config": training_config.to_dict()}, file)
+    return str(folder) + "/"
+
+
+def test_a_test_given_the_default_training_config_is_refused_if_its_checkpoint_was_trained_with_another(tmp_path):
+    import os
+    from src import training_config as tc
+    from src.run_interface import execute
+    from src.run_interface.config import TrainingConfigRef
+    default_path = os.path.join(tc.CONFIG_DIR, "harvest.yaml")
+    other = tc.load(default_path).with_values({"learning_rate": 0.123})
+    config = RunConfig(mode="test", scenario=ScenarioConfig("basic", {"seasons": False}), training=TrainingConfigRef(path=default_path))
+    with pytest.raises(SystemExit, match="isn't the training config"):
+        execute.training_config_of(config, checkpoint_trained_with(tmp_path / "other", other))
+    #the default, for a checkpoint trained with its scenario's own (not recorded) or recorded as the default, is accepted
+    assert execute.training_config_of(config, checkpoint_trained_with(tmp_path / "own", None))[0] == tc.load(default_path)
+    assert execute.training_config_of(config, checkpoint_trained_with(tmp_path / "same", tc.load(default_path)))[0] == tc.load(default_path)

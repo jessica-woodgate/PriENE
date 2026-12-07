@@ -145,13 +145,12 @@ def training_config_of(config, checkpoint_path=None):
             print(f"Testing with the training config the checkpoint was trained with (recorded in {checkpoint_path}settings.json).")
             return tc.TrainingConfig(**recorded), None
         return tc.for_scenario(config.scenario.name), None
-    if given != tc.DEFAULT:
-        trained_with = tc.TrainingConfig(**recorded) if recorded is not None else tc.DEFAULT
-        if given != trained_with:
-            raise SystemExit(f"{name_path} isn't the training config the checkpoint in {checkpoint_path} was trained with (recorded in its "
-                             f"settings.json)")
-        return given, tc.config_name(name_path)
-    return given, None
+    #a given config must be the one the checkpoint was trained with (its scenario's own when none is recorded), the default included
+    trained_with = tc.TrainingConfig(**recorded) if recorded is not None else tc.for_scenario(config.scenario.name)
+    if given != trained_with:
+        raise SystemExit(f"{name_path} isn't the training config the checkpoint in {checkpoint_path} was trained with (recorded in its "
+                         f"settings.json)")
+    return given, (None if given == tc.DEFAULT else tc.config_name(name_path))
 
 
 def checkpoint_root(config):
