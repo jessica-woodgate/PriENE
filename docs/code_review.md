@@ -283,7 +283,7 @@ reported unless confirmed.
 **B9 | low | `src/agent/modules/dqn_decision_module.py:145-148` | test**
 - **What:** `get_mean_loss` returns 0 when exactly one loss was recorded (`len(self.losses) > 1`).
 - **Fix:** `if self.losses:`.
-- **Effort:** S. **CHANGES RESULTS:** `mean_loss` in rare episodes.
+- **Effort:** S. **CHANGES RESULTS:** `mean_loss` in rare episodes (none of the reference outputs has one: their hashes didn't change).
 
 **B29 | low (latent) | `src/harvest/model.py:757-761`**
 - **What:** the agent report's in-memory rows order a scenario's extra columns by `extra_agent_report_columns()`, but the CSV row orders
@@ -595,7 +595,7 @@ Approved:
 6. make no changes to Melting Pot's engine (B31).
 
 One finding per commit, each with a test that failed before it (the B1–B10 xfail tests were moved beside their modules' tests as their
-bugs were fixed; B5, B6 and B9 are still xfail in `tests/test_review_findings.py`).
+bugs were fixed; B5, B6 and B9 were the last, and `tests/test_review_findings.py`, then empty, was removed).
 
 | Finding | What changed | Tests | Results |
 |---|---|---|---|

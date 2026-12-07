@@ -119,6 +119,13 @@ def test_a_checkpoint_in_a_folder_named_with_keras_is_saved_where_it_belongs(tmp
     assert sorted(os.listdir(folder)) == ["q_network.keras"]
 
 
+def test_a_mean_loss_of_one_loss_is_that_loss():
+    from src.agent.modules.dqn_decision_module import DQNDecisionModule
+    module = object.__new__(DQNDecisionModule)
+    module.losses = [0.5]
+    assert module.get_mean_loss() == 0.5
+
+
 def test_dqn_copy_weights_makes_networks_produce_identical_output():
     dqn = make_dqn()
     target = make_dqn()

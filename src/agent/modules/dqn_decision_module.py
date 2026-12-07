@@ -142,7 +142,7 @@ class DQNDecisionModule():
             self.losses = list()
 
     def get_mean_loss(self):
-        if len(self.losses) > 1:
+        if self.losses:
             return np.mean(self.losses)
         return 0
     
