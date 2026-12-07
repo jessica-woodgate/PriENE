@@ -311,6 +311,59 @@ def test_amending_the_tests_refuses_training_changes_started_tests_other_code_an
     assert fr.read_manifest(experiment) == before
 
 
+def test_the_preflight_reports_a_continuation_that_crashed(tmp_path, monkeypatch):
+    experiment, repo = frozen(tmp_path, societies=["baseline"])
+
+    def folder_of(command):
+        return command[command.index("--run-folder") + 1]
+
+    def outputs(folder):
+        os.makedirs(os.path.join(folder, "reports"), exist_ok=True)
+        with open(os.path.join(folder, "reports", "model_episode_reports_train_basic_baseline.csv"), "w") as file:
+            file.write("episode,end_day\n1,10\n")
+
+    real_run = subprocess.run
+
+    def run(command, **kwargs):
+        if "--run-folder" not in command:
+            return real_run(command, **kwargs)
+        folder = folder_of(command)
+        if os.path.basename(folder) == "stopped":
+            #the continuation crashes before writing anything
+            return subprocess.CompletedProcess(command, 1, "", "Traceback: boom")
+        outputs(folder)
+        write_status(folder, "complete")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    real_popen = subprocess.Popen
+
+    def popen(command, *args, **kwargs):
+        return Popen(command) if "--run-folder" in command else real_popen(command, *args, **kwargs)
+
+    class Popen:
+        def __init__(self, command):
+            self.folder = folder_of(command)
+            outputs(self.folder)
+            agent = os.path.join(self.folder, "checkpoint", "4_agents", "baseline", "agent_0")
+            os.makedirs(agent)
+            with open(os.path.join(agent, "progress.json"), "w") as file:
+                json.dump({"episode": 5}, file)
+
+        def poll(self):
+            return None
+
+        def send_signal(self, signum):
+            write_status(self.folder, "stopped")
+
+        def wait(self):
+            return 3
+    monkeypatch.setattr(fr.subprocess, "run", run)
+    monkeypatch.setattr(fr.subprocess, "Popen", popen)
+    problems, lines = fr.preflight(experiment, scratch=str(tmp_path / "scratch"), log=lambda *a: None)
+    assert any("the continued run failed" in p for p in problems)
+    assert any("Stopping and continuing: not checked (the continued run failed" in line for line in lines)
+
+
 def test_runs_need_the_experiment_frozen_first(tmp_path):
     experiment = fr.load(experiment_file(tmp_path))
     with pytest.raises(fr.FinalRunError, match="isn't frozen"):

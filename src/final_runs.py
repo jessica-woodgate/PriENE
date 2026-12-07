@@ -868,12 +868,18 @@ def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
         lines.append(f"Stopping and continuing: not checked (the run ended {state} before it could be stopped)")
     else:
         stopped_episode = _last_row(_report(os.path.join(scratch, "stopped")))
-        subprocess.run(expand(command("stopped"), scratch), cwd=REPO, capture_output=True, text=True)
-        differ = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "stopped")))
-        lines.append(f"Stopping and continuing (stopped after episode {(stopped_episode or {}).get('episode')}, continued to {episodes}): "
-                     + ("the same outputs as the uninterrupted run" if not differ else f"{len(differ)} files differ: {differ}"))
-        if differ:
-            problems.append(f"a stopped and continued run differs from an uninterrupted one: {differ}")
+        continued = subprocess.run(expand(command("stopped"), scratch), cwd=REPO, capture_output=True, text=True)
+        if continued.returncode != 0:
+            #a crash, not a difference: compared, its outputs would only say "files differ"
+            log_path = os.path.join(scratch, "stopped", LOG_FILE)
+            problems.append(f"the continued run failed (exit code {continued.returncode}): see {log_path}")
+            lines.append(f"Stopping and continuing: not checked (the continued run failed, exit code {continued.returncode}; {log_path})")
+        else:
+            differ = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "stopped")))
+            lines.append(f"Stopping and continuing (stopped after episode {(stopped_episode or {}).get('episode')}, continued to "
+                         f"{episodes}): " + ("the same outputs as the uninterrupted run" if not differ else f"{len(differ)} files differ: {differ}"))
+            if differ:
+                problems.append(f"a stopped and continued run differs from an uninterrupted one: {differ}")
     #time per agent-day, from the uninterrupted run's report
     report = _report(os.path.join(scratch, "first"))
     agent_days = 0
