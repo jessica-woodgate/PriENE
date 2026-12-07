@@ -16,6 +16,8 @@ import pandas as pd
 #the reasons a configuration is excluded from the ranking (its excluded column)
 EXCLUDED_STOPPED_EARLY = "stopped early"
 EXCLUDED_NOT_VALIDATED = "not every seed validated"
+#validated, but with no score (its episode table missing, or a primary metric NaN)
+EXCLUDED_NOT_SCORED = "not every seed scored"
 #(column, ascending): the tie-breaks among the configurations tied with the best
 TIES = [("sd", True), ("all_converged", False), ("episodes", True), ("changes", True), ("hidden_units", True), ("batch_size", True),
         ("max_experiences", True)]
@@ -38,8 +40,10 @@ def rank(results, carried=(), means=()):
     """
     rows = []
     for label, group in results.groupby("label", sort=True):
-        validated = group[group["validated"]]
+        #only the validated seeds with a score count (validated is their number)
+        validated = group[group["validated"] & group["score"].notna()]
         n = len(validated)
+        unscored = int(group["validated"].sum()) - n
         first = group.iloc[0]
         row = {"label": label, **{name: first[name] for name in carried}, "seeds": len(group), "validated": n,
                "score": validated["score"].mean() if n else np.nan, "sd": validated["score"].std(ddof=1) if n > 1 else np.nan,
@@ -49,6 +53,8 @@ def rank(results, carried=(), means=()):
         excluded = []
         if group["stopped"].any():
             excluded.append(EXCLUDED_STOPPED_EARLY)
+        elif unscored:
+            excluded.append(EXCLUDED_NOT_SCORED)
         elif n < len(group):
             excluded.append(EXCLUDED_NOT_VALIDATED)
         if (group["degenerate"] != "").any():
@@ -69,7 +75,8 @@ def rank(results, carried=(), means=()):
     tied = table[table["tied_with_best"]].sort_values([k for k, _ in keys], ascending=[a for _, a in keys], na_position="last")
     rest = table[~table["tied_with_best"]].copy()
     #then: eligible by score; excluded; not yet validated; stopped early last
-    rest["order"] = [0 if e == "" else 3 if EXCLUDED_STOPPED_EARLY in e else 2 if EXCLUDED_NOT_VALIDATED in e else 1 for e in rest["excluded"]]
+    rest["order"] = [0 if e == "" else 3 if EXCLUDED_STOPPED_EARLY in e else 2 if EXCLUDED_NOT_VALIDATED in e or EXCLUDED_NOT_SCORED in e else 1
+                     for e in rest["excluded"]]
     rest = rest.sort_values(["order", "score"], ascending=[True, False], na_position="last").drop(columns="order")
     ranked = pd.concat([tied, rest], ignore_index=True)
     ranked["rank"] = [i + 1 if row["excluded"] == "" and not np.isnan(row["score"]) else np.nan for i, (_, row) in enumerate(ranked.iterrows())]

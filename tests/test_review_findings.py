@@ -22,23 +22,6 @@ def review(finding):
 
 # --- the sweep engine (src/sweep/) ---
 
-def _sweep_rows(scores_by_label):
-    rows = []
-    for label, scores in scores_by_label.items():
-        for seed, score in enumerate(scores, start=201):
-            rows.append({"label": label, "seed": seed, "stopped": False, "validated": True, "degenerate": "", "score": score,
-                         "episodes": 100, "converged": True, "changes": 0 if label == "c00" else 1})
-    return pd.DataFrame(rows)
-
-
-@review("B5")
-def test_a_configuration_with_a_validated_seed_but_no_score_isnt_ranked():
-    from src.sweep.engine import selection
-    ranking = selection.rank(_sweep_rows({"c00": [1.0, 1.0, 1.0], "c01": [1.2, np.nan, np.nan], "c02": [1.1, 1.1, 1.1]}))
-    best = ranking[ranking["rank"] == 1].iloc[0]["label"]
-    assert best == "c02"
-
-
 @review("B6")
 def test_a_validation_already_running_isnt_launched_again(tmp_path):
     from src.sweep.engine import runs

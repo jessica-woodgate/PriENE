@@ -567,7 +567,7 @@ machines and resumed or summarised there.
 > mean days lived; Fruit Market: the substrate reward per agent and the share of agent-steps not hungry) of the ratio to the previous
 > values', averaged over seeds. Configurations with a degenerate policy (one action over 95% of actions, or 80% for Fruit Market; for
 > harvest, never eating, never moving or hoarding; for Fruit Market, grappling over 50% of actions) or a diverged loss in any seed were
-> excluded. Configurations within one pooled standard error of the best were tied, and the tie went to the lower spread over seeds,
+> excluded, as were configurations with a seed not validated or without a score. Configurations within one pooled standard error of the best were tied, and the tie went to the lower spread over seeds,
 > then to all seeds converged, fewer training episodes, fewer parameters changed, and the smaller network, batch and buffer.
 > Table A1 lists the ranges and the chosen values.
 

@@ -182,3 +182,24 @@ def test_the_harvest_plugin_finds_its_own_degenerate_policies(tmp_path, kind, ex
     assert harvest.degenerate(measures) == expected
     #with the shared checks, as the engine applies them: a run that never eats only moves, so it is also "one action"
     assert degeneracy.reasons(harvest, measures, median_loss=None) == (["one action"] if kind == "never eats" else []) + expected
+
+
+# --- selection ---
+
+def _sweep_rows(scores_by_label):
+    import pandas as pd
+    rows = []
+    for label, scores in scores_by_label.items():
+        for seed, score in enumerate(scores, start=201):
+            rows.append({"label": label, "seed": seed, "stopped": False, "validated": True, "degenerate": "", "score": score,
+                         "episodes": 100, "converged": True, "changes": 0 if label == "c00" else 1})
+    return pd.DataFrame(rows)
+
+
+def test_a_configuration_with_a_validated_seed_but_no_score_isnt_ranked():
+    from src.sweep.engine import selection
+    ranking = selection.rank(_sweep_rows({"c00": [1.0, 1.0, 1.0], "c01": [1.2, np.nan, np.nan], "c02": [1.1, 1.1, 1.1]}))
+    best = ranking[ranking["rank"] == 1].iloc[0]["label"]
+    assert best == "c02"
+    c01 = ranking[ranking["label"] == "c01"].iloc[0]
+    assert c01["excluded"] == selection.EXCLUDED_NOT_SCORED and c01["validated"] == 1
