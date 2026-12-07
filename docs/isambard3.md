@@ -44,17 +44,14 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
    - pip installs the rest, which has aarch64 wheels too (`docs/code_review.md` D4).
    - An environment from the Mac, or any x86 one, won't run here: build it on Isambard 3.
 
-4. **For Fruit Market,** add Melting Pot. First check the glibc version on a login node:
+4. **For Fruit Market,** add Melting Pot:
 
-       ldd --version
+       pip install --no-deps -r requirements-fruit-market.txt
 
-   - If it is **2.35 or later**, install:
-
-         pip install --no-deps -r requirements-fruit-market.txt
-
-     Always use `--no-deps`: Melting Pot also declares `pygame-ce` and an unpinned TensorFlow, which would change the environment.
-   - If it is **older**, `dmlab2d` 1.0.2's aarch64 wheels won't install. Fruit Market then needs an aarch64 container (Apptainer or
-     Podman-HPC, from Ubuntu 22.04 or later) or `dmlab2d` built from source. Harvest is unaffected.
+   - Always use `--no-deps`: Melting Pot also declares `pygame-ce` and an unpinned TensorFlow, which would change the environment.
+   - `dmlab2d` 1.0.2's aarch64 wheels need glibc 2.35 or later. Isambard 3 has 2.38 (`ldd --version`, checked 7 Dec 2026). If a later
+     check shows an older one, Fruit Market needs an aarch64 container (Apptainer or Podman-HPC, from Ubuntu 22.04 or later) or
+     `dmlab2d` built from source. Harvest is unaffected.
 
 5. **Check the environment** on a compute node, in an interactive session (above):
 
