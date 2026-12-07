@@ -484,12 +484,13 @@ def averaged_over_conditions(seed_means):
     return averaged.assign(test_condition=ALL_CONDITIONS)
 
 
-def mixed_model(data):
+def mixed_model(data, run_effect=True):
     """
     metric ~ society + (1 | training_seed) + (1 | society:training_seed) + (1 | episode) on one condition and metric's episode-level
     data. Training seeds and test episodes are shared by every society, so both are crossed random effects; society:training_seed is
     the trained run, whose episodes share one network: without it the episodes of a run count as independent replicates. All three are
     fitted as variance components of one group. Returns the fit, the reference society, the societies' effects and the societies
+    run_effect -- False leaves out the run term (the analysis before docs/data_analysis.md; the null simulation shows why it's wrong)
     """
     import statsmodels.formula.api as smf
     data = data.assign(group=1, society=data["society"].astype(str), training_seed=data["training_seed"].astype(str),
@@ -498,8 +499,10 @@ def mixed_model(data):
     societies = sorted(data["society"].unique())
     reference = BASELINE if BASELINE in societies else societies[0]
     formula = f"value ~ C(society, Treatment(reference='{reference}'))"
-    model = smf.mixedlm(formula, data, groups="group", re_formula="0",
-                        vc_formula={"training_seed": "0 + C(training_seed)", "run": "0 + C(run)", "episode": "0 + C(episode)"})
+    components = {"training_seed": "0 + C(training_seed)", "run": "0 + C(run)", "episode": "0 + C(episode)"}
+    if not run_effect:
+        del components["run"]
+    model = smf.mixedlm(formula, data, groups="group", re_formula="0", vc_formula=components)
     #with the run term, lbfgs can stop far from the best fit and still report convergence (e.g. a spurious episode variance when episodes
     #have none): fitted with Powell too, and the better (higher restricted likelihood) kept
     fits = []
