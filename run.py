@@ -569,7 +569,9 @@ def described_run(mode):
         print(interactive.summary(resolution))
     execute(resolution.config)
 
-if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run):
+#--learning, --rewards, --sanction and --purpose exist only in the described flow: a run given them goes there, not to the prompts
+if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run or args.learning or args.rewards
+                                         or args.sanction is not None or args.purpose):
     described_run(args.option)
     raise SystemExit(0)
 

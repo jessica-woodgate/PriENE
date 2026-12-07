@@ -131,6 +131,15 @@ def test_a_fruit_market_test_refuses_a_training_config_other_than_its_checkpoint
             execute.execute_fruit_market(dataclasses.replace(resolved, training=ref))
 
 
+@pytest.mark.parametrize("flag", [["--learning", "configs/training/harvest.yaml"], ["--sanction", "0.4"], ["--purpose", "adhoc"]])
+def test_flags_only_the_described_flow_knows_send_a_run_there_rather_than_being_ignored(tmp_path, flag):
+    #without --yes, --preset or --config these flags went to the prompt flow, which ignored them and trained with the scenario's config
+    result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", *flag], cwd=tmp_path, capture_output=True, text=True,
+                            input="basic\nn\n200\nhomogeneous\nbaseline\n4\ny\n", timeout=120)
+    assert result.returncode == 2 and "problems; nothing was run" in result.stderr
+    assert not (tmp_path / "runs").exists()
+
+
 def test_a_described_run_with_problems_runs_nothing_and_lists_them(tmp_path):
     result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--yes", "--scenario", "allotment", "--society-mix",
                              "heterogeneous", "--layout", "separate", "--groups", "3", "--num-agents", "5", "--steps", "10"],
