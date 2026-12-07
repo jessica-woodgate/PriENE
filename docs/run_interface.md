@@ -4,7 +4,8 @@ Approved on 3 Dec 2026, with the decisions of §9. Stage 2 implements it in the 
 identical (the reference output hashes), existing names, checkpoints, sweep and experiment results, and the experiment and sweep
 tooling working.
 
-> **Status (4 Dec 2026).** Steps 1–7 of §8 are done; steps 8–14 aren't started. Since this was written: the package is
+> **Status (7 Dec 2026).** Steps 1–7 of §8 are done, and of step 9, `--dry-run` for train and test; steps 8 and 10–14 aren't started,
+> so run.py still has its own prompt flow (there is no `--legacy-prompts`). The README describes the interface as it is. Since this was written: the package is
 > `src/run_interface/` (was `src/runs/`); every run through run.py works in a run folder of its own under
 > `runs/<environment>/`, with its RunConfig in its `run.json` (`--config` takes a run's folder), and a run given no folder goes to
 > `runs/<environment>/<environment>_adhoc/` (docs/data_layout.md); harvest's earlier sweep steps and the old sweep tool (in steps 12

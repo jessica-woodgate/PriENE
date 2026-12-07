@@ -1,6 +1,6 @@
 """
 Performance benchmarks: short, seeded, representative runs, each in a fresh process and a working directory of its own, timed per step
-and per episode, with peak memory and the time spent in each part of a step (docs/performance_review.md).
+and per episode, with peak memory and the time spent in each part of a step.
 
     python benchmarks/bench.py list                         # the configurations
     python benchmarks/bench.py all [--only NAME] [--label L]    # run every configuration, write benchmarks/results/<label>.json

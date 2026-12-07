@@ -1,5 +1,11 @@
 # Fruit Market scenario: design
 
+> **Status (7 Dec 2026).** Implemented: the code is in `src/fruit_market/`, and the README says how to train and test in it. This
+> document is the design as written before implementation; paths and the install below are as they were then. Since then:
+> `src/data_handling/` is `src/data_analysis/`; Melting Pot is installed with `pip install --no-deps -r requirements-fruit-market.txt`
+> alone (`constraints-prenv.txt` was removed, as `environment.yml` pins everything it constrained); Fruit Market's sweep is the
+> learning-parameter sweep (`python run.py sweep --fruit-market`, docs/learning_sweep.md).
+
 Stage 1 of adding Melting Pot's `fruit_market__concentric_rivers` as a PriENE scenario, with scalar observations so the existing DQN can be used. **No code has been changed.** Implementation starts only once this design is approved.
 
 Sources:

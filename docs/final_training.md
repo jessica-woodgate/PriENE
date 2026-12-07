@@ -3,6 +3,8 @@
 The final experiments train every society type with fixed seeds on one fixed training config, then test each trained society. One
 experiment file sets everything about them; it is frozen before any run starts, and every run is checked against the frozen copy.
 The code is `src/final_runs.py`; `configs/experiments/harvest_final.yaml` is the harvest experiment, in `runs/harvest/harvest_final/`.
+Final experiments are harvest's only: Fruit Market's societies are trained and tested with direct run.py jobs (docs/isambard3.md §4–5).
+The analysis is `python -m src.data_analysis.multiseed_analysis <file>` (docs/isambard3.md §6).
 
 ## 1. The experiment file
 
@@ -79,7 +81,7 @@ On Isambard 3:
 writes one Slurm script per society (one node, 5 tasks of 1 CPU with `--mem-per-cpu`, 4G by default, no `--exclusive` for the job;
 docs/isambard3.md), running the society's 5 seeds as
 concurrent `srun --exclusive` steps through the runner, so each step checks the frozen files and skips a complete seed. The setup file's
-lines (e.g. `module load cray-python`, activating the environment) are run first. Slurm sends SIGUSR1 ten minutes before the time
+lines (`configs/slurm/isambard3_setup.sh` activates the environment) are run first. Slurm sends SIGUSR1 ten minutes before the time
 limit and the script passes it on, so each run saves and stops; resubmitting the script continues the incomplete seeds. A run killed
 without warning on another node counts as incomplete once it has written nothing for an hour.
 

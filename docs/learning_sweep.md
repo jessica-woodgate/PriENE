@@ -1,7 +1,7 @@
 # Learning-parameter sweep: one method for every environment
 
 Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The user guide is §11, and Appendix B's text and table are
-§12. Stage 3, the pilot (§10), waits for approval. §0–§10 are the design as approved, with the decisions of §9.
+§12. Stage 3, the pilot (§10), hasn't been run (only the smoke runs); running the sweep on Isambard 3 is in docs/isambard3.md §2. §0–§10 are the design as approved, with the decisions of §9.
 
 > **Since then (4 Dec 2026).** The engine is the only sweep code: the earlier tool (`spec.py`, `runner.py`, `run.py`, `summarise.py`)
 > and harvest's earlier steps A1–S (`harvest.py`, `harvest_summary.py`) were removed, with their results. The plug-ins are in
@@ -297,7 +297,7 @@ python run.py sweep --harvest --measure-random # the plug-in's random-policy dat
 ```
 
 - **Every command is non-interactive.**
-- **The sweep's name:** `--sweep <name>`, default `learning`.
+- **The sweep's name:** the `name` in its sweep file (`learning`); `--sweep-file <file>` gives another sweep file.
 - **Sweep files:** the sweep file (`configs/sweeps/<env>_learning.yaml`) holds the sweep seed, N and anything the brief leaves
   settable. A2's file is generated and written into the sweep folder.
 - **Where `pipeline_state.json` stands:** it records which step is done, A1's winner, A2's configurations and the final choice, so
@@ -408,7 +408,7 @@ About 6 days of work in all, plus test-suite time.
 **Decided 3 Dec 2026:**
 - **9.1:** regenerate the reference hashes as commit 1, after checking that every difference comes from an intended change.
 - **9.2:** once the current reward trials (+0.5 throwing, +0.7 foraging) and their comparison finish, nothing else runs. The final
-  experiment and step S's wave 1 stay paused, and how to resume them is in `docs/paused_runs.md`. No extra git worktrees: all work is in
+  experiment and step S's wave 1 stay paused. No extra git worktrees: all work is in
   the main checkout.
 - **9.3:** yes, a budget of 300 episodes with E ∈ {150, 210} and early stopping at min(E + 500, E + ½(budget − E)).
 - **9.4:** 100 validation episodes.

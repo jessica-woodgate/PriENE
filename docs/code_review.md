@@ -9,7 +9,8 @@ Paths are as they were then. Since 7 Dec 2026: `src/data_handling/` is `src/data
 
 **Status:** Stage 3, fixes. Approved and made: the analysis bugs (B1, B2, B3, B8); test runs taking their days and number of agents
 from their checkpoint (B7, B22); one launcher for both runners (R1, with B4, B12, I2); the freezing gaps (B13, B14); seasons (B10, which
-changes results). Not to be changed: Melting Pot's engine (B31). See [Stage 3](#stage-3-fixes) at the end.
+changes results). Since then: B5, B6, B9, B11 and B15–B30, D1 (one environment file), I6 (one Gini), N1's mitigation (TensorFlow on one
+thread in the tests) and N3. Not to be changed: Melting Pot's engine (B31). See [Stage 3](#stage-3-fixes) at the end.
 
 Each finding gives:
 - its **id**: B bug, I inconsistency, R reuse, S speed, D dependency, U unclear;
@@ -380,7 +381,7 @@ reported unless confirmed.
 - **`run.py:455`:** `--days`' help says "(training)", but it also answers a test's prompt.
 - **docs/learning_sweep.md §6.2:** it says A2's configurations go into the manifest; they go to `A2/configurations.json`.
 - **docs/fruit_market_sweep.md:173:** describes a "never trading" flag that loses ties, which isn't implemented.
-- **`docs/paused_runs.md:23`, `docs/learning_sweep.md:502`:** they use `caffeinate`, which is macOS only.
+- **`docs/paused_runs.md:23` (since removed), `docs/learning_sweep.md:502`:** they use `caffeinate`, which is macOS only.
 - **Fix:** correct each text.
 - **Effort:** S. **EXACT.**
 
@@ -456,7 +457,8 @@ reported unless confirmed.
 
 ## Speed
 
-`docs/performance_review.md`'s exact fixes F1–F5 and F7 are made. Still open from it:
+The performance review's exact fixes F1–F5 and F7 are made (that review, `docs/performance_review.md`, has since been removed). Still
+open from it:
 - **F8 (replay buffer):** the replay buffer is Python lists with `pop(0)`. That is about 5% of late training now that F2 and F3 are made.
   A ring buffer would be exact, but it needs care because tests and `replay_buffer.npz` read the lists.
 - **F9 (Fruit Market substrate):** the substrate is rebuilt every episode, about 2 s each time. Reusing it depends on how dmlab2d
