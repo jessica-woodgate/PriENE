@@ -4,7 +4,7 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 from src.harvest.scenarios.commons_harvest import CommonsHarvest
 from src.data_analysis.environments.harvest import DataAnalysis
 from src.harvest.agent import NORMS_MODULE_TYPES
-from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT, ARCHIVED_RESULTS_DIR
+from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name
 from src.checkpoints import checkpoint_in_run_folder
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario
@@ -41,7 +41,7 @@ DEFAULT_SEASON_LENGTH = 25
 #allotment), 200 days, 4 agents, 2 allotments or capabilities, no seasons, societies of one type, every agent type, rule-based norms
 PAPER_DEFAULTS = {"train_scenario": "basic", "test_scenario": "colours", "seasons": "n", "max_days": 200, "society_mix": "homogeneous",
                   "agent_type": "all", "num_agents": "4", "num_allocations": 2, "mixed_allotments": "split", "write_data": "y",
-                  "track_norms": "y", "norms_module_type": "rule_based", "render": "n", "graph_run": "paper"}
+                  "track_norms": "y", "norms_module_type": "rule_based", "render": "n", "graph_run": "current_run"}
 #options that aren't flags, and why
 REMOVED_OPTIONS = {
     "--initial-healths": "unequal starting health was removed; every agent starts each episode with the default health",
@@ -65,24 +65,6 @@ def latest_test_report(file_scenario, agent_type, num_agents):
         raise SystemExit(f"No test run of {agent_type} in {file_scenario} with {num_agents} agents in runs/harvest/harvest_adhoc/test/")
     return found[-1]
 
-def generate_paper_graphs(scenario):
-    """
-    takes data files and generates graphs displayed in the paper
-    agent_end_episode dfs contain data for each agent at the end of each episode
-    end_episode_totals contain the totals across the society at the end of each episode
-    """
-    run_name = "200_days"
-    num_agents = 4
-    writing_filepath = graphs_folder("paper", scenario)
-    data_analysis = DataAnalysis(num_agents, writing_filepath)
-    #the paper's results are in the archive (read, never written to)
-    agents_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/agent_end_episode_df_"
-    episodes_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/end_episode_totals_"
-    #every agent type, in the order of the labels (principles + aggregations) the analysis gives them
-    agent_end_episode_dfs = [pd.read_csv(agents_filepath+agent_type+".csv") for agent_type in AGENT_TYPES]
-    end_episode_totals_dfs = [pd.read_csv(episodes_filepath+agent_type+".csv") for agent_type in AGENT_TYPES]
-    data_analysis.proccess_and_display_data(agent_end_episode_dfs, PRINCIPLES, AGGREGATIONS, scenario, end_episode_totals_dfs=end_episode_totals_dfs, write=True, process_norms=False)
-
 def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_regrowth_delays=None, mixed_allotments="split", society_mix="homogeneous", process_norms=True):
     """
     takes raw files and generates graphs
@@ -98,15 +80,9 @@ def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_reg
     #the agent types run, in the same order as the labels (principles + aggregations) the analysis gives them
     agent_types = agent_types_to_run(society_mix)
     principles = [agent_type for agent_type in PRINCIPLES if agent_type in agent_types]
-    if run_name == "current_run":
-        #each agent type's latest direct test run (runs/harvest/harvest_adhoc/test/), its reports and norms in its run folder's reports/
-        files = [latest_test_report(file_scenario, agent_type, num_agents) for agent_type in agent_types]
-        norms_filepath = os.path.dirname(files[0])+"/"+file_scenario+"_"
-    else:
-        #the paper's runs are in the archive (read, never written to)
-        norms_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/norms/"+file_scenario+"_"
-        reading_filepath = ARCHIVED_RESULTS_DIR+run_name+"/"+str(num_agents)+"_agents/"+scenario+"/agent_reports_"+file_scenario+"_"
-        files = [reading_filepath+agent_type+".csv" for agent_type in agent_types]
+    #each agent type's latest direct test run (runs/harvest/harvest_adhoc/test/), its reports and norms in its run folder's reports/
+    files = [latest_test_report(file_scenario, agent_type, num_agents) for agent_type in agent_types]
+    norms_filepath = os.path.dirname(files[0])+"/"+file_scenario+"_"
     data_analysis = DataAnalysis(num_agents, writing_filepath)
     dfs = []
     for file in files:
@@ -661,21 +637,19 @@ if args.option == "test" or args.option == "train":
             ask_continue=lambda prompt: get_bool(get_input(prompt, "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"])))
 #########################################################################################
 elif args.option == "graphs":
-    graph_runs = ["current_run", "50_days", "200_days", "paper"]
-    run_name = get_input(f"What run do you want to generate graphs for (paper reproduces the graphs in the paper) {graph_runs}: ", f"Invalid name of run. Please choose {graph_runs}: ", graph_runs,
+    #only the latest direct test runs: the graphs of the archived results (paper, 50_days, 200_days) were removed on 7 Dec 2026
+    graph_runs = ["current_run"]
+    run_name = get_input(f"What run do you want to generate graphs for {graph_runs}: ", f"Invalid name of run. Please choose {graph_runs}: ", graph_runs,
                          PAPER_DEFAULTS["graph_run"])
     scenario = get_input(f"What type of scenario do you want to generate graphs for {HARVEST_SCENARIO_TYPES}: ", f"Invalid scenario. Please choose {HARVEST_SCENARIO_TYPES} ", HARVEST_SCENARIO_TYPES,
                          PAPER_DEFAULTS["test_scenario"])
     print(f"Graphs will be saved in runs/harvest/harvest_graphs/{run_name}/")
-    if run_name == "paper":
-        generate_paper_graphs(scenario)
-    else:
-        num_agents = int(get_input(f"How many agents {NUM_AGENTS_OPTIONS}: ", f"Invalid number of agents. Please choose {NUM_AGENTS_OPTIONS}: ", NUM_AGENTS_OPTIONS, PAPER_DEFAULTS["num_agents"]))
-        seasons = get_bool(get_input("Did the run have seasons? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["seasons"]))
-        society_mix = get_input(f"What mix of society was it {SOCIETY_MIXES}: ", f"Invalid society mix. Please choose {SOCIETY_MIXES}: ", SOCIETY_MIXES, PAPER_DEFAULTS["society_mix"])
-        mixed_allotments = "split"
-        if scenario == "allotment" and society_mix == "heterogeneous":
-            separate = get_bool(get_input("Did each agent type have separate allotments? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], "n"))
-            mixed_allotments = "separate" if separate else "split"
-        process_norms = get_bool(get_input("Did the run write rule-based norms to file? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["track_norms"]))
-        generate_graphs(scenario,run_name,num_agents,seasons,mixed_allotments=mixed_allotments,society_mix=society_mix,process_norms=process_norms)
+    num_agents = int(get_input(f"How many agents {NUM_AGENTS_OPTIONS}: ", f"Invalid number of agents. Please choose {NUM_AGENTS_OPTIONS}: ", NUM_AGENTS_OPTIONS, PAPER_DEFAULTS["num_agents"]))
+    seasons = get_bool(get_input("Did the run have seasons? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["seasons"]))
+    society_mix = get_input(f"What mix of society was it {SOCIETY_MIXES}: ", f"Invalid society mix. Please choose {SOCIETY_MIXES}: ", SOCIETY_MIXES, PAPER_DEFAULTS["society_mix"])
+    mixed_allotments = "split"
+    if scenario == "allotment" and society_mix == "heterogeneous":
+        separate = get_bool(get_input("Did each agent type have separate allotments? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], "n"))
+        mixed_allotments = "separate" if separate else "split"
+    process_norms = get_bool(get_input("Did the run write rule-based norms to file? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["track_norms"]))
+    generate_graphs(scenario,run_name,num_agents,seasons,mixed_allotments=mixed_allotments,society_mix=society_mix,process_norms=process_norms)

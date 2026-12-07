@@ -144,10 +144,6 @@ def build_runs():
         second = train_step(scenario, True, mix, "veto", layout, episodes=5, continuing=1)
         first["keep_results"] = True
         runs[f"continued_{scenario}_{mix}_{layout}"] = [first, second]
-    # run.py graphs "paper": the paper's graphs from its 200-day results (copied in, and not hashed, as they are its input)
-    runs["paper_graphs"] = [{"mode": "graphs", "answers": ["paper", "colours"], "episodes": 0,
-                             "inputs": ["archive_data/harvest/2026-11-17/results/200_days/4_agents/colours/agent_end_episode_df_*.csv",
-                                        "archive_data/harvest/2026-11-17/results/200_days/4_agents/colours/end_episode_totals_*.csv"]}]
     # allotment regrowth delays (no prompt: run directly)
     runs["allotment_regrowth_delays_direct"] = [{"mode": "direct", "training": True, "episodes": TRAIN_EPISODES},
                                                 {"mode": "direct", "training": False, "episodes": TEST_EPISODES}]
@@ -291,16 +287,9 @@ def execute(name, steps, save_outputs):
                 trained = glob.glob(os.path.join(directory, "runs", "harvest", "harvest_adhoc", "train", "*", "*", "*", ""))
                 assert len(trained) == 1, trained
                 step = {**step, "answers": [trained[0].rstrip("/") if answer == TRAINED else answer for answer in step["answers"]]}
-            #as in the repository, where it always exists (run.py graphs "paper" writes into it without making it)
+            #as in the repository, where it always exists
             os.makedirs(current, exist_ok=True)
-            inputs = [path for pattern in step.get("inputs", []) for path in glob.glob(os.path.join(REPO, pattern))]
-            for path in inputs:
-                target = os.path.join(directory, os.path.relpath(path, REPO))
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                shutil.copy2(path, target)
             _run_in_subprocess(step, directory)
-            for path in inputs:
-                os.remove(os.path.join(directory, os.path.relpath(path, REPO)))
             if not step.get("keep_results") and os.path.isdir(current):
                 os.replace(current, os.path.join(directory, "data", "results", f"step{i}_{step['mode']}"))
         return name, _collect(directory, name, OUTPUTS_DIR if save_outputs else None)

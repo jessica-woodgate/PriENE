@@ -40,7 +40,7 @@ python run.py {train,test,graphs,experiments,sweep} [options]
 
 - `train`: train the norm-learning agents.
 - `test`: evaluate trained agents, without learning or exploring.
-- `graphs`: make the paper's plots.
+- `graphs`: plots and per-run statistics of your latest direct test runs, one run per agent type.
 - `experiments`: run every run of an experiment file (see [Experiments and analysis](#experiments-and-analysis)).
 - `sweep`: run a learning-parameter sweep (see [Learning-parameter sweeps](#learning-parameter-sweeps)).
 

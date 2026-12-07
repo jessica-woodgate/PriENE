@@ -6,7 +6,8 @@ Harvest's analysis: the only harvest-specific analysis code; everything else in 
     sweep_metrics(agent_report_path) -- the learning-parameter sweep's metrics (src/sweep/environments/harvest.py), below: unchanged by
         the analysis's, so the sweep's selection stays as approved
     HARVEST_NORMS -- which of harvest's norms are cooperative, and which are left out, for the norm processing (norm_processing.py)
-    DataAnalysis -- the paper's per-experiment analysis (run.py's analysis option), on SocietyAnalysis (society_analysis.py)
+    DataAnalysis -- the original paper's per-run analysis (run.py graphs, of the latest direct test runs), on SocietyAnalysis
+        (society_analysis.py): for exploring one run per society, not for a multi-seed experiment
 
 The analysis's metrics, one row per test episode. Three variables, each one value per agent per episode:
     days_left   -- days left to live (ag_wellbeing), accumulated over the episode: days_left_to_live (its value at the end of each step)
@@ -127,26 +128,19 @@ HARVEST_NORMS = {"is_cooperative": is_cooperative,
 
 class DataAnalysis(SocietyAnalysis):
     """
-    Harvest's analysis (the paper's): each society's berries and days survived at the end of each episode, their central tendencies, the
-    best society on each, significance tests between societies (SocietyAnalysis, src/data_analysis/society_analysis.py), the emerged norms,
-    and graphs
+    Harvest's analysis as in the original paper, of one run per society (run.py graphs): each society's berries and days survived at the
+    end of each episode, their central tendencies, the best society on each, significance tests between societies (SocietyAnalysis,
+    src/data_analysis/society_analysis.py), the emerged norms, and graphs
     Instance variables:
         num_agents -- number of agents in the simulation
         filepath -- path of file to save data to
     """
-    def proccess_and_display_data(self, agent_df_list, principles, aggregations, scenario, norms_filepath=None, end_episode_totals_dfs=None, write=True, process_norms=True):
+    def proccess_and_display_data(self, agent_df_list, principles, aggregations, scenario, norms_filepath=None, write=True, process_norms=True):
         df_labels = principles + aggregations
         self.write = write
         self.principles = principles
         self.aggregations = aggregations
-        #if need to analyse data
-        if end_episode_totals_dfs == None:
-            end_episode_totals_dfs, agent_final_rows_dfs, self.best_aggregation = self._process_agent_dfs(agent_df_list, df_labels, write)
-        else:
-            #if data has already been analysed, the best aggregation comes from the episode totals given
-            agent_final_rows_dfs = agent_df_list
-            central_tendencies = pd.DataFrame([self._calculate_central_tendency(df, label) for df, label in zip(end_episode_totals_dfs, df_labels)])
-            self.best_aggregation = self._get_best_results(central_tendencies, "aggregations")
+        end_episode_totals_dfs, agent_final_rows_dfs, self.best_aggregation = self._process_agent_dfs(agent_df_list, df_labels, write)
         if write:
             self._display_graphs(agent_final_rows_dfs, end_episode_totals_dfs, df_labels)
         #the season and regrowth columns are set by the run, not outcomes of it, so they aren't tested for significance;

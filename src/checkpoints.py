@@ -13,7 +13,6 @@ CHECKPOINTS_DIR = "data/model_variables/"
 #.../model_variables): read, never written to. The paper's runs (ARCHIVED_RUNS) are read from there
 ARCHIVE_DIR = "archive_data/harvest/2026-11-17/"
 ARCHIVED_CHECKPOINTS_DIR = ARCHIVE_DIR+"model_variables/"
-ARCHIVED_RESULTS_DIR = ARCHIVE_DIR+"results/"
 ARCHIVED_RUNS = ["50_days", "200_days"]
 PAPER_CHECKPOINTS = ARCHIVED_CHECKPOINTS_DIR+"200_days/"
 #training saves into data/model_variables/trained/<name from its settings>/<n>_agents/<agent type>/, never overwriting a checkpoint;
