@@ -60,7 +60,7 @@ class FruitMarket(Environment):
         record = {"random_policy_mean_reward": float(random["mean_env_reward"].mean()), "episodes": int(len(random)),
                   "source": ENVIRONMENT_CHECK, "measured": datetime.datetime.now().isoformat(timespec="seconds"),
                   "how": "the environment check's scripted random policy (src/fruit_market/scripted.py), 16 players, 1,000 steps: mean over "
-                         "its episodes of mean_env_reward (src/fruit_market/sweep/plugin.py measure_random_policy)"}
+                         "its episodes of mean_env_reward (src/sweep/environments/fruit_market.py measure_random_policy)"}
         os.makedirs(os.path.dirname(self.data_file), exist_ok=True)
         with open(self.data_file, "w") as file:
             json.dump(record, file, indent=2)

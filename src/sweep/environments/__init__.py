@@ -1,15 +1,15 @@
 """
 Environment plug-ins for the learning-parameter sweep (docs/learning_sweep.md §3.2, §4): the only environment-specific code. A new
-environment is an Environment subclass (base.py) in its environment's package (src/harvest/sweep/plugin.py,
-src/fruit_market/sweep/plugin.py), registered in _environments. The plug-ins are loaded when first asked for, as they import base.py.
+environment is an Environment subclass (base.py) in a module of its own here (harvest.py, fruit_market.py), with its data file in
+data/, registered in _environments. The plug-ins are loaded when first asked for, as they import base.py.
 """
 import functools
 
 
 @functools.cache
 def _environments():
-    from src.fruit_market.sweep.plugin import FruitMarket
-    from src.harvest.sweep.plugin import Harvest
+    from src.sweep.environments.fruit_market import FruitMarket
+    from src.sweep.environments.harvest import Harvest
     return {environment.name: environment for environment in [Harvest(), FruitMarket()]}
 
 

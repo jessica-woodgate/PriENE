@@ -4,11 +4,12 @@ Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The us
 §12. Stage 3, the pilot (§10), waits for approval. §0–§10 are the design as approved, with the decisions of §9.
 
 > **Since then (4 Dec 2026).** The engine is the only sweep code: the earlier tool (`spec.py`, `runner.py`, `run.py`, `summarise.py`)
-> and harvest's earlier steps A1–S (`harvest.py`, `harvest_summary.py`) were removed, with their results. The plug-ins are in their
-> environments' packages (`src/harvest/sweep/plugin.py`, `src/fruit_market/sweep/plugin.py`), a sweep writes into
+> and harvest's earlier steps A1–S (`harvest.py`, `harvest_summary.py`) were removed, with their results. The plug-ins are in
+> `src/sweep/environments/` (`harvest.py`, `fruit_market.py`, their data files in `data/`; until 7 Dec 2026 they were in
+> `src/harvest/sweep/` and `src/fruit_market/sweep/`), a sweep writes into
 > `runs/<environment>/<environment>_sweep_<name>/` (docs/data_layout.md), and Fruit Market's flag is `--fruit-market`. Harvest's
 > random-policy reward can no longer be measured (it used the removed scripted-policy check); its measured value stays in
-> `src/harvest/sweep/data/harvest.json`. Names below are as they were when this was written.
+> `src/sweep/environments/data/harvest.json`. Names below are as they were when this was written.
 
 **Read for this:** `src/sweep/` (spec.py, runner.py, run.py and summarise.py, the generic modules used by Fruit Market;
 harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harvest_sweep.md`; `docs/fruit_market_sweep.md`;
@@ -485,9 +486,9 @@ The full sweep only starts with your approval.
 
 The same commands for every environment, here harvest (`--fruit-market` for Fruit Market). Every command is non-interactive.
 
-1. **Check the plug-in's data.** `src/<environment>/sweep/data/<environment>.json` holds the random policy's reward that early stopping
+1. **Check the plug-in's data.** `src/sweep/environments/data/<environment>.json` holds the random policy's reward that early stopping
    compares with. If it's missing or the rewards changed, measure it: `python run.py sweep --fruit-market --measure-random`. (Harvest's
-   was measured by the scripted-policy check, removed on 4 Dec 2026: its value stays in `src/harvest/sweep/data/harvest.json`, and new
+   was measured by the scripted-policy check, removed on 4 Dec 2026: its value stays in `src/sweep/environments/data/harvest.json`, and new
    rewards would need it measured another way.)
 2. **Smoke test.** `python run.py sweep --harvest --smoke` runs the whole pipeline with tiny budgets into `runs/harvest/harvest_sweep_smoke/`:
    - 3 configurations × 2 seeds, 30 episodes each, 5 validation episodes;
