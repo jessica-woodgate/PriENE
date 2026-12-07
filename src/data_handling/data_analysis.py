@@ -6,6 +6,10 @@ from collections import Counter
 import statsmodels.api as sm
 from statsmodels.formula.api import ols
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
+from patsy import PatsyError
+
+#a test that can't be done on the data (too few rows, no variance, a name the formula can't read); other errors are bugs, and are raised
+STATISTICS_ERRORS = (ValueError, ArithmeticError, np.linalg.LinAlgError, PatsyError)
 
 
 class SocietyAnalysis():
@@ -140,6 +144,8 @@ class SocietyAnalysis():
         dfs, df_labels = self._extract_relevant_dfs(dfs, df_labels, agent_types)
         variables = dfs[0].columns
         variables = [var for var in variables if var not in exclude_list]
+        #no results if no variable is numeric
+        anova_table, tukey_results, anova, tukey = None, None, False, False
         for dependent_variable in variables:
             if not pd.api.types.is_numeric_dtype(dfs[0][dependent_variable]):
                 #skip non-numeric variables
@@ -169,7 +175,7 @@ class SocietyAnalysis():
             model = ols(f'{dependent_variable} ~ C(society)', data=combined_df).fit()
             #perform anova test based on fitted linear model, use type 2 sum of squares
             anova_table = sm.stats.anova_lm(model, typ=2)
-        except Exception as e:
+        except STATISTICS_ERRORS as e:
             print(f"Exception during ANOVA test for {dependent_variable}: {e}")
             return None, None, False, False, None
         try:
@@ -177,9 +183,9 @@ class SocietyAnalysis():
             tukey_results = pairwise_tukeyhsd(combined_df[dependent_variable], combined_df["society"], alpha=0.05)
             cohens_d_df = self._compute_pairwise_cohens_d(combined_df, dependent_variable)
             return anova_table, tukey_results, True, True, cohens_d_df
-        except Exception as e:
+        except STATISTICS_ERRORS as e:
             print(f"Exception during post hoc test for {dependent_variable}: {e}")
-            return anova_table, None, True, False, 0
+            return anova_table, None, True, False, None
 
     def _compute_pairwise_cohens_d(self, combined_df, dependent_variable):
         groups = combined_df["society"].unique()

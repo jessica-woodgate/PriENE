@@ -55,7 +55,27 @@ def test_perform_anova_returns_five_values_when_posthoc_test_fails(monkeypatch):
     assert anova is True
     assert tukey is False
     assert tukey_results is None
-    assert cohens_results == 0
+    #no effect sizes, not 0 (which reads as "no effect")
+    assert cohens_results is None
+
+
+def test_an_error_that_isnt_a_failed_test_is_raised_not_printed(monkeypatch):
+    da = DataAnalysis(num_agents=4, filepath="")
+
+    def broken(*args, **kwargs):
+        raise TypeError("a bug, not a statistical failure")
+
+    monkeypatch.setattr("src.data_handling.data_analysis.pairwise_tukeyhsd", broken)
+    with pytest.raises(TypeError):
+        da._perform_anova(make_three_group_df(), ["a", "b", "c"], "value")
+
+
+def test_testing_all_variables_when_none_is_numeric_gives_no_results(monkeypatch):
+    da = DataAnalysis(num_agents=4, filepath="")
+    da.write = False
+    monkeypatch.setattr(da, "_extract_relevant_dfs", lambda dfs, labels, agent_types: (dfs, labels))
+    dfs = [pd.DataFrame({"name": ["x", "y"]}), pd.DataFrame({"name": ["z", "w"]})]
+    assert da._test_all_variables_significance(dfs, ["a", "b"], "end_episode", "principles", []) == (None, None, False, False)
 
 
 def test_perform_anova_returns_five_values_when_anova_itself_fails():
