@@ -376,8 +376,8 @@ def selection(seed_means, aggregations, metrics=SELECTION_METRICS):
 def priene_contrasts(seed_means, aggregations, chosen, margin=EQUIVALENCE_MARGIN):
     """
     Step 2. Every aggregation against every society that isn't an aggregation, in one family per condition and metric (Holm and the
-    family intervals over all of them); then the rows of the aggregation chosen as PriENE in each condition (chosen: {condition:
-    aggregation}), renamed PriENE. Testing all of them and picking PriENE's out afterwards is what keeps its p-values honest: picking
+    family intervals over all of them); the column priene marks the rows of the aggregation chosen as PriENE in each condition (chosen:
+    {condition: aggregation}), which keep the aggregation's name in society_a. Testing all of them and picking PriENE's out afterwards is what keeps its p-values honest: picking
     the best of four and then testing only it would favour PriENE by chance (each of four has a shot at looking best)
     """
     everything = run_level_contrasts(seed_means, focal=aggregations, margin=margin)
@@ -684,7 +684,9 @@ def paper_table(levels, paired, condition, metrics=MAIN_METRICS, reference=None,
     The paper's Table 4 style for one condition: each society's mean (median) of per-seed means, and d_episode of the reference society
     against it (as in the paper, where d compares PriENE with each other society). * : the contrast shows a difference (Holm p < 0.05);
     = : it shows equivalence (step 4). paired is the contrasts table (run_level_contrasts); reference defaults to BASELINE; with
-    priene, the reference is the aggregation chosen as PriENE in this condition and is labelled so
+    priene, the reference is the aggregation chosen as PriENE in this condition and is labelled so, and paired holds two families: its
+    contrasts with the societies that aren't aggregations (step 2's family, every aggregation against them) and with the other
+    aggregations (aggregation_contrasts, a family of their own), so the marks against the two kinds of society are corrected separately
     """
     reference = reference or BASELINE
     rows = []
