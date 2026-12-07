@@ -5,8 +5,18 @@ __pycache__/
 .coverage
 #the reference run's output files (tests/reference_outputs.py compares against hashes.json alone)
 tests/reference_data/outputs/
-#everything runs write (docs/data_layout.md): runs/<environment>/<environment>_<purpose>/, experiments, sweeps and single runs alike
-/runs/
+#everything runs write (docs/data_layout.md): runs/<environment>/<environment>_<purpose>/, experiments, sweeps and single runs alike;
+#but for the sweeps' summaries (the sweep's summary.md and each step's, A1/ and A2/), so a sweep run elsewhere (Isambard 3) can be read
+#through git. Each level is ignored and only the folders on the way to a summary let through, so git looks in no run folder
+/runs/*
+!/runs/*/
+/runs/*/*
+!/runs/*/*_sweep_*/
+/runs/*/*_sweep_*/*
+!/runs/*/*_sweep_*/summary.md
+!/runs/*/*_sweep_*/A*/
+/runs/*/*_sweep_*/A*/*
+!/runs/*/*_sweep_*/A*/summary.md
 #the archived reward ablation's allotment tests with throwing between allotments: agent reports and emerged norms kept locally (too large
 #to push); their episode reports are kept
 /archive_data/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv

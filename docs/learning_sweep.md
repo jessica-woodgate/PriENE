@@ -329,7 +329,8 @@ runs/<env>/<env>_sweep_<sweep>/
 - **Paths:** everything in the metadata is relative to `runs/<env>/<env>_sweep_<sweep>/`. Commands use `{python}`, `{repo}` and `{sweep}`, as
   the final runs' manifest does, so a sweep folder can be copied between machines and resumed or summarised there.
 - **Each run.json** records the commit, package versions, hostname, CPU and architecture (`run_record`, unchanged).
-- **Git:** `runs/` is ignored by git.
+- **Git:** `runs/` is ignored by git, but for the sweeps' summaries (the sweep's `summary.md` and each step's), so a sweep run on
+  Isambard 3 can be read elsewhere after a commit there.
 
 ### 6.2 Freezing
 

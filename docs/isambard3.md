@@ -59,7 +59,7 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
 
    With Melting Pot installed, the Fruit Market tests run too; without it, they are skipped. `-rs` lists each skip's reason.
 
-   Then, in the same session, make the first runs and check their names. `runs/` isn't in git, so on a fresh clone the test of
+   Then, in the same session, make the first runs and check their names. `runs/` isn't in git (but for the sweeps' summaries), so on a fresh clone the test of
    existing runs' names (`tests/test_run_naming.py`) is skipped ("needs runs in runs/") until a run exists. The sweep's smoke tests
    (step 2.1) write runs into `runs/<environment>/<environment>_sweep_smoke/`, and the test then checks them. Fruit Market's needs
    Melting Pot (step 4):
