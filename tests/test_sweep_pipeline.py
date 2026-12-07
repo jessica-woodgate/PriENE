@@ -158,6 +158,18 @@ def test_the_pipeline_runs_a1_then_a2_from_its_winner_then_writes_the_learning_p
     assert json.load(open(os.path.join(folder, "pipeline_state.json")))["final"]["label"] == label
 
 
+def test_a_configuration_carried_into_a2_can_be_chosen_by_its_label_in_a2s_ranking(tmp_path):
+    repo = git_repo(tmp_path)
+    spec = sweep_spec.load(sweep_file(tmp_path))
+    run(spec, repo)
+    a1 = {c["id"]: c["values"] for c in json.load(open(os.path.join(spec["folder"], "A1", "configurations.json")))}
+    assert pipeline.chosen_values(spec, "A2:A1:c00") == ("A1:c00", a1["c00"])
+    assert pipeline.chosen_values(spec, "A1:c00")[1] == a1["c00"]
+    for label in ["A3:c01", "A2:A1:c99", "A2:c99"]:
+        with pytest.raises(SweepError, match="no such"):
+            pipeline.chosen_values(spec, label)
+
+
 def test_running_again_launches_nothing_that_is_done(tmp_path):
     repo = git_repo(tmp_path)
     spec = sweep_spec.load(sweep_file(tmp_path))

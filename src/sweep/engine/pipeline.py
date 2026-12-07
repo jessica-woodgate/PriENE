@@ -138,12 +138,17 @@ def chosen_values(spec, label=None):
                 break
         if label is None:
             raise SweepError("no step has a winner yet")
-    step, chosen_id = label.split(":") if ":" in label else (max(state["steps"]), label)
-    configs = {c["id"]: c for c in _read_json(os.path.join(step_folder(spec, step), "configurations.json")) or []}
-    if chosen_id not in configs:
+    #<step>:<id>, <step>:<label of a carried configuration> (A2:A1:c03, as A2's ranking names it), or an id or label in the last step
+    first, _, rest = label.partition(":")
+    step, chosen = (first, rest) if first in STEPS else (max(state["steps"]) if state["steps"] else STEPS[0], label)
+    if ":" in first or (rest and first not in STEPS):
+        raise SweepError(f"{label}: no such step {first} (the steps are {', '.join(STEPS)})")
+    records = _read_json(os.path.join(step_folder(spec, step), "configurations.json")) or []
+    found = [c for c in records if chosen in (c["id"], c.get("label"))]
+    if not found:
         raise SweepError(f"{label}: no such configuration in {step}")
-    values = configs[chosen_id]["values"]
-    return (f"{step}:{chosen_id}" if not configs[chosen_id].get("label") else configs[chosen_id]["label"]), values
+    config = found[0]
+    return (f"{step}:{config['id']}" if not config.get("label") else config["label"]), config["values"]
 
 
 def write_final(spec, label=None, out=None, force=False, repo=REPO):
