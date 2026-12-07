@@ -44,7 +44,7 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
    - pip installs the rest, which has aarch64 wheels too (`docs/code_review.md` D4).
    - An environment from the Mac, or any x86 one, won't run here: build it on Isambard 3.
 
-4. **For Fruit Market,** add Melting Pot:
+4. **For Fruit Market,** add Melting Pot, with `prenv` active (as step 3 leaves it; in a new shell, `conda activate prenv` first):
 
        pip install --no-deps -r requirements-fruit-market.txt
 
