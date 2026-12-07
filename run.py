@@ -1,6 +1,10 @@
 import os
 #pygame (imported for rendering) otherwise prints a banner, which would get into --list's commands
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+#numpy and scipy (imported below, before any flag is read) otherwise start a BLAS thread per core in every run, which can exceed a
+#shared machine's limit on threads (Isambard 3's login nodes); a value set outside still wins. --num-threads is TensorFlow's own
+for variable in ["OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"]:
+    os.environ.setdefault(variable, "1")
 from src.harvest.scenarios.commons_harvest import CommonsHarvest
 from src.data_analysis.environments.harvest import DataAnalysis
 from src.harvest.agent import NORMS_MODULE_TYPES
@@ -409,7 +413,8 @@ runs.add_argument("--run-folder", type=str, default=None,
                        "reports/ and its checkpoint to checkpoint/ there (the final experiments, src/final_runs.py)")
 runs.add_argument("--test-seed", type=int, default=DEFAULT_TEST_SEED,
                   help=f"Seed of a test run's environment (default {DEFAULT_TEST_SEED}); --seed is then the training seed of the agents tested")
-runs.add_argument("--num-threads", type=int, default=None, help="TensorFlow's intra- and inter-op threads, so runs can share a machine")
+runs.add_argument("--num-threads", type=int, default=None, help="TensorFlow's intra- and inter-op threads, so runs can share a machine "
+                  "(numpy's BLAS threads are OPENBLAS_NUM_THREADS, 1 unless set)")
 runs.add_argument("--checkpoint-every", type=int, default=1, help="Training saves its checkpoint every this many episodes (and at the end)")
 runs.add_argument("--until-converged", action="store_true",
                   help="Training trains on at the exploration floor until its learning has converged (src/convergence.py), or it reaches "

@@ -5,6 +5,10 @@ import os
 #rarely, under the parallel suite
 os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
 os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
+#numpy's and scipy's BLAS on one thread in every test process and run.py (as run.py sets for itself): with a thread per core in each,
+#the parallel suite exceeded the thread limit of a shared machine (Isambard 3's login nodes)
+for variable in ["OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"]:
+    os.environ.setdefault(variable, "1")
 
 import pytest
 from src.harvest.model import HarvestModel

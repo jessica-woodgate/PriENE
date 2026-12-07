@@ -4,7 +4,8 @@ each has planned its runs. A run is a run.py command and the folder it records i
 process of its own with its output in a log, passes a stop signal on to it, watches it while it runs (e.g. a sweep's early stopping),
 and runs many at a time.
 
-    launch(command, log_path)                              -> the run's exit code, once it ends
+    launch(command, log_path)                              -> the run's exit code, once it ends; the run has one OpenMP and BLAS
+                                                              thread (run_environment), whatever the job's OMP_NUM_THREADS
     launch(command, log_path, watch=check, poll_seconds=s)  -> also calls check() every s seconds; if it gives a reason, the run is asked
                                                               to stop (SIGTERM: run.py stops at the end of its episode) and the reason
                                                               is returned with the code
@@ -32,6 +33,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #Slurm job scripts (final_runs.job_scripts, the sweep's --list), for Isambard 3 Grace (docs/isambard3.md): every Isambard system's
 #longest walltime, and memory for each CPU until the partition's default is known
 MAX_JOB_HOURS = 24
+#the thread counts each launched run gets (run_environment)
+RUN_THREAD_VARIABLES = ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"]
 DEFAULT_MEM_PER_CPU = "4G"
 
 
@@ -76,15 +79,24 @@ def forward_stop_signals():
         signal.signal(stop_signal, _forward)
 
 
+def run_environment(environment=None):
+    """
+    A run's environment variables: this process's, with OpenMP's and the BLAS libraries' threads at 1, as every run launched here is
+    given one CPU. Not left to the job: the setup file (configs/slurm/isambard3_setup.sh) sets OMP_NUM_THREADS to the task's CPUs, so in
+    a job running many runs in one task (the test phase, --max-workers 32) each run would otherwise start a thread for every one of them
+    """
+    return {**(os.environ if environment is None else environment), **{variable: "1" for variable in RUN_THREAD_VARIABLES}}
+
+
 def launch(command, log_path, cwd=REPO, watch=None, poll_seconds=30, popen=subprocess.Popen):
     """
-    Run command as a process of its own, appending its output to log_path; returns its exit code, or with watch (a function returning a
-    reason to stop, or None), (exit code, reason)
+    Run command as a process of its own (in run_environment()), appending its output to log_path; returns its exit code, or with watch
+    (a function returning a reason to stop, or None), (exit code, reason)
     """
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     reason = None
     with open(log_path, "a") as log:
-        process = popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        process = popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=run_environment())
         with _lock:
             _processes.add(process)
             #a stop signal that came while the process was starting (before it was added) is passed on to it now

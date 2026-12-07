@@ -58,6 +58,14 @@ def check_action_set(config):
     if installed != ACTION_COMPONENTS:
         raise HarvestException("the installed Melting Pot's Fruit Market actions differ from the ones PriENE uses (src/fruit_market/substrate.py)")
 
+def level_directory(lua_directory, meltingpot_root):
+    """
+    lua_directory relative to Melting Pot's root, as dmlab2d opens it (the root and this joined as text). Both are resolved first: the
+    kernel follows ".." through the real folders, so a path made between two spellings of a symlinked folder (a home folder that is a
+    link, say) would climb out of the wrong folder
+    """
+    return os.path.relpath(os.path.realpath(lua_directory), os.path.realpath(meltingpot_root))
+
 def lab2d_settings(roles, with_observers=True):
     """
     The substrate's settings as Melting Pot builds them for roles; with_observers adds PriENE's read-only observers and level
@@ -67,7 +75,7 @@ def lab2d_settings(roles, with_observers=True):
     if not with_observers:
         return config, settings
     #dmlab2d opens the level relative to Melting Pot's root (the folder holding the meltingpot package), so ours is given relative to it
-    settings["levelDirectory"] = os.path.relpath(LUA_DIRECTORY, _meltingpot_root())
+    settings["levelDirectory"] = level_directory(LUA_DIRECTORY, _meltingpot_root())
     settings["levelName"] = LEVEL_NAME
     settings["simulation"]["scene"]["components"].append(
         {"component": "TreeStateObserver", "kwargs": {"width": MAP_WIDTH, "height": MAP_HEIGHT}})

@@ -15,6 +15,17 @@ def test_a_run_is_launched_with_its_output_in_its_log_and_its_exit_code_returned
     assert "hello" in open(log).read()
 
 
+def test_a_run_has_one_openmp_and_blas_thread_whatever_the_jobs_omp_num_threads(tmp_path, monkeypatch):
+    """A job running many runs in one task (the test phase) has OMP_NUM_THREADS at the task's CPUs (configs/slurm/isambard3_setup.sh)"""
+    monkeypatch.setenv("OMP_NUM_THREADS", "32")
+    monkeypatch.setenv("PRIENE_TEST_KEPT", "yes")
+    log = str(tmp_path / "run.log")
+    show = "import os; print([os.environ.get(v) for v in ['OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'PRIENE_TEST_KEPT']])"
+    assert process_pool.launch([sys.executable, "-c", show], log, cwd=str(tmp_path)) == 0
+    assert "['1', '1', '1', 'yes']" in open(log).read()
+    assert os.environ["OMP_NUM_THREADS"] == "32"
+
+
 def test_a_watched_run_is_stopped_when_the_watch_gives_a_reason(tmp_path):
     marker = tmp_path / "stop"
     calls = []

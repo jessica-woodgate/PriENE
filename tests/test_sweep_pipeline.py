@@ -25,7 +25,7 @@ class FakeRun:
     the learning rate, so the configurations rank by it. A collapsing run keeps running until it is stopped"""
     launched = []
 
-    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None):
+    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None, env=None):
         FakeRun.launched.append(command)
         self.mode, self.folder = command[2], option(command, "--run-folder")
         config = tc.load(option(command, "--training-config"))
@@ -220,7 +220,7 @@ def test_commands_name_paths_relative_to_the_sweep_folder(tmp_path):
 class DummyRun:
     """A stand-in for a toy environment's runs: training writes a report, validation one row per episode with a score that rises with
     the learning rate"""
-    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None):
+    def __init__(self, command, cwd=None, stdin=None, stdout=None, stderr=None, env=None):
         folder = option(command, "--run-folder")
         rate = tc.load(option(command, "--training-config")).learning_rate
         reports = os.path.join(folder, "reports")

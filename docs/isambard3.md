@@ -58,6 +58,12 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
        python -m pytest -n 8
 
    With Melting Pot installed, the Fruit Market tests run too; without it, they are skipped.
+   - Not on a login node. Many tests start `run.py` as a subprocess; with 8 workers this can reach a login node's per-user limit on
+     threads, and the runs then fail as they import numpy (`pthread_create failed`, a segfault or a `KeyboardInterrupt`).
+   - `run.py` and the tests keep numpy's and scipy's BLAS (OpenBLAS) to one thread unless `OPENBLAS_NUM_THREADS` is set outside;
+     `--num-threads` sets TensorFlow's threads only.
+   - A home folder that is a symlink (as on Isambard 3, `readlink -f $HOME`) is fine: the Fruit Market level is found through the real
+     folders.
 
 6. **The setup file.** `configs/slurm/isambard3_setup.sh` holds the lines every generated job script runs first: activating `prenv`
    from `$HOME/miniforge3`. If Miniforge is somewhere else, edit that line.
@@ -222,5 +228,12 @@ Generate them on Isambard 3, as they name that machine's Python and repository. 
 - asks Slurm for SIGUSR1 ten minutes before the time limit, so each run saves a checkpoint and stops; resubmitting the script continues
   its runs;
 - runs the setup file's lines (`--setup`) first.
+
+**Threads.** Each run uses one TensorFlow thread (`--num-threads 1`) and one OpenMP and BLAS thread:
+- `run.py` sets `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` and `OMP_NUM_THREADS` to 1 unless they are already set.
+- The runners (sweeps, experiments, the test phase) start every run with all three at 1, whatever the job's values
+  (`src/process_pool.py`, `run_environment`). So a test-phase job of 32 workers runs 32 single-threaded runs, not 32 runs of 32 threads.
+- The setup file sets `OMP_NUM_THREADS` to the task's CPUs, so a job that runs Python other than `run.py` (the analysis) uses the CPUs
+  it asked for, and no more.
 
 Each run also checks the code and files against the frozen sweep or experiment before it starts.

@@ -1,10 +1,12 @@
 """
 Fruit Market's pure parts (src/fruit_market/): the substrate's action set and offers, egocentric features, offer compatibility,
-well-being, the ethics sanction's two well-being vectors, and norm labels. None of these need Melting Pot installed.
+well-being, the ethics sanction's two well-being vectors, norm labels, and the level's folder as dmlab2d opens it. None of these need Melting Pot installed.
 """
+import os
 import numpy as np
 import pytest
 from src.fruit_market import substrate as fm
+from src.fruit_market.backend import level_directory
 from src.fruit_market.state import PlayerState, FruitMarketState, Trade
 from src.fruit_market.features import (egocentric, compatible, could_fill, observation, observation_size, FEATURE_INDEX, partners,
                                        WELL_BEING_SCALE)
@@ -220,3 +222,20 @@ def test_trades_say_who_received_what():
     s = state([player(0), player(1)], trades=[Trade(0, 1, (-1, 1), (1, -1))])
     assert s.trade_partner(0) == 1 and s.trade_partner(1) == 0
     assert s.received(1) == (1, -1) and s.received(2) == (0, 0)
+
+# --- the level's folder as dmlab2d opens it ---
+
+def test_the_level_directory_is_found_when_meltingpot_is_reached_through_a_symlink(tmp_path):
+    """
+    Melting Pot's root reached through a symlinked folder (a home folder that is a link, as on Isambard 3) and the Lua folder through the
+    real one: dmlab2d joins the root and the level directory as text, and the kernel follows ".." through the real folders
+    """
+    real = tmp_path / "real" / "deep" / "home"
+    (real / "env" / "site-packages").mkdir(parents=True)
+    level = real / "proj" / "lua" / "priene_trade"
+    level.mkdir(parents=True)
+    (level / "init.lua").write_text("")
+    os.symlink(real, tmp_path / "link")
+    root = str(tmp_path / "link" / "env" / "site-packages")
+    relative = level_directory(str(real / "proj" / "lua"), root)
+    assert os.path.isfile(root + "/" + relative + "/priene_trade/init.lua")
