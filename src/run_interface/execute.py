@@ -385,10 +385,8 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
             raise ValueError(f"{checkpoint_path} wasn't trained in fruit_market")
         print(f"Testing with the settings the checkpoint was trained with: {settings}")
         max_episodes = config.episodes.test_episodes or FRUIT_MARKET_TEST_EPISODES
-        if config.training.path:
-            training_config = tc.load(config.training.path)
-        else:
-            training_config = tc.TrainingConfig(**settings["training_config"]) if "training_config" in settings else scenario_config
+        #the checkpoint's own, or a given file or parts checked against it, as a harvest test's
+        training_config = training_config_of(config, checkpoint_path)[0]
     flags = {"continue_run": config.training_options.continue_run}
     enter_run_folder(config, naming.fruit_market_file_string(False, settings, mix, "x")[:-len("_x")],
                      {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,

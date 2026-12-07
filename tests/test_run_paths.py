@@ -105,6 +105,32 @@ def test_a_flag_given_with_its_default_value_still_overrides_the_run_file(tmp_pa
     assert "training: 7" in kept[kept.index("mode: train"):]
 
 
+def test_a_fruit_market_test_refuses_a_training_config_other_than_its_checkpoints(tmp_path, monkeypatch):
+    pytest.importorskip("meltingpot")
+    config = tmp_path / "short.yaml"
+    tc.save(tc.load(os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")).with_values({"max_training_episodes": 1}), str(config))
+    other = tmp_path / "other.yaml"
+    tc.save(tc.load(str(config)).with_values({"learning_rate": 0.0123}), str(other))
+    run_py(tmp_path, ["train", "-s", "42", "--steps", "3", "--players", "2", "--grappling", "n", "--well-being", "need",
+                      "--sanction-mode", "attributed", "--observation", "global", "--training-config", str(config), *FRUIT_MARKET, "--yes"])
+    trained = training_run(tmp_path, "fruit_market")
+    out = run_py(tmp_path, ["test", "-s", "42", "--checkpoint", trained, "--test-episodes", "1", "--norms", "n", *FRUIT_MARKET,
+                            "--training-config", str(config), "--dry-run"])
+    import dataclasses
+    import yaml
+    from src.run_interface import execute
+    from src.run_interface.config import RunConfig, TrainingConfigRef
+    resolved = RunConfig.from_dict(yaml.safe_load(out[out.index("mode: test"):]))
+    #execute itself (as the prompt flow reaches it) checks a given file, or composed parts, against the checkpoint's
+    learning = tmp_path / "learning.yaml"
+    learning.write_text(yaml.safe_dump(tc.split(tc.load(str(other)))[0]))
+    monkeypatch.chdir(tmp_path)
+    sanction = os.path.join(tc.CONFIG_DIR, "sanctions", "fruit_market.yaml")
+    for ref in [TrainingConfigRef(path=str(other)), TrainingConfigRef(learning=str(learning), sanction=sanction)]:
+        with pytest.raises(SystemExit, match="isn't the training config"):
+            execute.execute_fruit_market(dataclasses.replace(resolved, training=ref))
+
+
 def test_a_described_run_with_problems_runs_nothing_and_lists_them(tmp_path):
     result = subprocess.run([sys.executable, os.path.join(REPO, "run.py"), "train", "--yes", "--scenario", "allotment", "--society-mix",
                              "heterogeneous", "--layout", "separate", "--groups", "3", "--num-agents", "5", "--steps", "10"],
