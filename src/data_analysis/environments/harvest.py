@@ -19,6 +19,11 @@ from src.data_analysis.norm_processing import NormProcessing, central_tendency
 from src.inequality import gini
 
 AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
+#what the multi-seed analysis takes from harvest (environments/__init__.py): its agent reports (Fruit Market's are fm_agent_reports_*,
+#which this doesn't match), the metrics episode_metrics makes from one, its main metrics (the paper's) and which are better lower
+AGENT_REPORTS = "agent_reports_*.csv"
+MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness"]
+LOWER_IS_BETTER = {"M1_inequality"}
 
 
 def episode_metrics(agent_report_path):

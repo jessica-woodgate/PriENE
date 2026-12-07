@@ -22,7 +22,7 @@ writes into <experiment folder>/analysis/:
     summary.md -- where results are and aren't consistent across seeds, and any missing, incomplete or mixed-machine runs
 
 Metrics (one value per test episode):
-    M1_inequality ... M5_robustness -- harvest's, from its agent reports (src/data_analysis/environments/harvest.py)
+    an environment's own, from its agent reports (src/data_analysis/environments/): harvest's M1_inequality ... M5_robustness
     emerged_norms -- the norms that emerged in the episode (the episode report's num_emerged_norms)
     and every other numeric column of the episode report a scenario adds (e.g. commons' mean_stock, efficiency), prefixed episode_.
 Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are.
@@ -37,12 +37,13 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.data_analysis.environments.harvest import episode_metrics as harvest_metrics
+from src.data_analysis import environments
 from src.run_record import RUN_FILE, read_status, results_folders
 
-MAIN_METRICS = ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]
+#each environment's main metrics (environments/), then the emerged norms
+MAIN_METRICS = environments.MAIN_METRICS + ["emerged_norms"]
 #metrics for which lower is better (everything else: higher is better)
-LOWER_IS_BETTER = {"M1_inequality"}
+LOWER_IS_BETTER = environments.LOWER_IS_BETTER
 #episode report columns that describe the run rather than the society's outcomes
 NOT_METRICS = {"episode", "seed", "epsilon", "mean_loss", "num_emerged_norms"}
 BASELINE = "baseline"
@@ -93,9 +94,8 @@ def run_reports(run, pattern):
 def episode_metrics(run):
     """One row per test episode of a run, with every metric"""
     #the first of the run's results folders (reports/ in a run folder's own layout, else data/results/current_run/) that has its reports
-    agent_reports, episode_reports = [], []
+    results, episode_reports = None, []
     for results in results_folders(run)[:2]:
-        agent_reports = glob.glob(os.path.join(results, "agent_reports_*.csv"))
         episode_reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv")) + glob.glob(os.path.join(results, "fm_model_episode_reports_*.csv"))
         if episode_reports:
             break
@@ -108,9 +108,10 @@ def episode_metrics(run):
         table["emerged_norms"] = episodes["num_emerged_norms"]
     for column in numeric:
         table["episode_" + column] = episodes[column]
-    if agent_reports:
-        #harvest's agent reports (agent_reports_*; Fruit Market's are fm_agent_reports_*, and its metrics are its episode report's)
-        table = harvest_metrics(agent_reports[0]).merge(table, on="episode", how="left")
+    #an environment's metrics from its agent reports (harvest's M1-M5); Fruit Market's are its episode report's
+    metrics = environments.agent_report_metrics(results)
+    if metrics is not None:
+        table = metrics.merge(table, on="episode", how="left")
     return table
 
 

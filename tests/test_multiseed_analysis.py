@@ -9,7 +9,7 @@ import os
 import numpy as np
 import pandas as pd
 import pytest
-from src.data_analysis import multiseed_analysis as msa
+from src.data_analysis import environments, multiseed_analysis as msa
 from src.run_record import write_status
 
 SEEDS = [1, 2, 3, 4, 5]
@@ -199,3 +199,18 @@ def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(exp
     assert "Best across seeds: **kind**" in summary and "different machines" in summary and "train_seed_9" in summary
     with open(os.path.join(out, f"table_{CONDITION}.tex")) as file:
         assert "d=" in file.read()
+
+
+def test_the_main_metrics_are_each_environments_own(tmp_path):
+    #harvest's (the paper's M1-M5) come from its analysis module, not the shared analysis
+    assert msa.MAIN_METRICS == ["M1_inequality", "M2_minimum", "M3_maximum", "M4_total", "M5_robustness", "emerged_norms"]
+    assert msa.LOWER_IS_BETTER == {"M1_inequality"}
+    with open(msa.__file__) as file:
+        assert "M2_minimum" not in file.read()
+    #a results folder without an environment's agent reports (Fruit Market's are fm_agent_reports_*) has none of its metrics
+    pd.DataFrame({"agent_id": [0], "episode": [1], "day": [1], "berries": [1], "berries_consumed": [1]}).to_csv(
+        tmp_path / "fm_agent_reports_x.csv", index=False)
+    assert environments.agent_report_metrics(str(tmp_path)) is None
+    pd.DataFrame({"agent_id": [0, 1], "episode": [1, 1], "day": [5, 7], "berries": [1, 0], "berries_consumed": [2, 3]}).to_csv(
+        tmp_path / "agent_reports_x.csv", index=False)
+    assert environments.agent_report_metrics(str(tmp_path)).iloc[0]["M4_total"] == 6
