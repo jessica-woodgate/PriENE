@@ -87,6 +87,9 @@ def launch(command, log_path, cwd=REPO, watch=None, poll_seconds=30, popen=subpr
         process = popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         with _lock:
             _processes.add(process)
+            #a stop signal that came while the process was starting (before it was added) is passed on to it now
+            if _stopping:
+                process.send_signal(_stopping[-1])
         try:
             if watch is None:
                 code = process.wait()
@@ -102,6 +105,9 @@ def launch(command, log_path, cwd=REPO, watch=None, poll_seconds=30, popen=subpr
         finally:
             with _lock:
                 _processes.discard(process)
+            #if waiting failed (e.g. interrupted), the process isn't left running unwatched
+            if process.poll() is None:
+                process.terminate()
     return code if watch is None else (code, reason)
 
 

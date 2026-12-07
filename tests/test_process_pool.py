@@ -120,6 +120,40 @@ def test_a_run_is_skipped_when_complete_running_elsewhere_or_failed_unless_retri
         assert process_pool.skip_reason(state) is None
 
 
+class Process:
+    """A stand-in process that records the signals it is sent; wait() raises if given an exception"""
+    def __init__(self, raises=None):
+        self.signals, self.terminated, self.raises, self.returncode = [], False, raises, None
+
+    def send_signal(self, signum):
+        self.signals.append(signum)
+
+    def terminate(self):
+        self.terminated = True
+
+    def poll(self):
+        return None if not self.terminated else -15
+
+    def wait(self):
+        if self.raises:
+            raise self.raises
+        return 0
+
+
+def test_a_run_started_after_a_stop_signal_arrived_is_asked_to_stop_too(tmp_path, monkeypatch):
+    monkeypatch.setattr(process_pool, "_stopping", [signal.SIGTERM])
+    process = Process()
+    process_pool.launch(["x"], str(tmp_path / "run.log"), popen=lambda *a, **k: process)
+    assert process.signals == [signal.SIGTERM]
+
+
+def test_a_run_whose_wait_fails_isnt_left_running(tmp_path):
+    process = Process(raises=KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        process_pool.launch(["x"], str(tmp_path / "run.log"), popen=lambda *a, **k: process)
+    assert process.terminated and process not in process_pool._processes
+
+
 def test_a_slurm_header_is_one_grace_node_with_memory_per_cpu_and_refuses_over_24_hours():
     lines = process_pool.slurm_header("job", 3, 1, "12:00:00", account="acct", partition="grace")
     assert lines[0] == "#!/bin/bash" and all(line.startswith("#SBATCH ") for line in lines[1:])
