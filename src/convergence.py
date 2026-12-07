@@ -120,8 +120,9 @@ def training_finished(run_folder):
     """
     for results in [os.path.join(run_folder, "reports"), os.path.join(run_folder, "data", "results", "current_run"),
                     os.path.join(run_folder, "data", "results")]:
-        reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv"))
+        #harvest's model_episode_reports_<name>.csv, or Fruit Market's fm_model_episode_reports_<name>.csv
+        reports = [report for prefix in ["", "fm_"] for report in glob.glob(os.path.join(results, prefix + "model_episode_reports_*.csv"))]
         if reports:
-            names = [os.path.basename(report)[len("model_episode_reports_"):-len(".csv")] for report in reports]
+            names = [os.path.basename(report).split("model_episode_reports_", 1)[1][:-len(".csv")] for report in reports]
             return all(finished(os.path.join(results, CONVERGENCE_PREFIX + name + ".json")) for name in names)
     return False

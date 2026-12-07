@@ -80,6 +80,23 @@ def test_every_problem_is_found_at_once():
     assert r.config is None and len(r.problems) == 5
 
 
+def test_until_converged_is_refused_for_fruit_market_which_has_no_convergence_monitor():
+    r = rs.resolve("train", flags={"scenario": "fruit_market", "until_converged": True, "society_mix": "homogeneous",
+                                   "agent_type": "baseline", "write_data": "y"})
+    assert any("--until-converged: Fruit Market has no convergence monitor" in p for p in r.problems) and r.config is None
+
+
+def test_a_fruit_market_runs_reports_are_found_when_checking_its_training_is_finished(tmp_path):
+    import json
+    from src.convergence import CONVERGENCE_PREFIX, training_finished
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "fm_model_episode_reports_train_x.csv").write_text("episode\n1\n")
+    assert not training_finished(str(tmp_path))
+    (reports / f"{CONVERGENCE_PREFIX}train_x.json").write_text(json.dumps({"converged": True}))
+    assert training_finished(str(tmp_path))
+
+
 def test_a_reserved_seed_warns_a_direct_run_but_stops_a_final_one():
     direct = rs.resolve("train", flags={"scenario": "basic", "seed": "201"})
     assert direct.config is not None and direct.warnings == ["training seed 201 is reserved for sweeps (configs/seeds.yaml)"]
