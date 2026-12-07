@@ -612,6 +612,28 @@ bugs were fixed; B5, B6 and B9 were the last, and `tests/test_review_findings.py
 | B13 | testing refused if a checkpoint differs from the checksums `--verify` recorded | `test_final_runs.py`: `test_testing_refuses_checkpoints_changed_since_training_was_verified` | EXACT |
 | B14 | frozen experiments and sweeps refuse other package versions, or other uncommitted code than frozen with `--allow-dirty` | `test_after_freezing_other_packages_or_other_uncommitted_code_refuse_to_run` | EXACT |
 | B10 | the schedule put back in id order after an episode's berries are restored, and dormant berries reused lowest id first, so a continued seasons run matches an uninterrupted one | `test_seasons.py`: `test_a_seasons_episode_starts_the_same_whatever_came_before`; `test_multiseed_runs.py`: `test_a_stopped_seasons_run_continued_from_its_checkpoint_matches_an_uninterrupted_run` | **CHANGES RESULTS:** 254 outputs of the 13 seasons reference runs; no run without seasons changed. Hashes updated in a commit of their own |
+| B5 | a sweep configuration counts only its scored seeds; one with a validated seed but no score is excluded ("not every seed scored") | `test_sweep_engine.py` | sweep selection only |
+| B6 | a validation already running elsewhere isn't launched again | `test_sweep_pipeline.py` | none |
+| B27 | the sweep's job-script route freezes or checks the sweep, writes every training config before any job, and `--summarise` records each step | `test_sweep_pipeline.py` | none |
+| B28 | `--write-final` takes a carried configuration by A2's label (`A2:A1:c03`); an unknown step or configuration is an error | `test_sweep_pipeline.py` | none |
+| B17 | a flag given with its default value still counts as given and wins over `--config` | `test_run_paths.py` | none |
+| B18 | a test given the default training config is checked against its checkpoint's | `test_runs.py` | none |
+| B19 | a Fruit Market test's training config (file or parts) is checked against its checkpoint's | `test_run_paths.py` | none |
+| B20 | `--learning`, `--rewards`, `--sanction` or `--purpose` route to the described flow | `test_run_paths.py` | none |
+| B21 | one `naming.config_name` (reads composed parts) and one `naming.on_complete`, shared by the run and its summary | `test_runs.py` | none |
+| B23 | `--until-converged` refused for Fruit Market; `training_finished` finds `fm_model_episode_reports` | `test_run_resolution.py` | none |
+| B24 | a Fruit Market run's folder carries a training config's name other than Fruit Market's own | `test_runs.py` | run folder names only |
+| B25 | a relative training config path is the repository's everywhere (`tc.repo_path`) | `test_training_config.py` | none |
+| B26 | a sanction given as text is a number when `float()` reads it, else a path (`tc.number_or_path`) | `test_training_config.py` | none |
+| B15 | the preflight checks the continued run's exit code | `test_final_runs.py` | none |
+| B16 | a run started just after a stop signal is passed it; a run whose wait fails is terminated | `test_process_pool.py` | none |
+| B11 | no numeric variable gives no results; only statistical failures are caught; a failed post-hoc test gives no effect sizes (`None`) | `test_data_analysis_stats.py` (one test changed: `None`, not `0`) | analysis only |
+| B29 | a scenario's extra agent report values written by column name | `test_bug_fixes.py` | none (commons already in order) |
+| B30 | a network checkpoint written with `_write_atomically` | `test_dqn.py` | none |
+| B9 | one loss gives that loss as the mean | `test_dqn.py` (moved from `test_review_findings.py`, now removed) | none in the reference outputs |
+
+**B31 not fixed, by decision.** No change to Melting Pot's engine or its Lua behaviour, including from PriENE's own level. Fruit Market
+stays not reproducible with a fixed seed, so its results vary between runs of the same seed.
 
 **B10, further than the report proposed.**
 - Putting the schedule back in order was not enough on its own.
