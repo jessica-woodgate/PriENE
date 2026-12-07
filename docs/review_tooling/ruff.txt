@@ -1,0 +1,316 @@
+benchmarks/bench.py:94:5: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/bench.py:119:5: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/bench.py:140:14: C408 Unnecessary `dict()` call (rewrite as a literal)
+benchmarks/bench.py:163:5: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/bench.py:332:18: PLW1510 `subprocess.run` without explicit `check` argument
+benchmarks/bench.py:352:5: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/bench.py:364:5: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/bench.py:377:18: PIE810 Call `endswith` once with a `tuple`
+benchmarks/bench.py:380:17: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/check_tf_identity.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+benchmarks/check_tf_identity.py:18:1: I001 [*] Import block is un-sorted or un-formatted
+run.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+run.py:4:1: I001 [*] Import block is un-sorted or un-formatted
+run.py:197:5: I001 [*] Import block is un-sorted or un-formatted
+run.py:219:5: I001 [*] Import block is un-sorted or un-formatted
+run.py:239:5: I001 [*] Import block is un-sorted or un-formatted
+run.py:519:5: I001 [*] Import block is un-sorted or un-formatted
+src/agent/dqn/dqn.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/dqn/dqn.py:80:100: RUF015 Prefer `next(iter(dqn.n_features))` over single element slice
+src/agent/dqn/dqn.py:223:17: SIM118 Use `key in dict` instead of `key in dict.keys()`
+src/agent/dqn/n_network.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/learning_agent.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/modules/bayesian_norms_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/modules/bayesian_norms_module.py:17:26: UP039 [*] Unnecessary parentheses after class definition
+src/agent/modules/bayesian_norms_module.py:296:21: RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+src/agent/modules/dqn_decision_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/modules/dqn_decision_module.py:22:24: UP039 [*] Unnecessary parentheses after class definition
+src/agent/modules/dqn_decision_module.py:143:27: C408 Unnecessary `list()` call (rewrite as a literal)
+src/agent/modules/dqn_decision_module.py:171:27: C408 Unnecessary `list()` call (rewrite as a literal)
+src/agent/modules/ethics_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/agent/modules/ethics_module.py:4:19: UP039 [*] Unnecessary parentheses after class definition
+src/agent/modules/ethics_module.py:13:18: RUF012 Mutable default value for class attribute
+src/agent/modules/ethics_module.py:14:20: RUF012 Mutable default value for class attribute
+src/agent/modules/ethics_module.py:122:22: RUF059 Unpacked variable `current_number_of_current_mins` is never used
+src/agent/modules/norms_module.py:1:18: UP039 [*] Unnecessary parentheses after class definition
+src/agent/modules/norms_module.py:90:24: FLY002 Consider `f"{antecedent},{consequent}"` instead of string join
+src/checkpoints.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/checkpoints.py:29:1: I001 [*] Import block is un-sorted or un-formatted
+src/checkpoints.py:29:94: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+src/convergence.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src/data_handling/data_analysis.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/data_handling/data_analysis.py:11:22: UP039 [*] Unnecessary parentheses after class definition
+src/data_handling/data_analysis.py:172:16: BLE001 Do not catch blind exception: `Exception`
+src/data_handling/data_analysis.py:180:16: BLE001 Do not catch blind exception: `Exception`
+src/data_handling/multiseed_analysis.py:29:1: I001 [*] Import block is un-sorted or un-formatted
+src/data_handling/multiseed_analysis.py:202:46: RUF015 Prefer `next(n for n in names if f"[T.{society}]" in n)` over single element slice
+src/data_handling/multiseed_analysis.py:215:15: RUF015 Prefer `next(...)` over single element slice
+src/data_handling/multiseed_analysis.py:436:29: F541 [*] f-string without any placeholders
+src/data_handling/norm_processing.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/data_handling/norm_processing.py:4:21: UP039 [*] Unnecessary parentheses after class definition
+src/data_handling/norm_processing.py:30:13: SIM115 Use a context manager for opening files
+src/data_handling/norm_processing.py:104:46: PERF102 When using only the values of a dict use the `values()` method
+src/data_handling/norm_processing.py:110:24: SIM118 [*] Use `key not in dict` instead of `key not in dict.keys()`
+src/data_handling/norm_processing.py:142:48: SIM118 Use `key in dict` instead of `key in dict.keys()`
+src/data_handling/norm_processing.py:144:17: SIM118 Use `key in dict` instead of `key in dict.keys()`
+src/data_handling/run_manifest.py:15:1: I001 [*] Import block is un-sorted or un-formatted
+src/experiments.py:40:1: I001 [*] Import block is un-sorted or un-formatted
+src/final_runs.py:44:1: I001 [*] Import block is un-sorted or un-formatted
+src/final_runs.py:582:53: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:677:24: BLE001 Do not catch blind exception: `Exception`
+src/final_runs.py:775:16: RUF015 Prefer `next(...)` over single element slice
+src/final_runs.py:788:18: PLW1510 `subprocess.run` without explicit `check` argument
+src/final_runs.py:816:9: PLW1510 `subprocess.run` without explicit `check` argument
+src/final_runs.py:858:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:860:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:862:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:866:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:868:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:872:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:875:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:877:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:881:9: F541 [*] f-string without any placeholders
+src/final_runs.py:883:9: ISC004 Unparenthesized implicit string concatenation in collection
+src/final_runs.py:911:19: SIM115 Use a context manager for opening files
+src/freezing.py:11:1: I001 [*] Import block is un-sorted or un-formatted
+src/freezing.py:37:18: PLW1510 `subprocess.run` without explicit `check` argument
+src/fruit_market/agent.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/backend.py:10:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/backend.py:31:9: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/check_environment.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/check_environment.py:37:53: ISC004 Unparenthesized implicit string concatenation in collection
+src/fruit_market/check_environment.py:45:32: ISC004 Unparenthesized implicit string concatenation in collection
+src/fruit_market/features.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/labels.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/labels.py:54:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src/fruit_market/model.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/model.py:34:27: RUF012 Mutable default value for class attribute
+src/fruit_market/model.py:39:29: RUF012 Mutable default value for class attribute
+src/fruit_market/model.py:55:9: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/sanction.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/scripted.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/scripted.py:101:5: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/state.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/sweep/plugin.py:20:1: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/sweep/plugin.py:33:25: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:39:22: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:43:14: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:45:14: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:48:23: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:49:24: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:50:18: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:51:25: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:52:22: RUF012 Mutable default value for class attribute
+src/fruit_market/sweep/plugin.py:56:9: I001 [*] Import block is un-sorted or un-formatted
+src/fruit_market/sweep/plugin.py:60:101: RUF046 [*] Value being cast to `int` is already an integer
+src/fruit_market/well_being.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/agent.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/agent.py:51:16: RUF012 Mutable default value for class attribute
+src/harvest/agent.py:345:25: RUF012 Mutable default value for class attribute
+src/harvest/agent.py:346:25: RUF012 Mutable default value for class attribute
+src/harvest/berry.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/data_handling/data_analysis.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/model.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/model.py:8:24: F401 [*] `tensorflow.keras` imported but unused
+src/harvest/model.py:33:52: PLR0124 Name compared with itself, consider replacing `value != value`
+src/harvest/model.py:84:24: RUF012 Mutable default value for class attribute
+src/harvest/model.py:85:29: RUF012 Mutable default value for class attribute
+src/harvest/model.py:90:27: RUF012 Mutable default value for class attribute
+src/harvest/model.py:94:29: RUF012 Mutable default value for class attribute
+src/harvest/model.py:267:9: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+src/harvest/model.py:357:9: PIE790 [*] Unnecessary `pass` statement
+src/harvest/model.py:722:39: SIM115 Use a context manager for opening files
+src/harvest/model.py:787:13: SIM102 Use a single `if` statement instead of nested `if` statements
+src/harvest/moving_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/moving_module.py:8:19: UP039 [*] Unnecessary parentheses after class definition
+src/harvest/moving_module.py:90:18: RUF012 Mutable default value for class attribute
+src/harvest/moving_module.py:150:13: RUF059 Unpacked variable `current_g` is never used
+src/harvest/render_pygame.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/render_pygame.py:3:19: UP039 [*] Unnecessary parentheses after class definition
+src/harvest/scenarios/allotment_harvest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/scenarios/allotment_harvest.py:27:31: RUF012 Mutable default value for class attribute
+src/harvest/scenarios/basic_harvest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/scenarios/capabilities_harvest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/scenarios/colours_harvest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/scenarios/commons_harvest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/scenarios/commons_harvest.py:30:31: RUF012 Mutable default value for class attribute
+src/harvest/scenarios/commons_harvest.py:35:26: RUF012 Mutable default value for class attribute
+src/harvest/scenarios/commons_harvest.py:39:28: RUF012 Mutable default value for class attribute
+src/harvest/scenarios/commons_harvest.py:41:31: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+src/harvest/sweep/plugin.py:81:25: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:83:27: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:89:14: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:92:14: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:94:22: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:96:23: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:97:24: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:98:18: RUF012 Mutable default value for class attribute
+src/harvest/sweep/plugin.py:99:25: RUF012 Mutable default value for class attribute
+src/process_pool.py:17:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/config.py:12:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/execute.py:15:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/execute.py:56:31: RUF046 Value being cast to `int` is already an integer
+src/run_interface/execute.py:101:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src/run_interface/naming.py:220:21: UP033 [*] Use `@functools.cache` instead of `@functools.lru_cache(maxsize=None)`
+src/run_interface/records.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/resolve.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/resolve.py:239:5: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/resolve.py:341:12: BLE001 Do not catch blind exception: `Exception`
+src/run_interface/scenarios/__init__.py:13:5: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/scenarios/base.py:29:14: RUF012 Mutable default value for class attribute
+src/run_interface/scenarios/fields.py:8:36: F401 [*] `dataclasses.field` imported but unused
+src/run_interface/seeds.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+src/run_interface/seeds.py:19:21: UP033 [*] Use `@functools.cache` instead of `@functools.lru_cache(maxsize=None)`
+src/run_record.py:77:12: BLE001 Do not catch blind exception: `Exception`
+src/run_record.py:196:11: SIM115 Use a context manager for opening files
+src/society_model.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/cli.py:17:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/configurations.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/configurations.py:69:21: UP033 [*] Use `@functools.cache` instead of `@functools.lru_cache(maxsize=None)`
+src/sweep/engine/exploration.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/metrics.py:15:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/pipeline.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/pipeline.py:29:11: RUF022 [*] `__all__` is not sorted
+src/sweep/engine/pipeline.py:152:15: ISC004 Unparenthesized implicit string concatenation in collection
+src/sweep/engine/pipeline.py:154:15: ISC004 Unparenthesized implicit string concatenation in collection
+src/sweep/engine/runs.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/sampling.py:10:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/sampling.py:19:44: RUF046 Value being cast to `int` is already an integer
+src/sweep/engine/selection.py:12:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/spec.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/summary.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+src/sweep/engine/summary.py:86:14: ISC004 Unparenthesized implicit string concatenation in collection
+src/sweep/engine/summary.py:89:14: ISC004 Unparenthesized implicit string concatenation in collection
+src/sweep/environments/base.py:35:25: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:36:22: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:38:27: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:47:14: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:48:12: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:50:14: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:54:22: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:58:23: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:59:24: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:62:18: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:63:25: RUF012 Mutable default value for class attribute
+src/sweep/environments/base.py:93:9: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+src/training_config.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/conftest.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/fruit_market_stand_in.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market_backend.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market_backend.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market_model.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market_run.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/fruit_market/test_fruit_market_scripted.py:4:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_agent_norms_output.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_allotment_layout.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_allotment_layout.py:80:17: RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+tests/harvest/test_allotment_layout.py:147:71: RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+tests/harvest/test_bug_fixes.py:1:8: F401 [*] `os` imported but unused
+tests/harvest/test_bug_fixes.py:3:17: F401 [*] `numpy` imported but unused
+tests/harvest/test_commons.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_commons.py:13:28: F401 [*] `tests.conftest.GRID` imported but unused
+tests/harvest/test_continue_training.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_continue_training.py:187:5: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_continue_training.py:195:12: SIM115 Use a context manager for opening files
+tests/harvest/test_gini.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_gini.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_group_thrown_to.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_health_rounding.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_modes.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_modes.py:158:13: RUF059 Unpacked variable `actions` is never used
+tests/harvest/test_moving_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_multiseed_runs.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_multiseed_runs.py:12:17: F401 [*] `numpy` imported but unused
+tests/harvest/test_multiseed_runs.py:129:12: PLW1510 `subprocess.run` without explicit `check` argument
+tests/harvest/test_norms_module_switching.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_observation_order.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_seasons.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_simulation_integration.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_throw_between_allotments.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/harvest/test_throw_between_allotments.py:52:18: PLW1510 `subprocess.run` without explicit `check` argument
+tests/harvest/test_training_config_rewards.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/reference_outputs.py:176:5: I001 [*] Import block is un-sorted or un-formatted
+tests/reference_outputs.py:205:14: PLW1510 `subprocess.run` without explicit `check` argument
+tests/test_bayesian_norms_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_convergence.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_convergence.py:50:22: SIM115 Use a context manager for opening files
+tests/test_convergence.py:53:40: SIM115 Use a context manager for opening files
+tests/test_convergence.py:59:22: SIM115 Use a context manager for opening files
+tests/test_data_analysis_stats.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_data_analysis_stats.py:54:5: RUF059 Unpacked variable `anova_table` is never used
+tests/test_data_analysis_stats.py:67:18: RUF059 Unpacked variable `tukey_results` is never used
+tests/test_dqn.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_dqn_action_mask.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_dqn_compiled.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_ethics_module.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_exceptions.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_experiments.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_final_runs.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_final_runs.py:71:12: RUF015 Prefer `next(r for r in runs if r["mode"] == "test")` over single element slice
+tests/test_final_runs.py:127:27: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:130:12: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:130:61: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:131:38: PLW1510 `subprocess.run` without explicit `check` argument
+tests/test_final_runs.py:143:5: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:157:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:159:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:161:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:164:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:172:5: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:187:26: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:201:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:203:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:205:9: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:257:14: PLW1510 `subprocess.run` without explicit `check` argument
+tests/test_final_runs.py:284:17: RUF059 Unpacked variable `repo` is never used
+tests/test_final_runs.py:287:12: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:341:48: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:353:17: RUF059 Unpacked variable `repo` is never used
+tests/test_final_runs.py:358:12: SIM115 Use a context manager for opening files
+tests/test_final_runs.py:382:5: I001 [*] Import block is un-sorted or un-formatted
+tests/test_multiseed_analysis.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_multiseed_analysis.py:142:5: RUF059 Unpacked variable `root` is never used
+tests/test_positive_sanction.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_positive_sanction.py:72:5: I001 [*] Import block is un-sorted or un-formatted
+tests/test_process_pool.py:13:23: SIM115 Use a context manager for opening files
+tests/test_reference_outputs.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_run_interactive.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_run_interactive.py:33:13: RUF015 Prefer `next(...)` over single element slice
+tests/test_run_interactive.py:35:15: RUF015 Prefer `next(...)` over single element slice
+tests/test_run_interactive.py:56:11: RUF059 Unpacked variable `asked` is never used
+tests/test_run_manifest.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_run_naming.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_run_naming.py:143:12: PLR0402 [*] Use `from src import checkpoints` in lieu of alias
+tests/test_run_paths.py:21:14: PLW1510 `subprocess.run` without explicit `check` argument
+tests/test_run_paths.py:84:14: PLW1510 `subprocess.run` without explicit `check` argument
+tests/test_runs.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_runs.py:29:10: B017 Do not assert blind exception: `Exception`
+tests/test_runs.py:70:5: I001 [*] Import block is un-sorted or un-formatted
+tests/test_sweep_pipeline.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_sweep_pipeline.py:26:16: RUF012 Mutable default value for class attribute
+tests/test_sweep_pipeline.py:129:20: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:139:20: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:141:12: RUF015 Prefer `next(c.get("label") for c in a2[:2] if c.get("label"))` over single element slice
+tests/test_sweep_pipeline.py:150:30: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:158:22: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:241:18: RUF012 Mutable default value for class attribute
+tests/test_sweep_pipeline.py:242:16: RUF012 Mutable default value for class attribute
+tests/test_sweep_pipeline.py:243:18: RUF012 Mutable default value for class attribute
+tests/test_sweep_pipeline.py:245:27: RUF012 Mutable default value for class attribute
+tests/test_sweep_pipeline.py:265:5: RUF059 Unpacked variable `label` is never used
+tests/test_sweep_pipeline.py:269:27: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:301:12: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:327:26: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:334:22: SIM115 Use a context manager for opening files
+tests/test_sweep_pipeline.py:339:5: SIM115 Use a context manager for opening files
+tests/test_training_config.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_training_config.py:9:33: F401 [*] `src.training_config.TrainingConfig` imported but unused
+tests/test_training_config.py:90:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_training_config.py:102:79: SIM115 Use a context manager for opening files
+tests/test_training_config.py:104:38: SIM115 Use a context manager for opening files
+tests/test_training_config.py:152:15: RUF059 Unpacked variable `rewards` is never used
+tests/test_training_config.py:152:24: RUF059 Unpacked variable `sanction` is never used
+Found 314 errors.
+[*] 155 fixable with `--fix` (52 unsafe fixes available with `--fix --unsafe-fixes`).
