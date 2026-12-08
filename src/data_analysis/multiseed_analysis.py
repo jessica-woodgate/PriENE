@@ -829,16 +829,17 @@ def box_plots(long, seed_means, out):
                 axes.hlines(mean, i - 0.3, i + 0.3, colors="black", linestyles="--", zorder=4)
                 #the label above the box's upper whisker and its seed means
                 top = max([boxes["whiskers"][2 * i - 1].get_ydata().max()] + values.tolist())
-                axes.annotate(_value_label(mean), (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
+                axes.annotate(f"mean {_value_label(mean)}", (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
                               fontsize=8, fontweight="bold" if society == best else "normal")
         axes.margins(y=0.12)
         axes.set_xticks(range(1, len(societies) + 1), [f"{s}\n(best)" if s == best else s for s in societies], rotation=30, ha="right")
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         axes.set_title(f"{condition}: {metric} ({better} is better)")
-        handles = [Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
+        handles = [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)"),
+                   Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
                    Patch(facecolor=TIE_SHADE, label="not significantly different from best\n(Holm over all pairs, p ≥ 0.05)"),
-                   Line2D([], [], color="black", linestyle="--", label="mean of run means (labelled)"),
-                   Line2D([], [], color="tab:orange", label="median of episodes"),
+                   Line2D([], [], color="black", linestyle="--", label="mean of the society's run means\n(the labelled number)"),
+                   Line2D([], [], color="tab:orange", label="median of the test episodes"),
                    Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
         axes.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
         figure.tight_layout()
