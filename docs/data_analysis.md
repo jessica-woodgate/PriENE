@@ -214,7 +214,8 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
   hadn't converged.
 - Learning curves (mean ± SD across seeds) and the norms that emerged in all 5 seeds.
 - Box plots per condition and metric (`boxplots/`): each society's test episodes, its run means, and its mean of run means, drawn
-  and labelled. The best society is shaded dark. Societies not significantly different from it are shaded light: every pair of
+  and labelled. Societies are in the order baseline, utilitarian, maximin, egalitarian, average, optimist, majoritarian, veto. The
+  aggregation chosen as PriENE in the condition (step 1) has a thick violet outline and "(PriENE)" under its name. The best society is shaded dark. Societies not significantly different from it are shaded light: every pair of
   societies is tested as in step 2, with Holm over all 28 pairs, so picking out the best afterwards needs no further correction. With
   more pairs than step 2's family, this finds fewer differences, so a plot can shade a society that step 2 finds different. The plots
   are for reading the results; the claims come from steps 2–4.

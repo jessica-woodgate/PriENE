@@ -37,7 +37,8 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
     norms.csv -- for each society and condition, each emerged norm and the number of seeds it emerged in
     learning_curves.csv, learning_curves_<condition>.png -- each society's training reward, mean +/- sd across seeds
     boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid; each society's mean of its
-        run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light
+        run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light;
+        societies in SOCIETY_ORDER, and (--aggregations) the condition's PriENE outlined in violet and named
     boxplots_combined/<metric>.png -- the same box plots, one figure per metric: a row per scenario, seasons off (left) and on (right)
     table_<condition>_<variable>.tex -- the paper's Table 4 style, one per variable (its M1-M4) and one of M5 and the norms
         (_robustness_norms): each society's mean, median and d_episode against PriENE (* different, = equivalent);
@@ -791,6 +792,10 @@ def best_and_ties(seed_means, alpha=0.05):
 #the box plots' shading of the best society's column, and of those not significantly different from it
 BEST_SHADE = "#81c784"
 TIE_SHADE = "#e8f5e9"
+#the outline and name of the aggregation chosen as PriENE
+PRIENE_EDGE = "#6a4ce2"
+#the box plots' order of societies: the non-aggregations, then the aggregations
+SOCIETY_ORDER = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "optimist", "majoritarian", "veto"]
 
 
 def _value_label(value):
@@ -802,17 +807,27 @@ def _value_label(value):
     return f"{value:.3f}"
 
 
-def _box_panel(axes, data, means, marked, label_size=8):
+def ordered_societies(societies):
+    """The societies in the plots' order (SOCIETY_ORDER), any others after them alphabetically"""
+    societies = set(societies)
+    return [s for s in SOCIETY_ORDER if s in societies] + sorted(societies - set(SOCIETY_ORDER))
+
+
+def _box_panel(axes, data, means, marked, label_size=8, priene=None):
     """
     One condition's box plot of one metric, on axes: each society's test episodes (box), its run means (dots), and the mean of its run
-    means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties), whose columns are shaded. Returns the best
+    means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties), whose columns are shaded; priene, the
+    aggregation chosen as PriENE in the condition (step 1), gets a thick outline and "(PriENE)" under its name. Returns the best
     """
-    societies = sorted(data["society"].unique())
+    societies = ordered_societies(data["society"].unique())
     boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
                          medianprops={"color": "tab:orange"})
     society_means, best, ties = marked
     for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
         box.set_facecolor("white")
+        if society == priene:
+            box.set_edgecolor(PRIENE_EDGE)
+            box.set_linewidth(2.5)
         #the column behind the box is shaded, not the box: a box can be too thin to see (e.g. a Gini near 0)
         if society == best or society in ties:
             axes.axvspan(i - 0.45, i + 0.45, color=BEST_SHADE if society == best else TIE_SHADE, zorder=0)
@@ -827,14 +842,21 @@ def _box_panel(axes, data, means, marked, label_size=8):
             axes.annotate(f"mean {_value_label(mean)}", (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
                           fontsize=label_size, fontweight="bold" if society == best else "normal")
     axes.margins(y=0.12)
-    axes.set_xticks(range(1, len(societies) + 1), [f"{s}\n(best)" if s == best else s for s in societies], rotation=30, ha="right")
+    names = [s + "".join(f"\n({note})" for note, applies in [("PriENE", s == priene), ("best", s == best)] if applies) for s in societies]
+    axes.set_xticks(range(1, len(societies) + 1), names, rotation=30, ha="right")
+    for society, tick in zip(societies, axes.get_xticklabels()):
+        if society == priene:
+            tick.set_fontweight("bold")
+            tick.set_color(PRIENE_EDGE)
     return best
 
 
-def _box_legend():
+def _box_legend(priene=False):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    return [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)"),
+    return [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)")] + (
+           [Patch(facecolor="white", edgecolor=PRIENE_EDGE, linewidth=2.5, label="PriENE: the aggregation chosen\nin this condition (step 1)")]
+           if priene else []) + [
             Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
             Patch(facecolor=TIE_SHADE, label="not significantly different from best\n(Holm over all pairs, p ≥ 0.05)"),
             Line2D([], [], color="black", linestyle="--", label="mean of the society's run means\n(the labelled number)"),
@@ -842,20 +864,22 @@ def _box_legend():
             Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
 
 
-def box_plots(long, seed_means, out):
+def box_plots(long, seed_means, out, priene=None):
+    """boxplots/<condition>_<metric>.png (_box_panel); priene -- each condition's aggregation chosen as PriENE (step 1), if any"""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
     marked = best_and_ties(seed_means)
+    priene = priene or {}
     for (condition, metric), data in long.groupby(["test_condition", "metric"]):
-        societies = sorted(data["society"].unique())
-        figure, axes = plt.subplots(figsize=(max(6, 1.1 * len(societies)) + 2.5, 4.5))
+        societies = data["society"].nunique()
+        figure, axes = plt.subplots(figsize=(max(6, 1.1 * societies) + 2.5, 4.5))
         means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-        _box_panel(axes, data, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())))
+        _box_panel(axes, data, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), priene=priene.get(condition))
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         axes.set_title(f"{condition}: {metric} ({better} is better)")
-        axes.legend(handles=_box_legend(), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
+        axes.legend(handles=_box_legend(bool(priene)), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
         figure.tight_layout()
         figure.savefig(os.path.join(out, "boxplots", f"{condition}_{metric}.png"), dpi=110)
         plt.close(figure)
@@ -867,17 +891,18 @@ def scenario_and_seasons(condition):
     return condition.split("_")[0], "noseasons" not in condition
 
 
-def combined_box_plots(long, seed_means, out):
+def combined_box_plots(long, seed_means, out, priene=None):
     """
     boxplots_combined/<metric>.png: one figure per metric, a row per scenario and a column for seasons off and on, each panel the
-    condition's box plot as in boxplots/ (each panel's best and ties are its own condition's). The panels in a row share their y axis,
-    so seasons off and on can be compared
+    condition's box plot as in boxplots/ (each panel's best, ties and PriENE are its own condition's). The panels in a row share their
+    y axis, so seasons off and on can be compared
     """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     os.makedirs(os.path.join(out, "boxplots_combined"), exist_ok=True)
     marked = best_and_ties(seed_means)
+    priene = priene or {}
     conditions = sorted(long["test_condition"].unique())
     scenarios = list(dict.fromkeys(scenario_and_seasons(c)[0] for c in conditions))
     place = {c: (scenarios.index(scenario_and_seasons(c)[0]), int(scenario_and_seasons(c)[1])) for c in conditions}
@@ -891,7 +916,8 @@ def combined_box_plots(long, seed_means, out):
             axes = grid[row][column]
             used.add((row, column))
             means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-            _box_panel(axes, panel, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), label_size=6.5)
+            _box_panel(axes, panel, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), label_size=6.5,
+                       priene=priene.get(condition))
             axes.set_title(condition, fontsize=9)
             axes.tick_params(labelsize=7)
         for row in range(len(scenarios)):
@@ -900,7 +926,7 @@ def combined_box_plots(long, seed_means, out):
                     grid[row][column].set_visible(False)
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         figure.suptitle(f"{metric} ({better} is better): seasons off (left) and on (right)", fontsize=11)
-        figure.legend(handles=_box_legend(), loc="upper left", bbox_to_anchor=(0.86, 0.95), fontsize=7, frameon=False)
+        figure.legend(handles=_box_legend(bool(priene)), loc="upper left", bbox_to_anchor=(0.86, 0.95), fontsize=7, frameon=False)
         figure.tight_layout(rect=(0, 0, 0.86, 0.97))
         figure.savefig(os.path.join(out, "boxplots_combined", f"{metric}.png"), dpi=110)
         plt.close(figure)
@@ -1216,8 +1242,10 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
                 file.write(paper_table(levels_for_tables, table_contrasts, condition, metrics, reference=condition_reference,
                                        priene=bool(aggregations)))
     if plots:
-        box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out)
-        combined_box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out)
+        #with aggregations, each condition's PriENE (step 1) is marked
+        priene = chosen if aggregations else None
+        box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out, priene)
+        combined_box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out, priene)
         if aggregations:
             aggregation_contrast_plot(results["aggregation_contrasts"], out)
         if len(curves):

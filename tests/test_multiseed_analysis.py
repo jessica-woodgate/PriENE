@@ -284,8 +284,14 @@ def test_the_combined_box_plots_have_a_figure_per_metric_with_a_row_per_scenario
     _, results = aggregation_experiment
     long = msa.to_long(results["episodes"])
     long = long[long["metric"].isin([BERRIES, "M5_robustness"])]
-    msa.combined_box_plots(long, msa.per_seed(long), str(tmp_path))
+    msa.combined_box_plots(long, msa.per_seed(long), str(tmp_path), priene={condition: "veto" for condition in CONDITIONS})
     assert sorted(os.listdir(tmp_path / "boxplots_combined")) == ["M4_total_berries.png", "M5_robustness.png"]
+
+
+def test_the_box_plots_order_the_societies_non_aggregations_first():
+    assert msa.ordered_societies(["veto", "average", "kind", "baseline", "maximin"]) == ["baseline", "maximin", "average", "veto", "kind"]
+    assert msa.ordered_societies(msa.SOCIETY_ORDER[::-1]) == ["baseline", "utilitarian", "maximin", "egalitarian", "average", "optimist",
+                                                             "majoritarian", "veto"]
 
 
 def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
