@@ -1,6 +1,9 @@
 # Sanction calibration: plan (revision 2, checked against the code)
 
-> **Plan only (8 Dec 2026, revision 2), for review.** Nothing here is implemented yet. It plans `src/sanction_calibration/`, which
+> **Implemented for harvest (8 Dec 2026), steps 1–8; see §9 for where the code differs from this plan and what is still to do.**
+> Fruit Market's spec waits on its learning-parameter sweep (§7.2 item 1).
+>
+> **Plan (8 Dec 2026, revision 2).** It plans `src/sanction_calibration/`, which
 > chooses the ethics sanction magnitude f for an environment by one of two rules (A: per-step matching, B: gap matching), writes the
 > result to a JSON artefact, and lets `compose` read f from it (`sanction.mode: calibrated`). The rules are tested in **basic harvest
 > and Fruit Market**.
@@ -580,6 +583,7 @@ the Rule B candidates; without stage 2, only D_T is available.
 17. **Fruit Market agent report (8 Dec 2026):** skipped in rollouts (`--agent-report n`, §3.4); N stays 50.
 
 ### 7.2 Still open (proposed defaults in brackets)
+Items 2, 3, 5, 6 and 7 were built with their proposed defaults (8 Dec 2026); items 1 and 4 wait on the Fruit Market sweep.
 1. **The Fruit Market sweep's results**: its final config and L, which set H_FM in §6 and whether Fruit Market runs need
    continuations on Isambard 3 (L above about 3,000 episodes at 21–31 s exceeds the 24 h job limit).
 2. **Fruit Market pairing.** [Unpaired bootstrap (§4.5), stated as the reason Fruit Market's intervals are wider. Pairing would need
@@ -603,3 +607,46 @@ sanctions them. (Joint mode would see some of this, but mixed with every other p
 used.) The calibration does not change this. Instead, the observer counts grapple attempts and connects (§2.4) for every society, and
 the results report their rates alongside the ethics outcomes, so the extent to which ethics agents avoid (or don't avoid) grappling is
 visible even though the sanction does not target it. Blocking is not counted for now (§2.4).
+
+---
+
+## 9. Implementation (8 Dec 2026): where the code differs from the plan, and what is left
+
+One commit per step: 1 `EthicsModule.principle_votes`/`aggregate`; 2 `sanction_by_setup`, `environment_reward_weight`; 3 the observer
+and both hooks; 4 the test-run options; 5 the calibration seed purpose; 6 statistics, bootstrap, rules, artefact; 7 the calibrated
+sanction part; 8 the pipeline (`spec.py`, `plan.py`, `launch.py`, `compute.py`, `cli.py`, `python run.py calibrate`,
+`configs/calibration/harvest.yaml`). Every step left all 1263 reference output hashes unchanged.
+
+**Differences from §2–§4:**
+- **The adapter** (§2.1) has no `reference_run` or `training_parts`: the spec names the existing runs (`selfish_runs`,
+  `f1_candidate_runs`) and the training config whose parts every run uses. `scenario_settings()` takes no run folder: it is the sweep
+  plug-in's `training_settings` (the same dict of run fields), and the spec may change it (`scenario: {days: 20}`, for a smoke run);
+  the artefact records the scenario actually used. `training_length: config` in a spec trains for the config's episodes instead of the
+  adapter's length (smoke runs). The adapters reuse the sweep plug-ins' settings and `run_flags`.
+- **Test-run options** (§3.4) form `RunConfig.test_options` (`TestOptions`), None at their defaults, so no other run's RunConfig,
+  run.json or name changes. They are applied to a model just built (`execute.apply_test_options`: every agent's ε, `DQN.action_groups`,
+  the observer), not through the models' constructors; a test run's agents never learn, so nothing resets them. Only the described flow
+  takes them (`--yes` and the like).
+- **The seed registry** (§3.7): calibration has test seed 5000 and no training seeds of its own; `shares: {calibration: [final]}` lets
+  it use final's 1–5 (`seeds.training_seeds("calibration")` gives them). 5000 is now also refused by the final experiments
+  (`TUNING_TEST_SEEDS`) and the sweeps (`RESERVED_TEST_SEEDS`).
+- **The calibrated sanction part** (§3.5): `read_part` checks the artefact, rule, scope, flags and keys; the learning-and-rewards hash
+  check (`training_config.calibration_hash`, `check_calibrated`) runs where all parts are known: in `load` for a composed file and in
+  `resolve._training_config` for parts. The scenario check is in resolution, for training runs only (a checkpoint trained in basic is
+  tested in every scenario), and also refuses an artefact whose `scenario` doesn't match its `scenario_hash`.
+- **`gap_ci_includes_zero`** is set when the gap's bootstrap interval reaches 0 or lies wholly below it (its lower bound ≤ 0).
+- **`compute.py`** (not in §2's layout) turns the complete rollouts into the artefact; Rule B is left out until stage 2's candidates
+  are all complete. The random society Rule B uses is the spec's `random_actions`; the other is reported only.
+- **Stages** (§4.3): `--stage k` runs, lists (`--list`) or shows (`--status`) one stage; stage k waits for stage k−1's runs to be
+  complete, and stage 3 for an artefact with both rules' shared results. Stage 4 isn't planned (decided at gate 3).
+
+**Not built yet:**
+- `criterion.py` (§6.3): it needs stage 3 in both environments.
+- Slurm job scripts for the calibration's runs (`launch.py` runs them on this machine only); Isambard 3 needs them for stages 2–3.
+- The Fruit Market spec (`configs/calibration/fruit_market.yaml`), once its sweep gives a final config.
+- An end-to-end Fruit Market test through the pipeline (the hooks and `--agent-report n` are tested on the stand-in and on Melting Pot;
+  the pipeline itself only on harvest).
+
+**Seen in the smoke test:** after 2 training episodes a greedy society never forages, so no sanction fires on it and Rule A's f is
+infinite (`never_fires`) and refused for training. Real calibration runs use converged societies; a society that never triggers a
+setup's sanction gives that setup no Rule A f, by design.
