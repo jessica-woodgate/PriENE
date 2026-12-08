@@ -278,6 +278,16 @@ def test_the_aggregation_contrasts_are_drawn_as_a_figure(aggregation_experiment,
     assert not os.path.exists(tmp_path / "none" / "aggregation_contrasts.png")
 
 
+def test_the_combined_box_plots_have_a_figure_per_metric_with_a_row_per_scenario(aggregation_experiment, tmp_path):
+    assert msa.scenario_and_seasons("allotment_noseasons_2groups") == ("allotment", False)
+    assert msa.scenario_and_seasons("basic_seasons25") == ("basic", True)
+    _, results = aggregation_experiment
+    long = msa.to_long(results["episodes"])
+    long = long[long["metric"].isin([BERRIES, "M5_robustness"])]
+    msa.combined_box_plots(long, msa.per_seed(long), str(tmp_path))
+    assert sorted(os.listdir(tmp_path / "boxplots_combined")) == ["M4_total_berries.png", "M5_robustness.png"]
+
+
 def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
     """A run with no emerged norms has no cooperative proportion, so step 3 can't test it: it says so"""
     _, results = aggregation_experiment

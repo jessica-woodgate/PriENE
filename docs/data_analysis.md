@@ -218,9 +218,12 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
   societies is tested as in step 2, with Holm over all 28 pairs, so picking out the best afterwards needs no further correction. With
   more pairs than step 2's family, this finds fewer differences, so a plot can shade a society that step 2 finds different. The plots
   are for reading the results; the claims come from steps 2–4.
+- The same box plots combined, one figure per metric (`boxplots_combined/<metric>.png`): a row per scenario, seasons off on the left
+  and on on the right, sharing the row's y axis. Each panel's shading is its own condition's.
 - A figure of step 1's comparisons of the aggregations with each other (`aggregation_contrasts.png`): a panel per condition, a row
   per pair and a column per metric. Cells that differ are the better aggregation's colour, labelled with |d_episode|; equivalent
-  cells are grey (=); inconclusive cells are left nearly white.
+  cells are grey (=); inconclusive cells are outlined and marked `?`. Several metrics (e.g. M2 minimum berries and days alive) are
+  inconclusive in every condition: no pair differs, and with 5 seeds the intervals are too wide to show equivalence.
 - The descriptive results (step 0), as description only.
 
 ## Reproduce

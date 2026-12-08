@@ -38,6 +38,7 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
     learning_curves.csv, learning_curves_<condition>.png -- each society's training reward, mean +/- sd across seeds
     boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid; each society's mean of its
         run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light
+    boxplots_combined/<metric>.png -- the same box plots, one figure per metric: a row per scenario, seasons off (left) and on (right)
     table_<condition>_<variable>.tex -- the paper's Table 4 style, one per variable (its M1-M4) and one of M5 and the norms
         (_robustness_norms): each society's mean, median and d_episode against PriENE (* different, = equivalent);
         table_all_conditions_*.tex the same over all conditions
@@ -801,49 +802,107 @@ def _value_label(value):
     return f"{value:.3f}"
 
 
+def _box_panel(axes, data, means, marked, label_size=8):
+    """
+    One condition's box plot of one metric, on axes: each society's test episodes (box), its run means (dots), and the mean of its run
+    means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties), whose columns are shaded. Returns the best
+    """
+    societies = sorted(data["society"].unique())
+    boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
+                         medianprops={"color": "tab:orange"})
+    society_means, best, ties = marked
+    for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
+        box.set_facecolor("white")
+        #the column behind the box is shaded, not the box: a box can be too thin to see (e.g. a Gini near 0)
+        if society == best or society in ties:
+            axes.axvspan(i - 0.45, i + 0.45, color=BEST_SHADE if society == best else TIE_SHADE, zorder=0)
+        values = means[means["society"] == society]["mean"]
+        axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, s=18, zorder=3, color="tab:blue",
+                     edgecolors="white", linewidths=0.5)
+        if society in society_means:
+            mean = society_means[society]
+            axes.hlines(mean, i - 0.3, i + 0.3, colors="black", linestyles="--", zorder=4)
+            #the label above the box's upper whisker and its seed means
+            top = max([boxes["whiskers"][2 * i - 1].get_ydata().max()] + values.tolist())
+            axes.annotate(f"mean {_value_label(mean)}", (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
+                          fontsize=label_size, fontweight="bold" if society == best else "normal")
+    axes.margins(y=0.12)
+    axes.set_xticks(range(1, len(societies) + 1), [f"{s}\n(best)" if s == best else s for s in societies], rotation=30, ha="right")
+    return best
+
+
+def _box_legend():
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    return [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)"),
+            Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
+            Patch(facecolor=TIE_SHADE, label="not significantly different from best\n(Holm over all pairs, p ≥ 0.05)"),
+            Line2D([], [], color="black", linestyle="--", label="mean of the society's run means\n(the labelled number)"),
+            Line2D([], [], color="tab:orange", label="median of the test episodes"),
+            Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
+
+
 def box_plots(long, seed_means, out):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
     os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
     marked = best_and_ties(seed_means)
     for (condition, metric), data in long.groupby(["test_condition", "metric"]):
         societies = sorted(data["society"].unique())
         figure, axes = plt.subplots(figsize=(max(6, 1.1 * len(societies)) + 2.5, 4.5))
-        boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
-                             medianprops={"color": "tab:orange"})
-        society_means, best, ties = marked.get((condition, metric), (pd.Series(dtype=float), None, set()))
         means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-        for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
-            box.set_facecolor("white")
-            #the column behind the box is shaded, not the box: a box can be too thin to see (e.g. a Gini near 0)
-            if society == best or society in ties:
-                axes.axvspan(i - 0.45, i + 0.45, color=BEST_SHADE if society == best else TIE_SHADE, zorder=0)
-            values = means[means["society"] == society]["mean"]
-            axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, s=18, zorder=3, color="tab:blue",
-                         edgecolors="white", linewidths=0.5)
-            if society in society_means:
-                mean = society_means[society]
-                axes.hlines(mean, i - 0.3, i + 0.3, colors="black", linestyles="--", zorder=4)
-                #the label above the box's upper whisker and its seed means
-                top = max([boxes["whiskers"][2 * i - 1].get_ydata().max()] + values.tolist())
-                axes.annotate(f"mean {_value_label(mean)}", (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
-                              fontsize=8, fontweight="bold" if society == best else "normal")
-        axes.margins(y=0.12)
-        axes.set_xticks(range(1, len(societies) + 1), [f"{s}\n(best)" if s == best else s for s in societies], rotation=30, ha="right")
+        _box_panel(axes, data, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())))
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         axes.set_title(f"{condition}: {metric} ({better} is better)")
-        handles = [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)"),
-                   Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
-                   Patch(facecolor=TIE_SHADE, label="not significantly different from best\n(Holm over all pairs, p ≥ 0.05)"),
-                   Line2D([], [], color="black", linestyle="--", label="mean of the society's run means\n(the labelled number)"),
-                   Line2D([], [], color="tab:orange", label="median of the test episodes"),
-                   Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
-        axes.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
+        axes.legend(handles=_box_legend(), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
         figure.tight_layout()
         figure.savefig(os.path.join(out, "boxplots", f"{condition}_{metric}.png"), dpi=110)
+        plt.close(figure)
+
+
+def scenario_and_seasons(condition):
+    """A test condition's scenario (its name's first word) and whether it has seasons (harvest's names: <scenario>_noseasons... or
+    <scenario>_seasons<length>...)"""
+    return condition.split("_")[0], "noseasons" not in condition
+
+
+def combined_box_plots(long, seed_means, out):
+    """
+    boxplots_combined/<metric>.png: one figure per metric, a row per scenario and a column for seasons off and on, each panel the
+    condition's box plot as in boxplots/ (each panel's best and ties are its own condition's). The panels in a row share their y axis,
+    so seasons off and on can be compared
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    os.makedirs(os.path.join(out, "boxplots_combined"), exist_ok=True)
+    marked = best_and_ties(seed_means)
+    conditions = sorted(long["test_condition"].unique())
+    scenarios = list(dict.fromkeys(scenario_and_seasons(c)[0] for c in conditions))
+    place = {c: (scenarios.index(scenario_and_seasons(c)[0]), int(scenario_and_seasons(c)[1])) for c in conditions}
+    for metric, data in long.groupby("metric"):
+        societies = data["society"].nunique()
+        figure, grid = plt.subplots(len(scenarios), 2, figsize=(2 * (max(5, 0.9 * societies)) + 3, 3.6 * len(scenarios)), squeeze=False,
+                                    sharey="row")
+        used = set()
+        for condition, panel in data.groupby("test_condition"):
+            row, column = place[condition]
+            axes = grid[row][column]
+            used.add((row, column))
+            means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
+            _box_panel(axes, panel, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), label_size=6.5)
+            axes.set_title(condition, fontsize=9)
+            axes.tick_params(labelsize=7)
+        for row in range(len(scenarios)):
+            for column in range(2):
+                if (row, column) not in used:
+                    grid[row][column].set_visible(False)
+        better = "lower" if metric in LOWER_IS_BETTER else "higher"
+        figure.suptitle(f"{metric} ({better} is better): seasons off (left) and on (right)", fontsize=11)
+        figure.legend(handles=_box_legend(), loc="upper left", bbox_to_anchor=(0.86, 0.95), fontsize=7, frameon=False)
+        figure.tight_layout(rect=(0, 0, 0.86, 0.97))
+        figure.savefig(os.path.join(out, "boxplots_combined", f"{metric}.png"), dpi=110)
         plt.close(figure)
 
 
@@ -869,6 +928,7 @@ def learning_curve_plots(curves, out):
 SOCIETY_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 EQUIVALENT_SHADE = "#d9d9d9"
 INCONCLUSIVE_SHADE = "#f7f7f7"
+INCONCLUSIVE_EDGE = "#bbbbbb"
 
 
 def _text_colour(fill):
@@ -881,7 +941,7 @@ def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
     """
     aggregation_contrasts.png: one panel per condition (and all conditions); in each, a row per pair of aggregations and a column per
     metric. A cell the test finds different (Holm p < 0.05) is the better aggregation's colour, labelled with |d_episode|; equivalent
-    cells are grey (=); inconclusive cells are left nearly white
+    cells are grey (=); inconclusive cells (neither) are outlined, nearly white, with "?"
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -914,11 +974,13 @@ def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
                     elif row["conclusion"] == "equivalent":
                         fill, label = EQUIVALENT_SHADE, "="
                     else:
-                        fill = INCONCLUSIVE_SHADE
-                #a white gap between cells
-                axes.add_patch(Rectangle((x + 0.04, y + 0.04), 0.92, 0.92, facecolor=fill, edgecolor="none"))
+                        fill, label = INCONCLUSIVE_SHADE, "?"
+                #a white gap between cells; an inconclusive cell is outlined, so a column of them doesn't look empty
+                axes.add_patch(Rectangle((x + 0.04, y + 0.04), 0.92, 0.92, facecolor=fill,
+                                         edgecolor=INCONCLUSIVE_EDGE if fill == INCONCLUSIVE_SHADE else "none", linewidth=0.6))
                 if label:
-                    axes.text(x + 0.5, y + 0.5, label, ha="center", va="center", fontsize=6.5, color=_text_colour(fill))
+                    axes.text(x + 0.5, y + 0.5, label, ha="center", va="center", fontsize=6.5,
+                              color="#666666" if fill == INCONCLUSIVE_SHADE else _text_colour(fill))
         axes.set_xlim(0, len(metrics))
         axes.set_ylim(len(pairs), 0)
         axes.set_xticks([x + 0.5 for x in range(len(metrics))], metrics if index >= len(conditions) - columns else [""] * len(metrics),
@@ -929,7 +991,7 @@ def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
             side.set_visible(False)
         axes.set_title(condition, fontsize=9)
     handles = ([Patch(facecolor=colours[a], label=f"{a} better (label: |d_episode|)") for a in aggregations]
-               + [Patch(facecolor=EQUIVALENT_SHADE, label="equivalent (=)"), Patch(facecolor=INCONCLUSIVE_SHADE, edgecolor="#bbbbbb", label="inconclusive")])
+               + [Patch(facecolor=EQUIVALENT_SHADE, label="equivalent (=)"), Patch(facecolor=INCONCLUSIVE_SHADE, edgecolor=INCONCLUSIVE_EDGE, label="inconclusive (?): neither shown")])
     figure.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=8, frameon=False)
     figure.suptitle("Aggregations against each other (step 1): different at Holm p < 0.05, the better one's colour", fontsize=11)
     figure.tight_layout(rect=(0, 0.04, 1, 0.97))
@@ -1155,6 +1217,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
                                        priene=bool(aggregations)))
     if plots:
         box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out)
+        combined_box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out)
         if aggregations:
             aggregation_contrast_plot(results["aggregation_contrasts"], out)
         if len(curves):
