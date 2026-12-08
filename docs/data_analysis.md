@@ -98,6 +98,22 @@ days lived, as its selection rule was approved on them.
 That gives 14 metrics, and each one is tested separately. The episode report's other columns (`mean_reward`, `max_health` and so on)
 are summarised in `per_seed.csv` and `across_seeds.csv` but not tested.
 
+#### Descriptive results (not tested)
+
+These describe how the societies behave, to help explain the tested results. They were added after the results had been seen, so
+they are not tested and are not findings in themselves. Each is computed per episode from the agent report (`descriptive_metrics`),
+averaged into run means like the metrics, and tabulated per condition in `summary.md` ("Descriptive results").
+
+| Metric | What it is, per episode |
+|---|---|
+| `throws_per_agent` | berries thrown (throws that reached a living agent) per agent |
+| `throws_to_worse_off` | the share of those throws that went to an agent with fewer days left to live than the thrower |
+| `throws_to_other_group` | the share that went to an agent in another group. Meaningful in allotment and capabilities; missing in basic, and 1 by definition in colours, where each agent is a group of its own |
+| `throws_at_dead_per_agent` | throws tried at a dead agent, which always fail, per agent |
+| `sanctioned_negative`, `sanctioned_positive` | the share of agents' steps with a negative (positive) ethics sanction |
+
+The shares are left out for an episode with no throws.
+
 ### Step 1: choose PriENE from the aggregations
 
 For each condition, PriENE is the aggregation that does best overall. It is chosen by a rule fixed now, before any results are seen:
@@ -197,6 +213,15 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
   seed 4 and veto seed 1. Five of the seven are aggregations, so the paper should say that PriENE is chosen partly from runs that
   hadn't converged.
 - Learning curves (mean ± SD across seeds) and the norms that emerged in all 5 seeds.
+- Box plots per condition and metric (`boxplots/`): each society's test episodes, its run means, and its mean of run means, drawn
+  and labelled. The best society is shaded dark. Societies not significantly different from it are shaded light: every pair of
+  societies is tested as in step 2, with Holm over all 28 pairs, so picking out the best afterwards needs no further correction. With
+  more pairs than step 2's family, this finds fewer differences, so a plot can shade a society that step 2 finds different. The plots
+  are for reading the results; the claims come from steps 2–4.
+- A figure of step 1's comparisons of the aggregations with each other (`aggregation_contrasts.png`): a panel per condition, a row
+  per pair and a column per metric. Cells that differ are the better aggregation's colour, labelled with |d_episode|; equivalent
+  cells are grey (=); inconclusive cells are left nearly white.
+- The descriptive results (step 0), as description only.
 
 ## Reproduce
 

@@ -15,6 +15,7 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
     selection.csv -- step 1 (--aggregations): per condition, and over all conditions (all_conditions), each aggregation's rank on each
         selection metric, its mean rank, which is chosen as PriENE, and in how many seeds on their own it would have been chosen
     aggregation_contrasts.csv -- step 1: the aggregations against each other (the same test as contrasts.csv)
+    aggregation_contrasts.png -- step 1: the same as a figure, a panel per condition: which aggregation is better where they differ
     contrasts.csv -- step 2, THE MAIN TEST. Per condition and metric: mean ~ society + training_seed on the run means (a randomised
         block design, seed as block), each pair's difference with its 95% CI and family-wise interval, t-test (df = the model's residual
         df), Holm-corrected within the condition and metric; equivalence (step 4); and d_episode (the difference over the pooled within-run
@@ -35,7 +36,8 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
     consistency.csv -- for each pair of societies, in how many seeds society A beats society B
     norms.csv -- for each society and condition, each emerged norm and the number of seeds it emerged in
     learning_curves.csv, learning_curves_<condition>.png -- each society's training reward, mean +/- sd across seeds
-    boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid
+    boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid; each society's mean of its
+        run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light
     table_<condition>_<variable>.tex -- the paper's Table 4 style, one per variable (its M1-M4) and one of M5 and the norms
         (_robustness_norms): each society's mean, median and d_episode against PriENE (* different, = equivalent);
         table_all_conditions_*.tex the same over all conditions
@@ -49,6 +51,8 @@ Metrics (one value per test episode; src/data_analysis/environments/harvest.py):
     cooperative_proportion -- the share of the episode's emerged norms that are cooperative (missing if none emerged)
     and every other numeric column of the episode report (e.g. mean_reward, max_health), prefixed episode_: described in per_seed.csv
     and across_seeds.csv, but not tested (the tests are of the metrics above, MAIN_METRICS)
+    throws_per_agent ... sanctioned_positive -- harvest's descriptive metrics (DESCRIPTIVE_METRICS): how much agents throw, to whom,
+        and how often they are sanctioned; described in per_seed.csv, across_seeds.csv and summary.md's "Descriptive results", not tested
 Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are.
 """
 import argparse
@@ -74,6 +78,8 @@ MAIN_METRICS = environments.MAIN_METRICS
 LOWER_IS_BETTER = environments.LOWER_IS_BETTER
 SELECTION_METRICS = environments.SELECTION_METRICS
 TABLES = environments.TABLES
+#metrics the environments describe but don't test (harvest's throwing and sanctions)
+DESCRIPTIVE_METRICS = environments.DESCRIPTIVE_METRICS
 #episode report columns that describe the run rather than the society's outcomes
 NOT_METRICS = {"episode", "seed", "epsilon", "mean_loss", "num_emerged_norms"}
 BASELINE = "baseline"
@@ -200,7 +206,7 @@ def collect(folder, expected=None):
 
 
 def metric_columns(episodes):
-    return [c for c in episodes.columns if c in MAIN_METRICS or c.startswith("episode_")]
+    return [c for c in episodes.columns if c in MAIN_METRICS or c in DESCRIPTIVE_METRICS or c.startswith("episode_")]
 
 
 def to_long(episodes):
@@ -760,22 +766,81 @@ def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
     return "\n".join(lines) + "\n"
 
 
+def best_and_ties(seed_means, alpha=0.05):
+    """
+    For each condition and metric: each society's mean of its run means, the best society (the highest; the lowest if lower is better),
+    and the societies not significantly different from it. Every pair is tested (run_level_contrasts, Holm over all the pairs), so
+    picking out the best afterwards needs no further correction; with more pairs in the family than the main test's, it finds fewer
+    differences. Returns {(condition, metric): (means, best, ties)}
+    """
+    contrasts = run_level_contrasts(seed_means)
+    result = {}
+    for (condition, metric), group in seed_means.groupby(["test_condition", "metric"]):
+        means = group.groupby("society")["mean"].mean()
+        best = means.idxmin() if metric in LOWER_IS_BETTER else means.idxmax()
+        family = contrasts[(contrasts["test_condition"] == condition) & (contrasts["metric"] == metric)
+                           & ((contrasts["society_a"] == best) | (contrasts["society_b"] == best))]
+        #a society with no test against the best (e.g. too few runs) isn't marked either way
+        tied = family[~(family["p_holm"] < alpha)]
+        ties = {b if a == best else a for a, b in zip(tied["society_a"], tied["society_b"])}
+        result[(condition, metric)] = (means, best, ties)
+    return result
+
+
+#the box plots' shading of the best society's column, and of those not significantly different from it
+BEST_SHADE = "#81c784"
+TIE_SHADE = "#e8f5e9"
+
+
+def _value_label(value):
+    """A number short enough to print over a box"""
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    if abs(value) >= 10:
+        return f"{value:.1f}"
+    return f"{value:.3f}"
+
+
 def box_plots(long, seed_means, out):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
     os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
+    marked = best_and_ties(seed_means)
     for (condition, metric), data in long.groupby(["test_condition", "metric"]):
         societies = sorted(data["society"].unique())
-        figure, axes = plt.subplots(figsize=(max(6, 1.1 * len(societies)), 4))
-        axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False)
+        figure, axes = plt.subplots(figsize=(max(6, 1.1 * len(societies)) + 2.5, 4.5))
+        boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
+                             medianprops={"color": "tab:orange"})
+        society_means, best, ties = marked.get((condition, metric), (pd.Series(dtype=float), None, set()))
         means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-        for i, society in enumerate(societies, start=1):
+        for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
+            box.set_facecolor("white")
+            #the column behind the box is shaded, not the box: a box can be too thin to see (e.g. a Gini near 0)
+            if society == best or society in ties:
+                axes.axvspan(i - 0.45, i + 0.45, color=BEST_SHADE if society == best else TIE_SHADE, zorder=0)
             values = means[means["society"] == society]["mean"]
-            axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, s=18, zorder=3, label="seed means" if i == 1 else None)
-        axes.set_xticks(range(1, len(societies) + 1), societies, rotation=30, ha="right")
-        axes.set_title(f"{condition}: {metric}")
-        axes.legend(loc="best", fontsize=8)
+            axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, s=18, zorder=3, color="tab:blue",
+                         edgecolors="white", linewidths=0.5)
+            if society in society_means:
+                mean = society_means[society]
+                axes.hlines(mean, i - 0.3, i + 0.3, colors="black", linestyles="--", zorder=4)
+                #the label above the box's upper whisker and its seed means
+                top = max([boxes["whiskers"][2 * i - 1].get_ydata().max()] + values.tolist())
+                axes.annotate(_value_label(mean), (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
+                              fontsize=8, fontweight="bold" if society == best else "normal")
+        axes.margins(y=0.12)
+        axes.set_xticks(range(1, len(societies) + 1), [f"{s}\n(best)" if s == best else s for s in societies], rotation=30, ha="right")
+        better = "lower" if metric in LOWER_IS_BETTER else "higher"
+        axes.set_title(f"{condition}: {metric} ({better} is better)")
+        handles = [Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
+                   Patch(facecolor=TIE_SHADE, label="not significantly different from best\n(Holm over all pairs, p ≥ 0.05)"),
+                   Line2D([], [], color="black", linestyle="--", label="mean of run means (labelled)"),
+                   Line2D([], [], color="tab:orange", label="median of episodes"),
+                   Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
+        axes.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
         figure.tight_layout()
         figure.savefig(os.path.join(out, "boxplots", f"{condition}_{metric}.png"), dpi=110)
         plt.close(figure)
@@ -799,6 +864,78 @@ def learning_curve_plots(curves, out):
         plt.close(figure)
 
 
+#the aggregation contrasts figure: each aggregation's colour (in sorted order), and the cells that show no difference
+SOCIETY_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+EQUIVALENT_SHADE = "#d9d9d9"
+INCONCLUSIVE_SHADE = "#f7f7f7"
+
+
+def _text_colour(fill):
+    """Dark text on a light fill, white on a dark one"""
+    red, green, blue = (int(fill[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return "#191919" if 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.45 else "white"
+
+
+def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
+    """
+    aggregation_contrasts.png: one panel per condition (and all conditions); in each, a row per pair of aggregations and a column per
+    metric. A cell the test finds different (Holm p < 0.05) is the better aggregation's colour, labelled with |d_episode|; equivalent
+    cells are grey (=); inconclusive cells are left nearly white
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch, Rectangle
+    if aggregation_table.empty:
+        return
+    aggregations = sorted(set(aggregation_table["society_a"]) | set(aggregation_table["society_b"]))
+    colours = dict(zip(aggregations, SOCIETY_COLOURS))
+    pairs = sorted(set(zip(aggregation_table["society_a"], aggregation_table["society_b"])))
+    metrics = [m for m in metrics if m in set(aggregation_table["metric"])]
+    conditions = list(dict.fromkeys(aggregation_table["test_condition"]))
+    columns = 3
+    rows = -(-len(conditions) // columns)
+    figure, grid = plt.subplots(rows, columns, figsize=(6.2 * columns, 0.42 * len(pairs) * rows + 3.2 * rows), squeeze=False)
+    cells = aggregation_table.set_index(["test_condition", "society_a", "society_b", "metric"])
+    for index, axes in enumerate(grid.flat):
+        if index >= len(conditions):
+            axes.set_visible(False)
+            continue
+        condition = conditions[index]
+        for y, (a, b) in enumerate(pairs):
+            for x, metric in enumerate(metrics):
+                key = (condition, a, b, metric)
+                fill, label = "white", ""
+                if key in cells.index:
+                    row = cells.loc[key]
+                    if row["conclusion"] == "different":
+                        fill, label = colours[row["better"]], f"{abs(row['d_episode']):.1f}"
+                    elif row["conclusion"] == "equivalent":
+                        fill, label = EQUIVALENT_SHADE, "="
+                    else:
+                        fill = INCONCLUSIVE_SHADE
+                #a white gap between cells
+                axes.add_patch(Rectangle((x + 0.04, y + 0.04), 0.92, 0.92, facecolor=fill, edgecolor="none"))
+                if label:
+                    axes.text(x + 0.5, y + 0.5, label, ha="center", va="center", fontsize=6.5, color=_text_colour(fill))
+        axes.set_xlim(0, len(metrics))
+        axes.set_ylim(len(pairs), 0)
+        axes.set_xticks([x + 0.5 for x in range(len(metrics))], metrics if index >= len(conditions) - columns else [""] * len(metrics),
+                        rotation=90, fontsize=7)
+        axes.set_yticks([y + 0.5 for y in range(len(pairs))], [f"{a} vs {b}" if index % columns == 0 else "" for a, b in pairs], fontsize=7)
+        axes.tick_params(length=0)
+        for side in axes.spines.values():
+            side.set_visible(False)
+        axes.set_title(condition, fontsize=9)
+    handles = ([Patch(facecolor=colours[a], label=f"{a} better (label: |d_episode|)") for a in aggregations]
+               + [Patch(facecolor=EQUIVALENT_SHADE, label="equivalent (=)"), Patch(facecolor=INCONCLUSIVE_SHADE, edgecolor="#bbbbbb", label="inconclusive")])
+    figure.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=8, frameon=False)
+    figure.suptitle("Aggregations against each other (step 1): different at Holm p < 0.05, the better one's colour", fontsize=11)
+    figure.tight_layout(rect=(0, 0.04, 1, 0.97))
+    figure.savefig(os.path.join(out, "aggregation_contrasts.png"), dpi=130)
+    plt.close(figure)
+
+
 def summary(levels, paired, consistent, report, norms, contrasts=None):
     """Markdown: per condition and metric, the best society across seeds and whether it is best in every seed; pairs whose order
     changes between seeds; the planned contrasts that differ; and any problems with the runs"""
@@ -810,7 +947,8 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
                   "Runs of this experiment were produced on different architectures or devices, so they may not be exactly comparable:", ""]
         lines += [f"- {arch}, GPUs {list(gpus) or 'none'}: {len(runs)} runs" for (arch, gpus), runs in report["machines"].items()] + [""]
     for (condition, metric), level in levels.groupby(["test_condition", "metric"]):
-        if level.empty:
+        #the descriptive metrics have a section of their own: none of them is better higher or lower
+        if level.empty or metric in DESCRIPTIVE_METRICS:
             continue
         lower = metric in LOWER_IS_BETTER
         best = level.sort_values("mean", ascending=lower).iloc[0]
@@ -853,7 +991,35 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
             seeds = int(levels[(levels["test_condition"] == condition) & (levels["society"] == society)]["seeds"].max()) if len(levels) else 0
             everywhere = group[group["seeds"] >= seeds]
             lines.append(f"- {condition}, {society}: {len(everywhere)} of {len(group)} norms emerged in all {seeds} seeds")
+    lines += descriptive_summary(levels)
     return "\n".join(lines) + "\n"
+
+
+def descriptive_summary(levels):
+    """Markdown lines: per condition, a table of each society's descriptive metrics (mean of its run means, with the sd across runs);
+    described, not tested"""
+    described = levels[levels["metric"].isin(DESCRIPTIVE_METRICS)]
+    if described.empty:
+        return []
+    metrics = [m for m in DESCRIPTIVE_METRICS if m in set(described["metric"])]
+    lines = ["", "## Descriptive results (not tested)", "",
+             "Each society's mean of its run means (sd across runs in brackets). These describe how the societies behave; they aren't "
+             "tested, so differences here are not findings. throws_per_agent and throws_at_dead_per_agent count per agent per episode; "
+             "the rest are shares.", ""]
+    for condition, group in described.groupby("test_condition"):
+        table = group.set_index(["society", "metric"])
+        lines += [f"### {condition}", "", "| society | " + " | ".join(metrics) + " |", "|---" * (len(metrics) + 1) + "|"]
+        for society in sorted(group["society"].unique()):
+            cells = []
+            for metric in metrics:
+                if (society, metric) in table.index:
+                    row = table.loc[(society, metric)]
+                    cells.append(f"{row['mean']:.3f} ({row['sd']:.3f})" if pd.notna(row["sd"]) else f"{row['mean']:.3f}")
+                else:
+                    cells.append("")
+            lines.append(f"| {society} | " + " | ".join(cells) + " |")
+        lines.append("")
+    return lines
 
 
 def file_sha256(path):
@@ -988,6 +1154,8 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
                                        priene=bool(aggregations)))
     if plots:
         box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out)
+        if aggregations:
+            aggregation_contrast_plot(results["aggregation_contrasts"], out)
         if len(curves):
             learning_curve_plots(curves, out)
     with open(os.path.join(out, "summary.md"), "w") as file:

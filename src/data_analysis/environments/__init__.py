@@ -9,6 +9,7 @@ An environment that needs metrics its episode reports don't have declares them i
     LOWER_IS_BETTER -- those of them for which lower is better
     SELECTION_METRICS -- those PriENE's aggregation is chosen on (docs/data_analysis.md step 1)
     TABLES -- the paper's tables: (name, its metrics)
+    DESCRIPTIVE_METRICS -- metrics of its episode_metrics that are described (summary.md, per_seed.csv, across_seeds.csv), not tested
 and is listed in ENVIRONMENTS. Fruit Market has none: its test runs report their own episode metrics (fm_model_episode_reports), which
 the shared analysis takes as they are.
 """
@@ -23,6 +24,7 @@ LOWER_IS_BETTER = set().union(*(environment.LOWER_IS_BETTER for environment in E
 SELECTION_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.SELECTION_METRICS]
 NORM_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.NORM_METRICS]
 TABLES = [table for environment in ENVIRONMENTS for table in environment.TABLES]
+DESCRIPTIVE_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.DESCRIPTIVE_METRICS]
 
 
 def _environment(results):

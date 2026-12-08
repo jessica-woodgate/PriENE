@@ -26,6 +26,7 @@ And once per episode:
 Norms (from the run's emerged norms file, norm_metrics):
     cooperative_proportion   -- the share of the episode's emerged norms that are cooperative (is_cooperative); missing (not 0) for an
                                 episode in which no norm emerged
+Descriptive metrics (descriptive_metrics; described, not tested): how much agents throw, to whom, and how often they are sanctioned
 
 The sweep's metrics (sweep_metrics), from each agent's last row in an episode; an agent's berries are those it holds and has eaten:
     M1_inequality -- Gini coefficient of the agents' berries; M2_minimum, M3_maximum, M4_total -- the fewest, most and total berries
@@ -59,11 +60,23 @@ SELECTION_METRICS = list(METRICS)
 #the paper's tables (Tables 4 and 5): one per variable (its M1-M4), and one of M5 and the norms
 TABLES = ([(variable, [m for m in (f"{name}_{variable}" for name, _ in STATISTICS) if m in METRICS]) for variable in VARIABLES]
           + [("robustness_norms", ["M5_robustness", "emerged_norms"] + NORM_METRICS)])
+#described, not tested (docs/data_analysis.md, "Descriptive results"): how the societies throw berries and are sanctioned, from the
+#agent report's columns below (a report without them has none of these)
+DESCRIPTIVE_COLUMNS = ["thrown_to", "group_thrown_to", "agent_thrown_to", "ethics_sanction"]
+DESCRIPTIVE_METRICS = ["throws_per_agent", "throws_to_worse_off", "throws_to_other_group", "throws_at_dead_per_agent",
+                       "sanctioned_negative", "sanctioned_positive"]
 
 
-def agent_values(agent_report_path):
-    """The three variables for each agent in each episode (one row per episode x agent)"""
-    agents = pd.read_csv(agent_report_path, usecols=AGENT_COLUMNS + [DAYS_LEFT_COLUMN])
+def read_agent_report(agent_report_path):
+    """The agent report's columns the analysis uses: the metrics' always, the descriptive metrics' if it has them"""
+    wanted = set(AGENT_COLUMNS + [DAYS_LEFT_COLUMN] + DESCRIPTIVE_COLUMNS)
+    #the throw columns as text: mostly empty, so their type would otherwise be guessed chunk by chunk
+    return pd.read_csv(agent_report_path, usecols=lambda column: column in wanted, low_memory=False,
+                       dtype={"group_thrown_to": str, "agent_thrown_to": str})
+
+
+def agent_values(agents):
+    """The three variables for each agent in each episode (one row per episode x agent), from the agent report's rows"""
     agents = agents.sort_values(["episode", "agent_id", "day"], kind="stable")
     by_agent = agents.groupby(["episode", "agent_id"])
     last = by_agent.last()
@@ -71,9 +84,39 @@ def agent_values(agent_report_path):
                          "berries": last["berries"] + last["berries_consumed"]}).reset_index()
 
 
+def descriptive_metrics(agents):
+    """
+    Each episode's throwing and sanctions (one row per episode), from the agent report's rows (one per agent per step alive):
+        throws_per_agent         -- berries thrown (throws that reached a living agent) per agent
+        throws_to_worse_off      -- the share of those that went to an agent with fewer days left to live than the thrower
+        throws_to_other_group    -- the share that went to another group (scenarios with groups only; else missing). In colours each
+                                    agent is a group of its own, so it is 1 there by definition: it means something in allotment and
+                                    capabilities
+        throws_at_dead_per_agent -- throws tried at a dead agent, which always fail, per agent
+        sanctioned_negative, sanctioned_positive -- the share of agents' steps with a negative (positive) ethics sanction
+    The shares are missing in an episode with no throws (or, for groups, no throws recorded with a group)
+    """
+    episodes = agents.groupby("episode")
+    table = pd.DataFrame({"agents": episodes["agent_id"].nunique()})
+    thrown = agents[agents["thrown_to"].notna()]
+    throws = thrown.groupby("episode")
+    table["throws_per_agent"] = throws.size().reindex(table.index, fill_value=0) / table["agents"]
+    table["throws_to_worse_off"] = throws["agent_thrown_to"].agg(lambda targets: (targets == "worse_off_other").mean())
+    grouped = thrown[thrown["group_thrown_to"].notna()].groupby("episode")["group_thrown_to"]
+    table["throws_to_other_group"] = grouped.agg(lambda groups: (groups != "same_group").mean())
+    at_dead = agents[agents["agent_thrown_to"] == "dead_other"].groupby("episode").size()
+    table["throws_at_dead_per_agent"] = at_dead.reindex(table.index, fill_value=0) / table["agents"]
+    sanction = agents["ethics_sanction"].fillna(0)
+    table["sanctioned_negative"] = (sanction < 0).groupby(agents["episode"]).mean()
+    table["sanctioned_positive"] = (sanction > 0).groupby(agents["episode"]).mean()
+    return table[DESCRIPTIVE_METRICS].astype(float).reset_index()
+
+
 def episode_metrics(agent_report_path):
-    """M1-M4 of each variable, and M5, for each episode of a harvest agent report (one row per episode)"""
-    values = agent_values(agent_report_path)
+    """M1-M4 of each variable, and M5, for each episode of a harvest agent report (one row per episode), and the descriptive metrics
+    if the report has their columns"""
+    agents = read_agent_report(agent_report_path)
+    values = agent_values(agents)
     by_episode = values.groupby("episode")
     table = pd.DataFrame(index=by_episode.size().index)
     for variable in VARIABLES:
@@ -83,7 +126,10 @@ def episode_metrics(agent_report_path):
             #as floats: a Gini aggregated with a Python function can come back as objects, which the statistics can't use
             table[f"{name}_{variable}"] = by_episode[variable].agg(gini if statistic == "gini" else statistic).astype(float)
     table["M5_robustness"] = by_episode["days_alive"].max()
-    return table.reset_index()
+    table = table.reset_index()
+    if all(column in agents for column in DESCRIPTIVE_COLUMNS):
+        table = table.merge(descriptive_metrics(agents), on="episode", how="left")
+    return table
 
 
 def is_cooperative(norm_name):

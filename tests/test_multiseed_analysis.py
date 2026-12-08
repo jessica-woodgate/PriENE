@@ -266,6 +266,18 @@ def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_ot
     assert row["df"] == 4 * 5 - 4 - 4
 
 
+def test_the_aggregation_contrasts_are_drawn_as_a_figure(aggregation_experiment, tmp_path):
+    _, results = aggregation_experiment
+    msa.aggregation_contrast_plot(results["aggregation_contrasts"], str(tmp_path))
+    assert os.path.getsize(tmp_path / "aggregation_contrasts.png") > 0
+    #veto (3 more berries) is better than average (1 more): the figure colours its cells veto's
+    table = results["aggregation_contrasts"]
+    assert set(table[(table["metric"] == BERRIES) & (table["conclusion"] == "different")]["better"]) == {"veto"}
+    #nothing to draw without aggregations
+    msa.aggregation_contrast_plot(pd.DataFrame(columns=table.columns), str(tmp_path / "none"))
+    assert not os.path.exists(tmp_path / "none" / "aggregation_contrasts.png")
+
+
 def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
     """A run with no emerged norms has no cooperative proportion, so step 3 can't test it: it says so"""
     _, results = aggregation_experiment
@@ -327,3 +339,52 @@ def test_a_cooperative_norm_throws_a_berry(tmp_path):
     path.write_text(json.dumps({"1": [{"IF,a,THEN,throw": {}}, {"IF,b,THEN,eat": {}}], "2": [{"IF,c,THEN,move": {}}]}))
     norms = harvest.norm_metrics(str(path)).set_index("episode")
     assert norms.loc[1, "cooperative_proportion"] == 0.5 and norms.loc[2, "cooperative_proportion"] == 0
+
+
+def test_harvests_descriptive_metrics_count_throws_their_targets_and_sanctions(tmp_path):
+    """Episode 1: agent 0 throws to agent 1 twice (once to a worse-off agent in another group, once to a better-off one in its own
+    group); agent 1 tries to throw to a dead agent; one negative and one positive sanction in 4 agent-steps. Episode 2: no throws"""
+    nan = np.nan
+    pd.DataFrame({"agent_id": [0, 0, 1, 1, 0, 1], "episode": [1, 1, 1, 1, 2, 2], "day": [1, 2, 1, 2, 1, 1], "berries": [0] * 6,
+                  "berries_consumed": [1] * 6, "days_left_to_live": [4] * 6, "thrown_to": [1, 1, nan, nan, nan, nan],
+                  "group_thrown_to": ["worse_off_other", "same_group", nan, nan, nan, nan],
+                  "agent_thrown_to": ["worse_off_other", "better_off_other", "dead_other", nan, nan, nan],
+                  "ethics_sanction": [-1, 0, 1, nan, 0, 0]}).to_csv(tmp_path / "agent_reports_x.csv", index=False)
+    rows = environments.agent_report_metrics(str(tmp_path)).set_index("episode")
+    first, second = rows.loc[1], rows.loc[2]
+    assert first["throws_per_agent"] == 1 and first["throws_to_worse_off"] == 0.5 and first["throws_to_other_group"] == 0.5
+    assert first["throws_at_dead_per_agent"] == 0.5 and first["sanctioned_negative"] == 0.25 and first["sanctioned_positive"] == 0.25
+    assert second["throws_per_agent"] == 0 and np.isnan(second["throws_to_worse_off"]) and np.isnan(second["throws_to_other_group"])
+    #they are described, not tested
+    assert not set(harvest.DESCRIPTIVE_METRICS) & set(msa.MAIN_METRICS) and msa.DESCRIPTIVE_METRICS == harvest.DESCRIPTIVE_METRICS
+    #a report without the throw columns has the metrics but none of the descriptive ones
+    harvest_agent_report(tmp_path / "agent_reports_x.csv")
+    assert not set(harvest.DESCRIPTIVE_METRICS) & set(environments.agent_report_metrics(str(tmp_path)).columns)
+
+
+def seed_means_of(values, metric):
+    """A seed-means table for one condition and metric: values maps each society to its five run means"""
+    return pd.DataFrame([{"test_condition": "c", "metric": metric, "society": society, "training_seed": seed, "mean": mean, "sd": 1.0}
+                         for society, means in values.items() for seed, mean in enumerate(means, start=1)])
+
+
+def test_the_best_society_and_those_not_significantly_different_from_it_are_marked():
+    noise = [0.1, -0.1, 0.05, -0.05, 0.0]
+    values = {"a": [10 + n for n in noise], "b": [9.95 - n for n in noise], "c": [0 + n for n in noise]}
+    means, best, ties = msa.best_and_ties(seed_means_of(values, "M4_total_berries"))[("c", "M4_total_berries")]
+    assert best == "a" and ties == {"b"} and means["a"] == pytest.approx(10)
+    #lower is better for inequality
+    _, best, ties = msa.best_and_ties(seed_means_of(values, "M1_inequality_berries"))[("c", "M1_inequality_berries")]
+    assert best == "c" and ties == set()
+
+
+def test_the_descriptive_metrics_are_summarised_in_a_section_of_their_own():
+    values = {"a": [1.0, 2.0, 3.0, 4.0, 5.0], "b": [0.0] * 5}
+    levels = msa.across_seeds(seed_means_of(values, "throws_per_agent"), reps=10)
+    lines = msa.descriptive_summary(levels)
+    assert "## Descriptive results (not tested)" in lines and "| a | 3.000 (1.581) |" in lines
+    #not in the per-metric sections, which say which society is best
+    report = {"incomplete": [], "missing": [], "machines": {}}
+    text = msa.summary(levels, pd.DataFrame(), pd.DataFrame(columns=["test_condition", "metric", "society_a", "society_b"]), report,
+                       pd.DataFrame())
+    assert "Best across seeds" not in text and "Descriptive results" in text
