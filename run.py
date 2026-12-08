@@ -342,10 +342,17 @@ def write_data_input(data_type, default=None):
 #########################################################################################
 
 parser = argparse.ArgumentParser(description="Program options")
-parser.add_argument("option", choices=["test", "train", "graphs", "experiments", "sweep"],
+parser.add_argument("option", choices=["test", "train", "graphs", "experiments", "sweep", "calibrate"],
                     help="Choose the program operation (experiments: run every run of an experiment file, see src/experiments.py; sweep: "
-                         "the learning-parameter sweep, see docs/learning_sweep.md)")
-parser.add_argument("experiment_file", nargs="?", default=None, help="experiments: the experiment file (configs/experiments/*.yaml)")
+                         "the learning-parameter sweep, see docs/learning_sweep.md; calibrate: the sanction calibration, see "
+                         "docs/sanction_calibration_plan.md)")
+parser.add_argument("experiment_file", nargs="?", default=None,
+                    help="experiments: the experiment file (configs/experiments/*.yaml); calibrate: the spec (configs/calibration/*.yaml)")
+#the sanction calibration (src/sanction_calibration/cli.py); --list, --status, --retry-failed and --workers are shared
+calibration = parser.add_argument_group("calibrate", "python run.py calibrate <spec>: the sanction calibration")
+calibration.add_argument("--stage", type=int, choices=[1, 2, 3], default=None, help="The stage to run, list or show")
+calibration.add_argument("--compute", action="store_true", help="Compute both rules' f from the complete rollouts and write the artefact")
+calibration.add_argument("--lambda", dest="calibration_lambda", type=float, default=None, help="--compute: f at this lambda (default the spec's)")
 experiments = parser.add_argument_group("experiments")
 experiments.add_argument("--max-workers", type=int, default=1, help="Runs at once")
 experiments.add_argument("--list", action="store_true", help="Only print each run's command")
@@ -484,6 +491,13 @@ if args.run_folder is not None and args.option in ["train", "test"]:
 if args.option == "sweep":
     from src.sweep.engine.cli import main as run_sweep
     raise SystemExit(run_sweep(args))
+
+if args.option == "calibrate":
+    from src.sanction_calibration.cli import main as calibrate
+    if args.experiment_file is None:
+        raise SystemExit("calibrate: give the spec, e.g. python run.py calibrate configs/calibration/harvest.yaml --stage 1")
+    raise SystemExit(calibrate(args.experiment_file, stage=args.stage, list_runs=args.list, status=args.status, compute=args.compute,
+                               lam=args.calibration_lambda, workers=args.workers or 1, retry_failed=args.retry_failed))
 
 if args.option == "experiments":
     #every run of an experiment, each a run.py train or test command in a process of its own

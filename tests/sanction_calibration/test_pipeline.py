@@ -1,0 +1,129 @@
+"""
+The calibration pipeline (docs/sanction_calibration_plan.md §4): a spec is checked at once; each stage's runs are planned with their
+generated parts and commands; a stage waits for the one before (stage 3 for the artefact); and, end to end through run.py, a small harvest
+calibration trains its societies, rolls them out, computes both rules into an artefact, and trains a society with the calibrated
+sanction it gives.
+"""
+import json
+import os
+
+import numpy as np
+import pytest
+import yaml
+
+from src import training_config as tc
+from src.sanction_calibration import compute, launch, plan
+from src.sanction_calibration.spec import SpecError, load
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _spec(tmp_path, **changes):
+    config = tmp_path / "short.yaml"
+    tc.save(tc.load(os.path.join(tc.CONFIG_DIR, "harvest.yaml")).with_values({"max_training_episodes": 2}), str(config))
+    values = {"environment": "harvest", "name": "calibration_test", "training_config": str(config), "training_seeds": [1, 2],
+              "test_seed": 5000, "episodes": 2, "candidates": [1, 3], "setups": ["average", "maximin"], "lambda": 1.0,
+              "bootstrap": {"resamples": 200, "seed": 5001}, "output_root": str(tmp_path / "runs"),
+              "artefact": str(tmp_path / "calibration" / "harvest.json"), "scenario": {"days": 10}, "training_length": "config"}
+    values.update(changes)
+    path = tmp_path / "spec.yaml"
+    path.write_text(yaml.safe_dump(values))
+    return load(str(path))
+
+
+def test_the_harvest_spec_loads():
+    spec = load(os.path.join(REPO, "configs", "calibration", "harvest.yaml"))
+    assert spec.training_seeds == (1, 2, 3, 4, 5) and spec.test_seed == 5000 and spec.candidates == (1, 3, 10)
+    assert spec.folder.endswith(os.path.join("runs", "harvest", "harvest_calibration"))
+    assert spec.artefact.endswith(os.path.join("calibration", "harvest.json"))
+
+
+def test_every_problem_with_a_spec_is_named_at_once(tmp_path):
+    with pytest.raises(SpecError) as error:
+        _spec(tmp_path, environment="harvest", training_seeds=[201], test_seed=4000, episodes=1, candidates=[0], setups=["kantian"],
+              reference_setup="veto", training_length="forever", scenario={"weather": "rain"})
+    message = str(error.value)
+    for part in ["reserved for sweeps", "reserved for final", "episodes 1", "candidates [0]", "kantian", "reference_setup 'veto'",
+                 "training_length 'forever'", "['weather']"]:
+        assert part in message, part
+
+
+def test_the_stages_plan_their_runs(tmp_path):
+    spec = _spec(tmp_path)
+    first = plan.stage_runs(spec, 1)
+    assert [r.id for r in first] == ["train/selfish/seed_1", "rollouts/selfish/seed_1", "train/selfish/seed_2", "rollouts/selfish/seed_2",
+                                     "rollouts/random_by_type", "rollouts/random_uniform"]
+    random_by_type = first[4]
+    assert random_by_type.after == "train/selfish/seed_1" and "--test-epsilon" in random_by_type.command
+    assert random_by_type.command[random_by_type.command.index("--random-actions") + 1] == "by_type"
+    second = {r.id for r in plan.stage_runs(spec, 2)}
+    assert {"train/average_f1/seed_1", "train/average_f3/seed_2", "train/average_sanction_only/seed_1",
+            "rollouts/average_sanction_only/seed_2"} <= second
+    third = {r.id for r in plan.stage_runs(spec, 3)}
+    assert len(third) == 2 * 2 * 2 * 2 and "train/maximin_B/seed_2" in third
+    #every rollout that needs a training run is in that run's chain, and no run is in two
+    chains = launch.chains(first)
+    assert sorted(r.id for chain in chains for r in chain) == sorted(r.id for r in first)
+    assert [r.id for r in chains[0]] == ["train/selfish/seed_1", "rollouts/selfish/seed_1", "rollouts/random_by_type", "rollouts/random_uniform"]
+
+
+def test_existing_runs_are_reused_and_not_trained(tmp_path):
+    for name in ["baseline/seed_1", "baseline/seed_2", "average/seed_1", "average/seed_2"]:
+        os.makedirs(tmp_path / "final" / name)
+    spec = _spec(tmp_path, selfish_runs=str(tmp_path / "final" / "baseline"), f1_candidate_runs=str(tmp_path / "final"))
+    first = plan.stage_runs(spec, 1)
+    assert all(r.kind == "rollout" and r.after is None for r in first)
+    assert str(tmp_path / "final" / "baseline" / "seed_1") in first[0].command
+    second = plan.stage_runs(spec, 2)
+    assert not [r for r in second if r.id.startswith("train/average_f1/")]
+    assert str(tmp_path / "final" / "average" / "seed_2") in next(r for r in second if r.id == "rollouts/average_f1/seed_2").command
+
+
+def test_the_generated_parts_give_the_spec_config_and_each_sanction(tmp_path):
+    spec = _spec(tmp_path)
+    plan.write_parts(spec)
+    read = {name: tc.read_part(name.split("_")[0], os.path.join(spec.folder, path)) for name, (path, _) in plan.parts(spec).items()
+            if not name.endswith("_shared")}
+    assert tc.compose(read["learning"], read["rewards"], read["sanction_f3"]) == tc.load(spec.training_config).with_values({"sanction": 3.0})
+    assert read["learning_sanction_only"]["environment_reward_weight"] == 0.0 and read["sanction_sanction_only"] == {"sanction": 1.0}
+
+
+def test_a_stage_waits_for_the_one_before_and_stage_3_for_the_artefact(tmp_path):
+    spec = _spec(tmp_path)
+    assert plan.not_ready(spec, 1) is None
+    assert "stage 1 isn't complete" in plan.not_ready(spec, 2)
+    with pytest.raises(plan.PlanError, match="can't start"):
+        launch.run_stage(spec, 2)
+
+
+def test_a_harvest_calibration_end_to_end(tmp_path):
+    #after 2 training episodes a greedy society never forages, so no sanction fires and Rule A's f is inf (never_fires, refused for
+    #training); half-random trained societies give every rule something to measure
+    spec = _spec(tmp_path, epsilon=0.5)
+    for stage in (1, 2):
+        outcomes = launch.run_stage(spec, stage, workers=4, log=lambda line: None)
+        assert set(outcomes.values()) == {"complete"}, outcomes
+    content = compute.compute(spec)
+    assert content["rules"]["A"]["per_setup"].keys() == {"average", "maximin"}
+    shared_b = content["rules"]["B"]["shared"]
+    assert shared_b["reference_setup"] == "average" and set(shared_b["anchor_share"]) == {"f1", "f3", "sanction_only"}
+    assert content["seeds"]["paired_episodes"] is True and len(content["rollouts"]) == 2 + 2 + 3 * 2
+    assert content["scenario"]["days"] == 10
+    shared_a = content["rules"]["A"]["shared"]
+    assert np.isfinite(shared_a["f"]) and shared_a["f"] > 0 and not shared_a["flags"], shared_a
+    #a society trained with the shared Rule A sanction the artefact gives
+    part = tmp_path / "calibrated.yaml"
+    part.write_text(yaml.safe_dump({"mode": "calibrated", "artefact": spec.artefact, "rule": "A", "scope": "shared"}))
+    from tests.test_run_paths import run_py
+    folder = tmp_path / "calibrated_run"
+    run_py(tmp_path, ["train", "--yes", "--purpose", "calibration", "-s", "1", "--scenario", "basic", "--seasons", "n", "--num-agents", "4",
+                      "--days", "10", "--society-mix", "homogeneous", "--agent-type", "maximin", "--write-data", "y",
+                      "--learning", os.path.join(spec.folder, "parts", "learning.yaml"), "--rewards", os.path.join(spec.folder, "parts", "rewards.yaml"),
+                      "--sanction", str(part), "--run-folder", str(folder)])
+    with open(folder / "run.json") as file:
+        record = json.load(file)["configuration"]
+    assert record["training_config"]["sanction"] == pytest.approx(content["rules"]["A"]["shared"]["f"])
+    assert spec.artefact in record["run_config"]["training"]["hashes"]
+    #a rollout's observations are complete
+    with np.load(compute.observations(os.path.join(spec.folder, "rollouts", "selfish", "seed_1"))) as saved:
+        assert saved["episodes"].tolist() == [1, 2]
