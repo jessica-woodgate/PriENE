@@ -43,6 +43,13 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
    - `environment.yml` uses conda-forge, which has every pinned conda package for linux-aarch64 and Python 3.11.
    - pip installs the rest, which has aarch64 wheels too (`docs/code_review.md` D4).
    - An environment from the Mac, or any x86 one, won't run here: build it on Isambard 3.
+   - **When `environment.yml` changes a pip pin,** update `prenv` in place rather than rebuilding it: `pip install` the changed pins
+     (for TensorFlow 2.18.1, 8 Dec 2026: `pip install tensorflow==2.18.1 ml-dtypes==0.4.1 numpy==1.26.4`), then
+     `pip check`. Fruit Market's Melting Pot packages are installed `--no-deps`, so `pip check` always lists their undeclared
+     dependencies (`opencv-python`, `pygame-ce`); anything else is a problem. A sweep or experiment frozen before the change refuses to
+     run after it, since its manifest records the package versions: start it again from its freezing step (2.3 or 4.2).
+   - TensorFlow 2.16.2 leaked memory on every eager op, so training runs grew about 1 MB an episode and ran out of memory after about
+     4,000 episodes. `tests/test_tensorflow_memory.py` fails if the installed TensorFlow does.
 
 4. **For Fruit Market,** add Melting Pot, with `prenv` active (as step 3 leaves it; in a new shell, `conda activate prenv` first):
 
