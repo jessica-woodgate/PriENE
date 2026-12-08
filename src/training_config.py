@@ -177,13 +177,75 @@ def number_or_path(value):
             return value
     return value
 
+#a sanction part may say how its sanction is given (docs/sanction_calibration_plan.md §3.5): mode: fixed (its values, as a part without a
+#mode), or mode: calibrated, taking f from a calibration artefact (src/sanction_calibration/artefact.py) with these keys
+SANCTION_MODES = ("fixed", "calibrated")
+CALIBRATED_KEYS = {"mode": False, "artefact": True, "rule": True, "scope": True, "lambda": False, "allow_flagged": False}
+
+def _calibrated(values, source):
+    """A calibrated sanction part's training config values and its artefact's content"""
+    from src.sanction_calibration import artefact as art
+    unknown = sorted(set(values) - set(CALIBRATED_KEYS))
+    if "positive_sanction_only" in unknown:
+        raise TrainingConfigError(f"{source}: a calibrated sanction is two-sided, so positive_sanction_only can't be given with it")
+    if unknown:
+        raise TrainingConfigError(f"{source}: a calibrated sanction part gives only {sorted(CALIBRATED_KEYS)}, not {unknown}")
+    missing = [key for key, needed in CALIBRATED_KEYS.items() if needed and key not in values]
+    if missing:
+        raise TrainingConfigError(f"{source}: a calibrated sanction part needs {missing}")
+    try:
+        content = art.read(repo_path(values["artefact"]))
+        sanction = art.sanction_values(content, values["rule"], values["scope"], lam=values.get("lambda"),
+                                       allow_flagged=bool(values.get("allow_flagged", False)))
+    except art.ArtefactError as error:
+        raise TrainingConfigError(f"{source}: {error}") from None
+    return sanction, content
+
+def calibration_of(source):
+    """The artefact path and content a sanction part (a file or a number) takes its sanction from, or None if it isn't calibrated"""
+    if not isinstance(source, str):
+        return None
+    values = _read(repo_path(source))
+    if values.get("mode") != "calibrated":
+        return None
+    return values["artefact"], _calibrated(values, source)[1]
+
+def composed_sanction(path):
+    """The sanction part a composed config file names (None for any other config file)"""
+    values = _read(repo_path(path))
+    parts = values.get(COMPOSE)
+    return parts.get("sanction") if isinstance(parts, dict) else None
+
+def calibration_hash(config):
+    """What a calibration's f depends on besides the scenario: the hash of the learning and rewards parts it was calibrated with"""
+    from src.sanction_calibration.artefact import digest
+    learning, rewards, _ = split(config)
+    return digest({"learning": learning, "rewards": rewards})
+
+def check_calibrated(config, content, source):
+    """A config whose sanction a calibration gave (its artefact's content): its learning and rewards parts must be the calibration's, and
+    its sanction two-sided"""
+    if config.positive_sanction_only:
+        raise TrainingConfigError(f"{source}: a calibrated sanction is two-sided, so it can't be trained with positive_sanction_only: true")
+    found = calibration_hash(config)
+    if found != content["config_hash"]:
+        raise TrainingConfigError(f"{source}: the artefact was calibrated with learning and rewards parts of hash {content['config_hash'][:12]}..., "
+                                  f"but this run's hash {found[:12]}... (f depends on the environment's reward, so recalibrate)")
+
 def read_part(part, source):
-    """One part of a training config, from a file holding only that part's parameters (or, for the sanction, a number)"""
+    """One part of a training config, from a file holding only that part's parameters (or, for the sanction, a number, or a file saying
+    how it is given: mode fixed or calibrated)"""
     if part == "sanction" and isinstance(source, (int, float)) and not isinstance(source, bool):
         return {"sanction": source}
     if not isinstance(source, str):
         raise TrainingConfigError(f"the {part} part must be a file" + (" or a number" if part == "sanction" else "") + f", not {source!r}")
     values = _read(repo_path(source))
+    if part == "sanction" and "mode" in values:
+        if values["mode"] not in SANCTION_MODES:
+            raise TrainingConfigError(f"{source}: mode {values['mode']!r} isn't one of {list(SANCTION_MODES)}")
+        if values["mode"] == "calibrated":
+            return _calibrated(values, source)[0]
+        values = {name: value for name, value in values.items() if name != "mode"}
     check_parameter_names(values)
     others = [name for name in values if name not in PARTS[part]]
     if others:
@@ -230,7 +292,11 @@ def load(path):
                                       f"<file or number>}} (learning at least)")
         try:
             read = {part: read_part(part, source) for part, source in parts.items()}
-            return compose(read["learning"], read.get("rewards"), read.get("sanction"))
+            config = compose(read["learning"], read.get("rewards"), read.get("sanction"))
+            calibration = calibration_of(parts.get("sanction"))
+            if calibration is not None:
+                check_calibrated(config, calibration[1], parts["sanction"])
+            return config
         except TrainingConfigError as error:
             raise TrainingConfigError(f"{path}: {error}") from None
     check_parameter_names(values)

@@ -18,7 +18,8 @@ def content(**changes):
     per_setup = {s: _entry(0.1 * (i + 1)) for i, s in enumerate(SETUPS)}
     rules = {rule: {"per_setup": dict(per_setup), "others_only": dict(per_setup),
                     "shared": dict(per_setup["average"], reference_setup="average")} for rule in artefact.RULES}
-    values = {"environment": "harvest", "config_hash": "c" * 64, "scenario": "basic", "scenario_hash": artefact.scenario_hash({"days": 200}),
+    values = {"environment": "harvest", "config_hash": "c" * 64, "scenario": {"scenario": "basic", "days": 200},
+              "scenario_hash": artefact.scenario_hash({"scenario": "basic", "days": 200}),
               "lambda": 0.5, "rules": rules, "societies": {}, "seeds": {"training": [1, 2], "test": 5000}, "code": {"commit": "abc"}}
     values.update(changes)
     return values

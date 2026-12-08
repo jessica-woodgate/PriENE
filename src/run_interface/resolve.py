@@ -355,11 +355,44 @@ def _training_config(r, mode, values):
     except (tc.TrainingConfigError, OSError, ValueError) as error:
         r.problems.append(f"training config: {error}")
         return
+    if config is not None:
+        _calibrated_sanction(r, mode, values, config, tc.number_or_path(parts["sanction"]) if not path else tc.composed_sanction(_repo(path)))
     if mode == "test" and config is not None:
         recorded = (values.get("_checkpoint_settings") or {}).get("training_config")
         trained_with = tc.TrainingConfig(**recorded) if recorded is not None else tc.DEFAULT
         if values.get("_checkpoint_settings") is not None and config != trained_with:
             r.problems.append("the training config given isn't the one the checkpoint was trained with (its settings.json)")
+
+
+def _calibrated_sanction(r, mode, values, config, sanction):
+    """
+    A sanction a calibration gave (docs/sanction_calibration_plan.md §3.5): the learning and rewards parts must be the ones it was
+    calibrated with; a training run must be in the scenario it was calibrated in (a test runs its checkpoint in any scenario); and the
+    artefact's hash is recorded with the training config's files
+    """
+    from src import training_config as tc
+    from src.sanction_calibration import artefact
+    try:
+        calibration = tc.calibration_of(sanction)
+    except (tc.TrainingConfigError, OSError) as error:
+        r.problems.append(f"training config: {error}")
+        return
+    if calibration is None:
+        return
+    path, content = calibration
+    try:
+        tc.check_calibrated(config, content, sanction)
+    except tc.TrainingConfigError as error:
+        r.problems.append(f"training config: {error}")
+    recorded = content["scenario"]
+    if not isinstance(recorded, dict) or artefact.scenario_hash(recorded) != content["scenario_hash"]:
+        r.problems.append(f"training config: {path}'s scenario doesn't match its scenario_hash (the artefact was changed by hand)")
+    elif mode == "train":
+        differ = [f"{name} {values.get(name)!r} (calibrated with {value!r})" for name, value in sorted(recorded.items())
+                  if values.get(name) != value]
+        if differ:
+            r.problems.append(f"training config: {path} was calibrated in another scenario: " + ", ".join(differ))
+    values["_hashes"] = {**values.get("_hashes", {}), path: _hash(_repo(path))}
 
 
 def read_run_file(path):
