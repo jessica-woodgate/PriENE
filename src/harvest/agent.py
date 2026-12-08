@@ -155,6 +155,12 @@ class HarvestAgent(LearningAgent):
             self.current_sanction = float(np.sum(sanction))
             reward_vector = reward_vector + sanction
         done, reward_vector = self._update_attributes(reward_vector)
+        weight = self.model.training_config.environment_reward_weight
+        if weight != 1.0:
+            #the environment's reward (the action's, and death's or survival's) weighted, the sanction not (docs/sanction_calibration_plan.md;
+            #0 trains a sanction-only society); left alone at 1.0 so every existing run's rewards are unchanged
+            reward_vector = reward_vector.astype(float)
+            reward_vector[0] *= weight
         if self.track_norms:
             self._update_norms(antecedent, observation, action, np.sum(reward_vector).item())
         return reward_vector, next_state, done
@@ -334,7 +340,7 @@ class HarvestAgent(LearningAgent):
 
     def _ethics_rewards(self):
         #the baseline's, with the training config's ethics rewards in their place, and the sanction the ethics module gives
-        return self.model.training_config.harvest_rewards(ethics=True)
+        return self.model.training_config.harvest_rewards(ethics=True, agent_type=self.agent_type)
 
     # ── Norms ───────────────────────────────────────────────────
 

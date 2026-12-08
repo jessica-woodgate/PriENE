@@ -35,7 +35,7 @@ class FruitMarketAgent(LearningAgent):
         if self.track_norms:
             self.norms_module = self._build_norms_module()
         if agent_type != "baseline":
-            self.ethics_module = EthicsModule(model.training_config.sanction, agent_type)
+            self.ethics_module = EthicsModule(model.training_config.sanction_for(agent_type), agent_type)
         self.reset()
 
     def reset(self):
@@ -69,7 +69,11 @@ class FruitMarketAgent(LearningAgent):
         self.current_env_reward = env_reward
         self.current_sanction = sanction
         self.current_label = label
-        self.current_reward = env_reward + (0 if sanction is None else sanction)
+        #the training config's environment_reward_weight weights the substrate's reward, not the sanction (0 trains a sanction-only
+        #society); current_env_reward stays the substrate's own
+        weight = self.model.training_config.environment_reward_weight
+        weighted = env_reward if weight == 1.0 else weight * env_reward
+        self.current_reward = weighted + (0 if sanction is None else sanction)
         if self.training:
             self.decision_module.learn(self.current_observation, self.current_action, self.current_reward, next_observation, False, self.model.episode)
         self.total_episode_reward += self.current_reward

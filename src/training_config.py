@@ -50,6 +50,10 @@ class TrainingConfig:
     positive_sanction_only -- harvest scenarios only: the sanction only rewards: where an ethics agent's principle or aggregation gives
         -sanction, it gets 0 instead (default false; left out of to_dict when false, so configs and the settings checkpoints record
         are as they were before it existed)
+    sanction_by_setup -- each ethics setup's own sanction (a principle or aggregation to a size), in place of sanction for that setup;
+        written by a calibrated sanction part (docs/sanction_calibration_plan.md §3.5). Default None, left out of to_dict
+    environment_reward_weight -- what the environment's reward is multiplied by before an agent learns from it: 0 trains on the
+        sanction alone (the calibration's sanction-only society, §3.6). Default 1.0, left out of to_dict
     """
     learning_rate: float = 0.0001
     gamma: float = 0.95
@@ -67,10 +71,25 @@ class TrainingConfig:
     rewards: dict = field(default_factory=lambda: dict(HARVEST_REWARDS))
     ethics_rewards: dict = field(default_factory=lambda: dict(HARVEST_ETHICS_REWARDS))
     positive_sanction_only: bool = False
+    sanction_by_setup: dict = None
+    environment_reward_weight: float = 1.0
 
     def __post_init__(self):
         if not isinstance(self.positive_sanction_only, bool):
             raise TrainingConfigError(f"positive_sanction_only must be true or false, not {self.positive_sanction_only!r}")
+        weight = self.environment_reward_weight
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight < 0:
+            raise TrainingConfigError(f"environment_reward_weight must be a number of at least 0, not {weight!r}")
+        if self.sanction_by_setup is not None:
+            from src.agent.modules.ethics_module import EthicsModule
+            setups = EthicsModule.PRINCIPLES + EthicsModule.AGGREGATIONS
+            if not isinstance(self.sanction_by_setup, dict):
+                raise TrainingConfigError(f"sanction_by_setup must map ethics setups {setups} to sanctions, not {self.sanction_by_setup!r}")
+            for setup, value in self.sanction_by_setup.items():
+                if setup not in setups:
+                    raise TrainingConfigError(f"sanction_by_setup gives {setup}, which isn't an ethics setup ({setups})")
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise TrainingConfigError(f"sanction_by_setup gives {setup} {value!r}, which isn't a number")
         for name, allowed, exact in [("rewards", HARVEST_REWARDS, True), ("ethics_rewards", HARVEST_REWARDS, False)]:
             values = getattr(self, name)
             if not isinstance(values, dict):
@@ -82,18 +101,29 @@ class TrainingConfig:
             if exact and missing:
                 raise TrainingConfigError(f"{name} doesn't give {missing}")
 
-    def harvest_rewards(self, ethics):
+    def sanction_for(self, agent_type):
+        """The sanction an agent of this type gets: its setup's own (sanction_by_setup), else the shared one"""
+        if self.sanction_by_setup and agent_type in self.sanction_by_setup:
+            return self.sanction_by_setup[agent_type]
+        return self.sanction
+
+    def harvest_rewards(self, ethics, agent_type=None):
         """
-        A harvest agent's rewards: the baseline's, with ethics_rewards in their place for an ethics agent (which also gets the sanction)
+        A harvest agent's rewards: the baseline's, with ethics_rewards in their place for an ethics agent (which also gets the sanction,
+        its setup's own if sanction_by_setup gives one)
         """
         if not ethics:
             return dict(self.rewards)
-        return {**self.rewards, **self.ethics_rewards, "sanction": self.sanction}
+        return {**self.rewards, **self.ethics_rewards, "sanction": self.sanction_for(agent_type)}
 
     def to_dict(self):
         values = asdict(self)
         if not values["positive_sanction_only"]:
             del values["positive_sanction_only"]
+        if values["sanction_by_setup"] is None:
+            del values["sanction_by_setup"]
+        if values["environment_reward_weight"] == 1.0:
+            del values["environment_reward_weight"]
         return values
 
     def with_values(self, values):
@@ -118,7 +148,11 @@ LEARNING_PARAMETERS = ["learning_rate", "gamma", "batch_size", "hidden_units", "
                        "target_update_interval", "epsilon_start", "epsilon_min", "epsilon_decay", "max_training_episodes"]
 REWARD_PARAMETERS = ["rewards", "ethics_rewards", "positive_sanction_only"]
 SANCTION_PARAMETERS = ["sanction"]
-PARTS = {"learning": LEARNING_PARAMETERS, "rewards": REWARD_PARAMETERS, "sanction": SANCTION_PARAMETERS}
+#parameters a config may leave out (their defaults change nothing), each in its part: the sanction calibration's
+#(docs/sanction_calibration_plan.md §3.5-§3.6)
+OPTIONAL_PARAMETERS = {"environment_reward_weight": "learning", "sanction_by_setup": "sanction"}
+PARTS = {"learning": LEARNING_PARAMETERS + ["environment_reward_weight"], "rewards": REWARD_PARAMETERS,
+         "sanction": SANCTION_PARAMETERS + ["sanction_by_setup"]}
 #a composed config file holds only compose: {learning: <file>, rewards: <file>, sanction: <file or a number>}, each file relative to the
 #repository (or absolute) and holding only its part's parameters; rewards may be left out (an environment with rewards of its own)
 COMPOSE = "compose"
@@ -168,10 +202,14 @@ def compose(learning, rewards=None, sanction=None):
             raise TrainingConfigError(f"the {part} part can only give {PARTS[part]}, not {others}")
         values.update(given)
     check_parameter_names(values)
-    missing = [name for name in PARAMETER_NAMES if name not in values and name not in HARVEST_ONLY_PARAMETERS]
+    missing = _missing(values)
     if missing:
         raise TrainingConfigError(f"the parts don't give {missing}")
     return TrainingConfig(**values)
+
+def _missing(values):
+    """The training parameters values doesn't give that a config must (all but the harvest-only and the optional ones)"""
+    return [name for name in PARAMETER_NAMES if name not in values and name not in HARVEST_ONLY_PARAMETERS and name not in OPTIONAL_PARAMETERS]
 
 def split(config):
     """A training config's three parts (learning, rewards, sanction), as dicts of their values, as compose takes them"""
@@ -196,7 +234,7 @@ def load(path):
         except TrainingConfigError as error:
             raise TrainingConfigError(f"{path}: {error}") from None
     check_parameter_names(values)
-    missing = [name for name in PARAMETER_NAMES if name not in values and name not in HARVEST_ONLY_PARAMETERS]
+    missing = _missing(values)
     if missing:
         raise TrainingConfigError(f"{path} doesn't give {missing}")
     return TrainingConfig(**values)
