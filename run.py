@@ -431,6 +431,13 @@ described.add_argument("--purpose", default=None, help="What the run is for (con
 described.add_argument("--learning", default=None, help="The training config's learning part (with --rewards and --sanction)")
 described.add_argument("--rewards", default=None, help="The training config's rewards part")
 described.add_argument("--sanction", default=None, help="The training config's sanction part: a file or a number")
+#a sanction calibration's test runs (docs/sanction_calibration_plan.md §3.4)
+described.add_argument("--test-epsilon", type=float, default=None, help="Test: agents act epsilon-greedily with this epsilon (1: a random society)")
+described.add_argument("--random-actions", choices=["uniform", "by_type"], default=None,
+                       help="Test: how a random action is drawn: any allowed action, or an action type and then an action of it")
+described.add_argument("--observe-sanctions", choices=["y", "n"], default=None,
+                       help="Test: record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)")
+described.add_argument("--agent-report", choices=["y", "n"], default=None, help="Fruit Market test: write the agent report (default y)")
 #each prompt's answer (see PROMPT_FLAGS); a prompt whose flag isn't given is asked
 answers = parser.add_argument_group("answers", "Each answers a prompt, which is then not asked")
 answers.add_argument("--scenario")
@@ -549,9 +556,11 @@ def described_run(mode):
         print(interactive.summary(resolution))
     execute(resolution.config)
 
-#--learning, --rewards, --sanction and --purpose exist only in the described flow: a run given them goes there, not to the prompts
+#--learning, --rewards, --sanction, --purpose and the test options exist only in the described flow: a run given them goes there, not to
+#the prompts
 if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run or args.learning or args.rewards
-                                         or args.sanction is not None or args.purpose):
+                                         or args.sanction is not None or args.purpose or args.test_epsilon is not None
+                                         or args.random_actions or args.observe_sanctions or args.agent_report):
     described_run(args.option)
     raise SystemExit(0)
 

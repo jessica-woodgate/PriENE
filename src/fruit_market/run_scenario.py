@@ -43,4 +43,4 @@ class FruitMarket(Scenario):
         return FruitMarketModel(m["society_mix"], s["num_agents"], m["agent_type"], m["max_episodes"], s["max_days"], m["training"],
                                 m["checkpoint_path"], m["write_data"], m["track_norms"], m["file_string"], m["seed"], m["norms_module_type"],
                                 m["start_episode"], s["grappling"], s["well_being"], s["sanction"], s["observation"],
-                                training_config=m["training_config"])
+                                training_config=m["training_config"], write_agent_report=m.get("write_agent_report", True))

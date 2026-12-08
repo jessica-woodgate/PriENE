@@ -18,7 +18,7 @@ import yaml
 
 from . import scenarios, seeds
 from .config import (CheckpointRef, EpisodeConfig, FolderConfig, OutputConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig,
-                     TrainingConfigRef, TrainingOptions, DEFAULT_SEED, DEFAULT_TEST_SEED)
+                     TestOptions, TrainingConfigRef, TrainingOptions, DEFAULT_SEED, DEFAULT_TEST_SEED)
 from .scenarios.fields import Field
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -76,6 +76,15 @@ RUN_FIELDS = [
     Field("continue_run", "bool", None, modes=("train",), part="training_options",
           help="continue a stopped training run whose checkpoint is outside a run folder"),
     Field("num_threads", "int", None, minimum=1, part="threads", help="TensorFlow's threads, so runs can share a machine"),
+    #a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4)
+    Field("test_epsilon", "float", 0.0, minimum=0.0, maximum=1.0, modes=("test",), part="test_options",
+          help="agents act epsilon-greedily with this epsilon (1: a random society)"),
+    Field("random_actions", "str", "uniform", choices=("uniform", "by_type"), modes=("test",), part="test_options",
+          help="how a random action is drawn: any allowed action, or an action type and then an action of it"),
+    Field("observe_sanctions", "bool", False, modes=("test",), part="test_options",
+          help="record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)"),
+    Field("agent_report", "bool", True, modes=("test",), part="test_options", applies=lambda v: v.get("scenario") == "fruit_market",
+          help="Fruit Market: write the agent report (fm_agent_reports_*.csv)"),
 ]
 RUN_FIELD_NAMES = {f.name for f in RUN_FIELDS}
 #old flags' names, still accepted, and the new field each stands for
@@ -409,7 +418,7 @@ def build(mode, values):
     scenario = scenarios.get(values["scenario"])
     own = {f.name: f for f in scenario.fields}
     parts = {"scenario": {}, "society": {}, "seeds": {}, "episodes": {}, "training": {}, "checkpoint": {}, "outputs": {}, "folder": {},
-             "training_options": {}}
+             "training_options": {}, "test_options": {}}
     threads = None
     for name, value in values.items():
         if name.startswith("_") or value is None:
@@ -429,5 +438,8 @@ def build(mode, values):
     built = {name: kind(**parts[name]) for name, kind in kinds.items()}
     if values.get("_hashes"):
         built["training"] = TrainingConfigRef(**{**parts["training"], "hashes": values["_hashes"]})
+    #only when some option isn't its default, so every other run's RunConfig (and run.json) is as before
+    test_options = TestOptions(**parts["test_options"])
     return RunConfig(mode=mode, scenario=ScenarioConfig(scenario.name, parts["scenario"]), checkpoint=(CheckpointRef(**parts["checkpoint"])
-                     if parts["checkpoint"] else None), threads=threads, **built)
+                     if parts["checkpoint"] else None), threads=threads, test_options=None if test_options == TestOptions() else test_options,
+                     **built)

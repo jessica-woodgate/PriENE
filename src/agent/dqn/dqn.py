@@ -41,6 +41,9 @@ class DQN:
         self.exploration_rng = exploration_rng if exploration_rng is not None else np.random.default_rng()
         self.replay_rng = replay_rng if replay_rng is not None else np.random.default_rng()
         self.action_mask = None if action_mask is None else np.asarray(action_mask, dtype=bool)
+        #action types (lists of action indices) a random action is drawn by: a type, then an action of it (a sanction calibration's
+        #random society, docs/sanction_calibration_plan.md §2.5); None: any action, as always
+        self.action_groups = None
         self.compiled = compiled
         self._compiled_steps = {}
         self._compiled_predict = None
@@ -176,6 +179,8 @@ class DQN:
         if self.action_mask is not None:
             return self._choose_allowed_action(observation, epsilon)
         if self.exploration_rng.uniform(0,1) < epsilon:
+            if self.action_groups is not None:
+                return self._random_by_type()
             a = self.actions[self.exploration_rng.integers(len(self.actions))]
             action = self.actions.index(a)
         else:
@@ -185,8 +190,17 @@ class DQN:
 
     def _choose_allowed_action(self, observation, epsilon):
         if self.exploration_rng.uniform(0,1) < epsilon:
+            if self.action_groups is not None:
+                return self._random_by_type()
             return int(self.exploration_rng.choice(np.flatnonzero(self.action_mask)))
         return int(np.argmax(self._masked(self.predict(np.atleast_2d(observation)))))
+
+    def _random_by_type(self):
+        """A random action by type: a type among those with an allowed action, then an allowed action of it, each uniformly"""
+        allowed = np.ones(self.n_actions, dtype=bool) if self.action_mask is None else self.action_mask
+        groups = [g for g in ([i for i in group if allowed[i]] for group in self.action_groups) if g]
+        group = groups[self.exploration_rng.integers(len(groups))]
+        return int(group[self.exploration_rng.integers(len(group))])
 
     def _masked(self, action_values):
         """

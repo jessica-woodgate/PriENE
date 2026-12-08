@@ -102,6 +102,20 @@ class TrainingOptions:
 
 
 @dataclass(frozen=True)
+class TestOptions:
+    """A test run's agents and outputs for a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4); a run at these
+    defaults has none (RunConfig.test_options None), so its RunConfig and run.json are as before"""
+    #agents act epsilon-greedily with this epsilon (1: a random society)
+    test_epsilon: float = 0.0
+    #how a random action is drawn: uniform (any allowed action) or by_type (an action type, then an action of it)
+    random_actions: str = "uniform"
+    #record every agent-step's unit sanctions (src/sanction_calibration/observer.py) in reports/sanction_observations_<file string>.npz
+    observe_sanctions: bool = False
+    #Fruit Market: write the agent report (fm_agent_reports_*.csv)
+    agent_report: bool = True
+
+
+@dataclass(frozen=True)
 class RunConfig:
     mode: str = "train"
     scenario: ScenarioConfig = field(default_factory=ScenarioConfig)
@@ -114,6 +128,7 @@ class RunConfig:
     folder: FolderConfig = field(default_factory=FolderConfig)
     training_options: TrainingOptions = field(default_factory=TrainingOptions)
     threads: int = None
+    test_options: TestOptions = None
 
     def to_dict(self):
         """The YAML form: every part as a mapping (None parts left out)"""
@@ -146,4 +161,4 @@ class RunConfig:
 
 PART_TYPES = {"scenario": ScenarioConfig, "society": SocietyConfig, "seeds": SeedConfig, "episodes": EpisodeConfig,
               "training": TrainingConfigRef, "checkpoint": CheckpointRef, "outputs": OutputConfig, "folder": FolderConfig,
-              "training_options": TrainingOptions}
+              "training_options": TrainingOptions, "test_options": TestOptions}

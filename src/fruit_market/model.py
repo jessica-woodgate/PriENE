@@ -47,7 +47,7 @@ class FruitMarketModel(SocietyModel):
 
     def __init__(self, society_mix, num_agents, agent_type, max_episodes, max_days, training, checkpoint_path, write_data, track_norms,
                  filepath="", seed=None, norms_module_type="rule_based", start_episode=1, grappling=True, well_being_mode="need",
-                 sanction_mode="attributed", observation_mode="global", backend=None, training_config=None):
+                 sanction_mode="attributed", observation_mode="global", backend=None, training_config=None, write_agent_report=True):
         super().__init__()
         #the learning parameters and ethics sanction (src/training_config.py); None uses configs/training/fruit_market.yaml
         if training_config is None:
@@ -77,6 +77,8 @@ class FruitMarketModel(SocietyModel):
         self.episode = start_episode
         self.training = training
         self.write_data = write_data
+        #a test run's agent report (fm_agent_reports_*.csv): its episode report is written whether or not (run.py's --agent-report)
+        self.write_agent_report = write_agent_report
         self.track_norms = track_norms
         #a sanction calibration's observer (src/sanction_calibration/observer.py), attached by run.py's --observe-sanctions; None: off
         self.sanction_observer = None
@@ -265,7 +267,7 @@ class FruitMarketModel(SocietyModel):
             agent.finish_episode()
         if collect_data:
             self._collect_model_episode_data()
-            if self.write_data and not self.training:
+            if self._writes_agent_report():
                 pd.DataFrame(self.agent_rows, columns=self.AGENT_REPORT_FIELDS).to_csv(self._agent_report_path(), header=None, mode="a", index=False)
         self.episode += 1
         self._start_episode()
@@ -302,6 +304,9 @@ class FruitMarketModel(SocietyModel):
 
     # ── reports ─────────────────────────────────────────────────
 
+    def _writes_agent_report(self):
+        return self.write_data and not self.training and self.write_agent_report
+
     def _agent_report_path(self):
         return results_dir()+"fm_agent_reports_"+self.filepath+".csv"
 
@@ -311,7 +316,7 @@ class FruitMarketModel(SocietyModel):
     def _init_reporters(self):
         import os
         os.makedirs(results_dir(), exist_ok=True)
-        if self.write_data and not self.training:
+        if self._writes_agent_report():
             if exists(self._agent_report_path()):
                 raise FileExistsException(self._agent_report_path())
             pd.DataFrame(columns=self.AGENT_REPORT_FIELDS).to_csv(self._agent_report_path(), index=False)
@@ -352,7 +357,7 @@ class FruitMarketModel(SocietyModel):
         totals["sanction"] += agent.current_sanction or 0
         self.episode_totals["actions"][action] += 1
         self.episode_totals["abs_sanction"] += abs(agent.current_sanction or 0)
-        if not (self.write_data and not self.training):
+        if not (self._writes_agent_report()):
             return
         other_mode = "preference" if self.well_being_mode == "need" else "need"
         own, other = fm.FRUITS.index(q.own_fruit), fm.FRUITS.index(q.other_fruit)

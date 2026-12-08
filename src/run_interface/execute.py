@@ -302,6 +302,38 @@ def continued_episodes(checkpoint_path, agent_types, society_mix, file_strings, 
 
 # --- the run ---
 
+def apply_test_options(config, model_inst):
+    """
+    A test run's test options (RunConfig.test_options; docs/sanction_calibration_plan.md §3.4) on a model just built: every agent's
+    epsilon, random actions drawn by type (the scenario's action types, src/sanction_calibration/environments/), and the sanction
+    observer, attached to the model's hook. Returns the observer (None: not observing)
+    """
+    options = config.test_options
+    if options is None or config.mode != "test":
+        return None
+    from src.sanction_calibration import environments
+    adapter = environments.for_scenario(config.scenario.name)
+    agents = [a for a in model_inst.schedule.agents if a.agent_type != "berry"]
+    groups = list(adapter.action_types(len(agents)).values()) if options.random_actions == "by_type" else None
+    for agent in agents:
+        #a test run's agents never learn, so their epsilon stays this
+        agent.decision_module.epsilon = float(options.test_epsilon)
+        agent.decision_module.q_network.action_groups = groups
+    model_inst.epsilon = float(options.test_epsilon)
+    if not options.observe_sanctions:
+        return None
+    from src.sanction_calibration.observer import SanctionObserver
+    observer = SanctionObserver(len(agents), harmful=adapter.harmful)
+    adapter.attach_observer(model_inst, observer)
+    return observer
+
+
+def save_observations(observer, file_string, stop):
+    """The observer's record of a run that finished (a stopped run's is left unwritten)"""
+    if observer is not None and not stop.requested:
+        observer.save(results_dir()+"sanction_observations_"+file_string+".npz")
+
+
 def build_and_run(config, scenario, m, stop):
     """Build one agent type's model through the registry and run it (run.py's create_and_run_model)"""
     training = m["training"]
@@ -315,6 +347,7 @@ def build_and_run(config, scenario, m, stop):
         m["checkpoint_path"] = loading_checkpoint_path(m["checkpoint_path"], m["society_mix"], agent_type)
     model_inst = scenario.build_model(m)
     model_inst.checkpoint_every = config.training_options.checkpoint_every
+    observer = apply_test_options(config, model_inst)
     if m["start_episode"] > 1:
         model_inst.reseed_for_continuing()
         print(f"Continuing {agent_type}'s training from episode {m['start_episode']}")
@@ -329,6 +362,7 @@ def build_and_run(config, scenario, m, stop):
                                          results_dir()+CONVERGENCE_PREFIX+m["file_string"]+".json", model_inst.min_epsilon,
                                          max_episodes=config.training_options.convergence_max_episodes)
     run_simulation(model_inst, m["render"], m["wandb_project"], convergence, stop)
+    save_observations(observer, m["file_string"], stop)
     if stop.requested:
         raise RunStopped(signal.Signals(stop.requested[0]).name)
 
@@ -405,18 +439,21 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         for this_type in agent_types:
             start_episode = start_episodes.get(this_type, 1)
             path = (society_checkpoint_path(checkpoint_path, mix, this_type) if training else loading_checkpoint_path(checkpoint_path, mix, this_type))
+            file_string = naming.fruit_market_file_string(training, settings, mix, this_type)
             model_inst = scenario.build_model({"settings": settings, "society_mix": mix, "agent_type": this_type, "max_episodes": max_episodes,
                                                "training": training, "checkpoint_path": path, "write_data": config.outputs.write_data,
                                                "track_norms": track_norms, "seed": run_seed, "norms_module_type": norms_module_type,
-                                               "start_episode": start_episode, "training_config": training_config,
-                                               "file_string": naming.fruit_market_file_string(training, settings, mix, this_type)})
+                                               "start_episode": start_episode, "training_config": training_config, "file_string": file_string,
+                                               "write_agent_report": config.test_options.agent_report if config.test_options else True})
             model_inst.checkpoint_every = config.training_options.checkpoint_every
+            observer = apply_test_options(config, model_inst)
             if start_episode > 1:
                 model_inst.reseed_for_continuing()
                 print(f"Continuing {this_type}'s training from episode {start_episode}")
             if training and mix != "homogeneous":
                 record_agent_types(path, model_inst.get_living_agents())
             run_simulation(model_inst, False, config.outputs.wandb_project, None, stop)
+            save_observations(observer, file_string, stop)
             model_inst.backend.close()
             if stop.requested:
                 raise RunStopped(signal.Signals(stop.requested[0]).name)
