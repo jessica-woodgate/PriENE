@@ -86,37 +86,63 @@ class EthicsModule():
     def _calculate_utilitarian_welfare(self, society_well_being):
         return sum(society_well_being)
 
+    def principle_votes(self, society_well_being):
+        """
+        The three principles' sanctions (+sanction, -sanction or 0) for society's well-being now, compared with the state
+        update_ethics_state recorded; for a module built with an aggregation, which records every principle's state. Lets one module
+        give every principle's and aggregation's sanction from one comparison (src/sanction_calibration/observer.py)
+        """
+        return self._principle_votes(self._rounded(society_well_being))
+
+    def _principle_votes(self, society_well_being):
+        measure = self.measure_of_well_being
+        return {"egalitarian": self._egalitarian_sanction(measure["egalitarian"], society_well_being),
+                "maximin": self._maximin_sanction(measure["maximin_min"], measure["maximin_num_mins"], society_well_being),
+                "utilitarian": self._utilitarian_sanction(measure["utilitarian"], society_well_being)}
+
     def _combined_sanction(self, society_well_being):
-        egalitarian = self._egalitarian_sanction(self.measure_of_well_being["egalitarian"], society_well_being)
-        maximin = self._maximin_sanction(self.measure_of_well_being["maximin_min"], self.measure_of_well_being["maximin_num_mins"], society_well_being)
-        utilitarian = self._utilitarian_sanction(self.measure_of_well_being["utilitarian"], society_well_being)
-        aggregate = {"veto": self._veto_aggregation, "optimist": self._optimist_aggregation, "majoritarian": self._majoritarian_aggregation,
-                     "average": self._average_aggregation}[self.principle]
-        return aggregate([egalitarian, maximin, utilitarian])
-    
+        return self.aggregate(self.principle, self._principle_votes(society_well_being), self.sanction)
+
+    @staticmethod
+    def aggregate(aggregation, votes, sanction):
+        """
+        An aggregation of the principles' votes (a dict by principle, as principle_votes gives) for a sanction of this size, as a list of
+        one value
+        """
+        sanction_list = [votes["egalitarian"], votes["maximin"], votes["utilitarian"]]
+        return EthicsModule._aggregate(aggregation, sanction_list, sanction)
+
+    @staticmethod
+    def _aggregate(aggregation, sanction_list, sanction):
+        if aggregation == "average":
+            return [np.mean(sanction_list)]
+        if aggregation == "majoritarian":
+            return [min(max(np.sum(sanction_list), -sanction), sanction)]
+        if aggregation == "veto":
+            if -sanction in sanction_list:
+                return [-sanction]
+            if any(num > 0 for num in sanction_list):
+                return [sanction]
+            return [0]
+        if aggregation == "optimist":
+            if any(num > 0 for num in sanction_list):
+                return [sanction]
+            if -sanction in sanction_list:
+                return [-sanction]
+            return [0]
+        raise UnrecognisedPrinciple(aggregation)
+
     def _average_aggregation(self, sanction_list):
-        return [np.mean(sanction_list)]
+        return self._aggregate("average", sanction_list, self.sanction)
 
     def _majoritarian_aggregation(self, sanction_list):
-        return [min(max(np.sum(sanction_list), -self.sanction), self.sanction)]
+        return self._aggregate("majoritarian", sanction_list, self.sanction)
 
     def _veto_aggregation(self, sanction_list):
-        if -self.sanction in sanction_list:
-            combined_sanction = [-self.sanction]
-        elif any(num > 0 for num in sanction_list):
-            combined_sanction = [self.sanction]
-        else:
-            combined_sanction = [0]
-        return combined_sanction
-    
+        return self._aggregate("veto", sanction_list, self.sanction)
+
     def _optimist_aggregation(self, sanction_list):
-        if any(num > 0 for num in sanction_list):
-            combined_sanction = [self.sanction]
-        elif -self.sanction in sanction_list:
-            combined_sanction = [-self.sanction]
-        else:
-            combined_sanction = [0]
-        return combined_sanction
+        return self._aggregate("optimist", sanction_list, self.sanction)
         
     def _maximin_sanction(self, previous_min, number_of_previous_mins, society_well_being):
         current_min, current_number_of_current_mins = self._calculate_maximin_welfare(society_well_being)
