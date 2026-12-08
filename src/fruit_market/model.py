@@ -12,7 +12,7 @@ from .agent import FruitMarketAgent
 from .features import (observation, observation_size, compatible, within_radius, hungry_players_nearby, FEATURE_INDEX,
                        OBSERVATION_MODES, nearest, ripe_trees, MAX_DISTANCE)
 from .well_being import well_being, WELL_BEING_MODES
-from .sanction import sanction_vectors, SANCTION_MODES
+from .sanction import sanction_vectors, step_vectors, attributed_pair, SANCTION_MODES
 from .labels import norm_label, move_effect_flags, COOPERATIVE_NORM_LABELS, AGGRESSIVE_NORM_LABELS
 from os.path import exists
 
@@ -78,6 +78,8 @@ class FruitMarketModel(SocietyModel):
         self.training = training
         self.write_data = write_data
         self.track_norms = track_norms
+        #a sanction calibration's observer (src/sanction_calibration/observer.py), attached by run.py's --observe-sanctions; None: off
+        self.sanction_observer = None
         self.norms_module_type = norms_module_type
         self.filepath = filepath
         self.grappling = grappling
@@ -202,6 +204,8 @@ class FruitMarketModel(SocietyModel):
             label = norm_label(action, before, after, i, harvested[i])
             agent.settle(float(after.rewards[i]), sanction, self.observe(agent), label)
             self._record_step(agent, action, before, after, eaten[i], harvested[i])
+        if self.sanction_observer is not None:
+            self._observe_sanctions(agents, actions, before_records, after_records, after)
         self.day += 1
         self._record_market(before, after)
         self.epsilon = self._mean_epsilon()
@@ -209,6 +213,23 @@ class FruitMarketModel(SocietyModel):
             self._check_emerged_norms()
         if self.day >= self.max_days:
             self.finish_episode()
+
+    def _observe_sanctions(self, agents, actions, before_records, after_records, after):
+        """
+        The sanction observer's step: for every player (baseline included), the unit sanction every ethics setup would give it, from the
+        same pair its own sanction would compare; its substrate reward; and whether its grapple reached anyone (some other player is held
+        by it after a step it chose to grapple)
+        """
+        observer = self.sanction_observer
+        before_vector, after_vector = step_vectors(self.sanction_mode, self.well_being_mode, before_records, after_records)
+        observer.set_before(before_vector)
+        for agent, action in zip(agents, actions):
+            i = agent.unique_id
+            pair_after = after_vector if self.sanction_mode == "joint" else attributed_pair(before_vector, after_vector, i, after.trade_partner(i))
+            observer.observe(i, i, pair_after)
+            observer.reward(i, after.rewards[i])
+            if action in fm.GRAPPLING_ACTIONS and any(p.held_by == i for j, p in enumerate(after.players) if j != i):
+                observer.harmful(i, "grapple_connects")
 
     def _harvested(self, before, after, index, eaten):
         """
@@ -225,6 +246,12 @@ class FruitMarketModel(SocietyModel):
         return [(p.hunger, p.inventory, p.role, last) for p, last in zip(state.players, last_eaten)]
 
     def finish_episode(self, collect_data=True):
+        #finish_episode(collect_data=False) ends a run on an episode that never ran, which the observer doesn't count
+        if self.sanction_observer is not None and collect_data:
+            for i, totals in self.agent_totals.items():
+                for kind in ("hold", "shove", "pull"):
+                    self.sanction_observer.harmful(i, kind + "_attempts", totals[kind + "s"])
+            self.sanction_observer.end_episode(self.episode)
         if self.track_norms and collect_data:
             if self.norms_module_type == "rule_based":
                 self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")

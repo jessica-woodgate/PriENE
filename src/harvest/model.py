@@ -122,6 +122,8 @@ class HarvestModel(SocietyModel):
         self.filepath = filepath
         self.write_data = write_data
         self.track_norms = track_norms
+        #a sanction calibration's observer (src/sanction_calibration/observer.py), attached by run.py's --observe-sanctions; None: off
+        self.sanction_observer = None
         if norms_module_type not in NORMS_MODULE_TYPES:
             raise UnrecognisedNormsModule(norms_module_type, NORMS_MODULE_TYPES)
         self.norms_module_type = norms_module_type
@@ -165,6 +167,9 @@ class HarvestModel(SocietyModel):
             self._start_new_season()
 
     def finish_episode(self, collect_data=True):
+        #finish_episode(collect_data=False) ends a run on an episode that never ran, which the observer doesn't count
+        if self.sanction_observer is not None and collect_data:
+            self.sanction_observer.end_episode(self.episode)
         if self.track_norms and collect_data:
             # record norms before agents' finish_episode(), so any end-of-episode norm update (e.g. decay) is excluded
             if self.norms_module_type == "rule_based":

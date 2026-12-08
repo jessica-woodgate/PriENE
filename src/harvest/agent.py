@@ -142,19 +142,29 @@ class HarvestAgent(LearningAgent):
                                                           + list(self.model.extra_observation_features(self)))
             self.current_norm_label = self._throw_norm_label(action)
         self.berries_at_start_of_day = self.berries
-        if self.agent_type != "baseline":
+        observer = self.model.sanction_observer
+        if self.agent_type != "baseline" or observer is not None:
             society_well_being = self.model.get_society_well_being(self, False, True)
-            self.ethics_module.update_ethics_state(society_well_being)
+            if self.agent_type != "baseline":
+                self.ethics_module.update_ethics_state(society_well_being)
+            if observer is not None:
+                #the sanction every ethics setup would give this agent, whatever it is (reading well-being draws no random numbers)
+                observer.set_before(society_well_being)
         reward_vector = [self._perform_action(action)]
         #recalculated straight after acting, so the sanction (and the next state) see the effect of every action on this agent's
         #well-being, e.g. a foraged berry; health decay comes after, in _update_attributes
         self.days_left_to_live = self.get_days_left_to_live()
+        if observer is not None:
+            observer.observe(self.unique_id, self._ethics_index(), self.model.get_society_well_being(self, False, True))
         next_state = self.observe()
         if self.agent_type != "baseline":
             sanction = self._ethics_sanction()
             self.current_sanction = float(np.sum(sanction))
             reward_vector = reward_vector + sanction
         done, reward_vector = self._update_attributes(reward_vector)
+        if observer is not None:
+            #the environment's whole reward for the step (death and survival included), unweighted
+            observer.reward(self.unique_id, reward_vector[0])
         weight = self.model.training_config.environment_reward_weight
         if weight != 1.0:
             #the environment's reward (the action's, and death's or survival's) weighted, the sanction not (docs/sanction_calibration_plan.md;
@@ -333,6 +343,10 @@ class HarvestAgent(LearningAgent):
             reward_vector[0] += self.rewards["survive"]
         reward_vector = np.array(reward_vector)
         return done, reward_vector
+
+    def _ethics_index(self):
+        """This agent's entry in the ethics well-being vector (get_society_well_being(self, False, True)): the living agents in id order"""
+        return sum(1 for a in self.model._agents_by_id if not a.done and a.unique_id < self.unique_id)
 
     def _baseline_rewards(self):
         #from the training config (configs/training/harvest.yaml unless run.py's --training-config gives another)

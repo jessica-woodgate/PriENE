@@ -27,3 +27,22 @@ def sanction_vectors(sanction_mode, well_being_mode, before, after, agent, partn
     for index in [agent] + ([] if partner is None else [partner]):
         attributed_after[index] = after[index]
     return _vector(well_being_mode, passive_before), _vector(well_being_mode, attributed_after)
+
+def step_vectors(sanction_mode, well_being_mode, before, after):
+    """
+    The step's two well-being vectors, from which every player's sanction pair is built (attributed_pair): attributed, the passive before
+    and the actual after; joint, the actual before and after. Each player's well-being is its own record's, so building every pair from
+    these two equals sanction_vectors for every player, with 2 vectors' evaluations a step in place of 2 per player
+    """
+    first = before if sanction_mode == "joint" else passive(before)
+    return _vector(well_being_mode, first), _vector(well_being_mode, after)
+
+def attributed_pair(before_vector, after_vector, agent, partner=None):
+    """
+    The after vector of agent's attributed pair (its before is before_vector): before_vector with the agent's and its trade partner's
+    entries from after_vector
+    """
+    attributed_after = before_vector.copy()
+    for index in [agent] + ([] if partner is None else [partner]):
+        attributed_after[index] = after_vector[index]
+    return attributed_after
