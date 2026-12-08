@@ -44,7 +44,7 @@ class SeedConfig:
     training: int = DEFAULT_SEED
     #a test run's environment is reseeded from it every episode, whatever the training seed
     test: int = DEFAULT_TEST_SEED
-    #what the run is for (configs/seeds.yaml): adhoc (a direct run), final, reward_trials, sweeps, reference
+    #what the run is for (configs/seeds.yaml): adhoc (a direct run), final, reward_trials, sweeps, reference, calibration
     purpose: str = "adhoc"
 
 

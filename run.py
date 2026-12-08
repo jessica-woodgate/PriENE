@@ -427,7 +427,7 @@ described = parser.add_argument_group("described runs", "Give --config, --yes or
 #--config (a run's YAML, a RunConfig, or a run's folder or run.json, which records it) is the sweep group's --config until subcommands separate them (step 8)
 described.add_argument("--yes", action="store_true", help="Never ask: a missing or invalid condition is an error")
 described.add_argument("--preset", default=None, help="Conditions to start from, e.g. paper (run.py's defaults)")
-described.add_argument("--purpose", default=None, help="What the run is for (configs/seeds.yaml): adhoc, final, reward_trials, sweeps, reference")
+described.add_argument("--purpose", default=None, help="What the run is for (configs/seeds.yaml): adhoc, final, reward_trials, sweeps, reference, calibration")
 described.add_argument("--learning", default=None, help="The training config's learning part (with --rewards and --sanction)")
 described.add_argument("--rewards", default=None, help="The training config's rewards part")
 described.add_argument("--sanction", default=None, help="The training config's sanction part: a file or a number")

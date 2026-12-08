@@ -13,3 +13,8 @@ test:
   reward_ablation_validation: [2000]    # the reward ablation's validation
   sweep_validation: [3000]              # the sweeps' validation
   final: [4000]                         # the final experiments' tests
+  calibration: [5000]                   # the sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.7)
+# A purpose's runs may also use the training seeds of the purposes it shares: the sanction calibration reuses the final experiments'
+# baseline and f = 1 runs (seeds 1-5), and trains its new runs at the same seeds
+shares:
+  calibration: [final]

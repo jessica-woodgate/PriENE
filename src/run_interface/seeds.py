@@ -20,11 +20,21 @@ ADHOC = "adhoc"
 def registry(path=REGISTRY):
     with open(path) as file:
         values = yaml.safe_load(file)
-    return {"training": {k: list(v) for k, v in values["training"].items()}, "test": {k: list(v) for k, v in values["test"].items()}}
+    return {"training": {k: list(v) for k, v in values["training"].items()}, "test": {k: list(v) for k, v in values["test"].items()},
+            "shares": {k: list(v) for k, v in (values.get("shares") or {}).items()}}
+
+
+def shared(purpose):
+    """The purposes whose training seeds purpose's runs may also use (seeds.yaml's shares)"""
+    return list(registry()["shares"].get(purpose, []))
 
 
 def training_seeds(purpose):
-    return list(registry()["training"][purpose])
+    """purpose's own training seeds, else those of the purposes it shares (calibration: final's)"""
+    own = registry()["training"].get(purpose)
+    if own is not None:
+        return list(own)
+    return [seed for other in shared(purpose) for seed in registry()["training"][other]]
 
 
 def test_seeds(purpose):
@@ -54,7 +64,7 @@ def problems(training=(), test=None, purpose=ADHOC):
     same = {purpose, {"sweeps": "sweep_validation", "sweep_validation": "sweeps"}.get(purpose, purpose)}
     found = []
     for seed in training:
-        others = [p for p in owners(seed, "training") if p not in same]
+        others = [p for p in owners(seed, "training") if p not in same and p not in shared(purpose)]
         if others:
             found.append(f"training seed {seed} is reserved for {', '.join(others)} (configs/seeds.yaml)")
     if test is not None:

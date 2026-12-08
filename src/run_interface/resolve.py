@@ -48,7 +48,7 @@ RUN_FIELDS = [
           help="the training seed (a test run's: the seed its agents were trained with)", prompt="Training seed"),
     Field("test_seed", "int", DEFAULT_TEST_SEED, modes=("test",), part="seeds", key="test",
           help="the seed a test run's environment is reseeded from every episode", prompt="Test seed"),
-    Field("purpose", "str", seeds.ADHOC, choices=(seeds.ADHOC, "final", "reward_trials", "sweeps", "reference"), part="seeds",
+    Field("purpose", "str", seeds.ADHOC, choices=(seeds.ADHOC, "final", "reward_trials", "sweeps", "reference", "calibration"), part="seeds",
           help="what the run is for (configs/seeds.yaml): a seed reserved for another purpose is refused (a direct run: warned)"),
     Field("test_episodes", "int", _test_episodes, minimum=1, modes=("test",), part="episodes",
           help="episodes in a test run", prompt="Test episodes"),

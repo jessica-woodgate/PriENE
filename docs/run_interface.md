@@ -217,9 +217,13 @@ test:
   reward_ablation_validation: [2000]
   sweep_validation: [3000]
   final: [4000]
+  calibration: [5000]        # the sanction calibration's rollouts (docs/sanction_calibration_plan.md)
+shares:
+  calibration: [final]       # calibration runs may use the final runs' training seeds too
 ```
 
-- **Each run has a purpose:** `final` (the final runs), `reward_trials`, `sweep`, `reference`, or `adhoc`, the default for a direct run.
+- **Each run has a purpose:** `final` (the final runs), `reward_trials`, `sweep`, `reference`, `calibration`, or `adhoc`, the default for a direct run.
+- **Shared seeds:** a purpose listed under `shares` may use the training seeds of the purposes it names without a problem (the calibration reuses the final runs, so it has no training seeds of its own).
 - **A seed reserved for another purpose is a problem:** an error for the experiment runner and the sweeps, a warning for `adhoc` runs (§9.2).
 - **One source:** `final_runs.SEEDS` and `TUNING_SEEDS`, the sweep engine's `RESERVED_*`, `harvest.py`'s reserved sets and `experiments.DEFAULTS["test_seed"]` all read this file, so each purpose's seeds are defined once.
 
