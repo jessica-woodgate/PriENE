@@ -802,6 +802,9 @@ class HarvestModel(SocietyModel):
         for a in scheduled:
             if a.agent_type != "berry":
                 if a.off_grid == False:
+                    #the step's days left to live, once every agent has acted (a berry thrown to a by an agent acting after it
+                    #included), as its row reports them; before _remove_agent sets a dead agent's to 0
+                    a.total_days_left_to_live += a.days_left_to_live
                     self._collect_agent_data(a)
                     if a.done == True:
                         self._remove_agent(a)

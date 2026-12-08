@@ -309,7 +309,8 @@ class HarvestAgent(LearningAgent):
         done = False
         self.health = round(self.health - self.health_decay, DECIMALS)
         self.days_left_to_live = self.get_days_left_to_live()
-        self.total_days_left_to_live += self.days_left_to_live 
+        #total_days_left_to_live is added to once every agent has acted (HarvestModel._update_schedule), so a berry thrown to this
+        #agent later in the step counts on it
         day = self.model.get_day()
         if self.health <= 0:
             #environment class checks for dead agents to remove at the end of each step

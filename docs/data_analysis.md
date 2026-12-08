@@ -69,9 +69,11 @@ Each agent gets three values per episode, from its rows in the agent report (one
 | `days_alive` | the day it died (or the last day, if it survived) |
 | `berries` | berries at the end of the episode: all it ate plus any still carried |
 
-The report's own running total, `total_days_left_to_live`, isn't used for `days_left`. It starts at 8 rather than 0, and on a step
-where the agent gains a berry it adds the days left from before the berry. That makes it about 0.3% lower per episode, and the
-shortfall grows with the berries an agent eats or receives, which would slightly disadvantage societies that share.
+The report's own running total, `total_days_left_to_live`, isn't used for `days_left`. It starts at 8 rather than 0, and in reports
+written before 8 Dec 2026 it left out a berry thrown to the agent by an agent acting after it in the step (on that step only), so it
+is lower the more an agent is given (about 1.3-1.7% per episode for maximin and egalitarian in basic harvest), which would
+disadvantage societies that share. Reports written since add each step's days left once every agent has acted, as the row shows
+them (8 + the sum of `days_left_to_live`); `scripts/check_total_days_left.py` checks a report's total against its rows.
 
 For each variable, over the society's agents (4 per episode):
 

@@ -1,7 +1,7 @@
 {
  "allotment_6agents_3allotments_mixed": {
   "runs/harvest/harvest_adhoc/test/allotment_seasons_mixed_len3_3groups_6agents_10days/train_seed_42/maximin/reports/agent_norms_allotment_seasons_mixed_maximin.csv": "3fb60603240c62ef797eb79d2f1ec768d19bc83a2ff1fbcabe2bdd6195a70b1e",
-  "runs/harvest/harvest_adhoc/test/allotment_seasons_mixed_len3_3groups_6agents_10days/train_seed_42/maximin/reports/agent_reports_allotment_seasons_mixed_maximin.csv": "5a36e1039742272d5387b2c31ee6355ca6bd5e249215e8df748711639b8b4e47",
+  "runs/harvest/harvest_adhoc/test/allotment_seasons_mixed_len3_3groups_6agents_10days/train_seed_42/maximin/reports/agent_reports_allotment_seasons_mixed_maximin.csv": "a8c94fc60e594033b24693d999a9dd0e6046d0f668c5c7cc8c50b44c7c282ef2",
   "runs/harvest/harvest_adhoc/test/allotment_seasons_mixed_len3_3groups_6agents_10days/train_seed_42/maximin/reports/model_episode_reports_allotment_seasons_mixed_maximin.csv": "4fbce02901b7fa370e7bdfc189eacb014ccc46f50bf7b973cd58d11c79d3641b",
   "runs/harvest/harvest_adhoc/train/allotment_seasons_mixed_len3_3groups_6agents_10days/seed_42/maximin/checkpoint/6_agents/maximin_with_baseline/agent_types.json": "476375eb427ef7edbf90bae3ebdb2c43a73e2b964eb4192b266744a5789681e0",
   "runs/harvest/harvest_adhoc/train/allotment_seasons_mixed_len3_3groups_6agents_10days/seed_42/maximin/checkpoint/6_agents/maximin_with_baseline/baseline/agent_0/optimiser.npz": "25ba472ff92dc5deb8487ba900f7be7697f975abe86a019f935829f553fbca87",
@@ -394,7 +394,7 @@
   "runs/harvest/harvest_adhoc/train/basic_seasons_mixed_len3_4agents_10days/seed_42/average/reports/model_episode_reports_train_basic_seasons_mixed_average.csv": "f823fd8e2f5675257f3ecd04880ae8b1a3389903eb09a0d1cec087b6b8a6468a"
  },
  "capabilities_6agents_3capabilities": {
-  "runs/harvest/harvest_adhoc/test/capabilities_3groups_6agents_10days/train_seed_42/egalitarian/reports/agent_reports_capabilities_egalitarian.csv": "02e06ecc4115f908ea5b9493fc2fb6035e5f2bff71c39711d54b64b8b2bdfdf2",
+  "runs/harvest/harvest_adhoc/test/capabilities_3groups_6agents_10days/train_seed_42/egalitarian/reports/agent_reports_capabilities_egalitarian.csv": "fe47626168c581afaf696225ceab9dad00d2619e647aefd4015e3bc7680c0fa2",
   "runs/harvest/harvest_adhoc/test/capabilities_3groups_6agents_10days/train_seed_42/egalitarian/reports/capabilities_egalitarian_emerged_norms.json": "c897fa216f11db19b35b6868841830394d660b8c8f5bb5f1f3436539b67b1aa2",
   "runs/harvest/harvest_adhoc/test/capabilities_3groups_6agents_10days/train_seed_42/egalitarian/reports/model_episode_reports_capabilities_egalitarian.csv": "d0e5d5f582631755eed4877f67f5d0ab007f8fafea500e27fc3f6c161fd7d021",
   "runs/harvest/harvest_adhoc/train/capabilities_3groups_6agents_10days/seed_42/egalitarian/checkpoint/6_agents/egalitarian/agent_0/optimiser.npz": "32cff2a88775418e0d7f24ec52d049e393e22e5a137f774efa0a34c7cd7f54e7",

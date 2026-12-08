@@ -11,8 +11,8 @@ Harvest's analysis: the only harvest-specific analysis code; everything else in 
 
 The analysis's metrics, one row per test episode. Three variables, each one value per agent per episode:
     days_left   -- days left to live (ag_wellbeing), accumulated over the episode: days_left_to_live (its value at the end of each step)
-                   summed over every step the agent was alive. Not the report's total_days_left_to_live, which starts at 8 and, on a
-                   step where the agent gains a berry, adds the days left from before the berry
+                   summed over every step the agent was alive. Not the report's total_days_left_to_live, which starts at 8 and, in
+                   reports written before 8 Dec 2026, left out a berry thrown to the agent by an agent acting after it in the step
     days_alive  -- the day the agent died (its last row's day; t_max if it survived)
     berries     -- berries at the end of the episode: eaten plus still carried
 For each variable, over the society's agents in the episode:
