@@ -123,14 +123,27 @@ For each condition, PriENE is the aggregation that does best overall. It is chos
 1. In that condition, rank the 4 aggregations on each of the 12 outcome metrics (M1–M4 of the three variables, without M3 of days alive, and M5), using their
    means over the 5 seeds (1 = best, in each metric's own direction). The two norm metrics are left out: they describe what the
    societies learn, not how well their agents do.
-2. Average each aggregation's ranks. The lowest average rank is PriENE. A tie goes to the aggregation ranked first on more metrics,
-   and then alphabetically. Ties are reported.
-3. Do the same once on each run's mean over all 8 conditions. This gives the overall PriENE, used in step 3.
+   Aggregations with equal means on a metric share the average of their ranks.
+2. Average each aggregation's ranks. The lowest average rank is PriENE.
+3. If two or more aggregations share the lowest average rank, compare only those: rank them again on each metric among themselves,
+   and average again. Repeat while this shrinks the tied group. With two left, this is a head-to-head count of the metrics each one
+   is better on. (Changed on 8 Dec 2026; see *Deviations*.)
+4. If they are still tied, the one with the larger total standardised advantage wins. For each metric, take its mean minus the tied
+   group's mean, divided by the metric's within-run sd of a test episode pooled over the tied group (as d_episode uses), signed so
+   that positive is better. Then add these up over the 12 metrics.
+5. If they are still exactly tied, nothing is chosen alphabetically. The tie is reported as unresolved and every tied aggregation is
+   PriENE: each gets PriENE's contrasts in step 2 (the family already tests every aggregation, so no correction changes), and the
+   tables name all of them in the PriENE row.
+6. Do the same once on each run's mean over all 8 conditions. This gives the overall PriENE, used in step 3.
+
+`selection.csv` records how each choice was made: `tie_break` (none, rerank_round_k, standardized_advantage or unresolved), the
+aggregations tied at the first step (`tied_set`), each round's average ranks (`mean_rank_round_k`) and the standardised advantages.
 
 Two checks are reported with the choice (`selection.csv`, `aggregation_contrasts.csv`):
 
-- **Stability.** In how many of the 5 seeds, taken one at a time, the same aggregation would have been chosen. 5 of 5 is a clear
-  winner. 2 of 5 means the choice is close to a toss-up.
+- **Stability.** In how many of the 5 seeds, taken one at a time, the same aggregation would have been chosen (by the same rule,
+  ties included; an unresolved tie in a seed counts for every tied aggregation, and `seed_ties` says how often that happened). 5 of 5
+  is a clear winner. 2 of 5 means the choice is close to a toss-up.
 - **Do the aggregations actually differ?** Each aggregation is tested against each other aggregation with the same test as step 2,
   as a family of its own (6 pairs, Holm within them).
   If they don't differ, the paper should say that PriENE's results hold for whichever aggregation is used, not that one aggregation
@@ -239,4 +252,15 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
 
 ## Deviations
 
-(none yet)
+- **8 Dec 2026: Step 1's tie-break changed after the results were seen.** Before, a tie in average rank went to the aggregation
+  ranked first on more metrics, then alphabetically. Now the tied aggregations are re-ranked among themselves, then compared by
+  standardised advantage, and an exact tie is left unresolved, with every tied aggregation reported as PriENE (Step 1, points 3–5).
+  The reason: an alphabetical choice is arbitrary.
+  In the harvest_final results, no condition and no all-conditions choice was tied, so **PriENE is unchanged everywhere**: optimist
+  in the allotment and basic conditions, veto in the capabilities and colours conditions and over all conditions. In the per-seed
+  stability check, two seeds tied:
+  - basic_seasons25, seed 2: optimist and veto tied. Re-ranking the two settled it (optimist), the same aggregation as before.
+  - allotment_noseasons_2groups, seed 3: majoritarian and optimist tied, and also tied head to head. The old rule chose majoritarian
+    (more first ranks). The new rule chooses optimist (standardised advantage +0.08 against −0.08).
+  So that condition's stability counts changed from optimist 0, veto 3, majoritarian 2 to optimist 1, veto 3, majoritarian 1.
+  Nothing else changed.

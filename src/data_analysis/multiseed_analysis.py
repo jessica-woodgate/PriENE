@@ -13,7 +13,10 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
         test episodes. These run means are what every test uses: the unit of replication is the trained run
     across_seeds.csv -- each society x condition x metric, the mean, sd, 95% t-interval and bootstrap interval of the per-seed means
     selection.csv -- step 1 (--aggregations): per condition, and over all conditions (all_conditions), each aggregation's rank on each
-        selection metric, its mean rank, which is chosen as PriENE, and in how many seeds on their own it would have been chosen
+        selection metric, its mean rank, which is chosen as PriENE, and in how many seeds on their own it would have been chosen; how a
+        tie was broken (tie_break: none, rerank_round_<k>, standardized_advantage or unresolved), the aggregations tied at first
+        (tied_set), each re-ranking round's mean ranks (mean_rank_round_<k>), the standardised advantages (if used) and in how many seeds
+        a tie was unresolved (seed_ties)
     aggregation_contrasts.csv -- step 1: the aggregations against each other (the same test as contrasts.csv)
     aggregation_contrasts.png -- step 1: the same as a figure, a panel per condition: which aggregation is better where they differ
     contrasts.csv -- step 2, THE MAIN TEST. Per condition and metric: mean ~ society + training_seed on the run means (a randomised
@@ -355,49 +358,130 @@ def run_level_contrasts(seed_means, focal=None, pairs=None, margin=EQUIVALENCE_M
 
 # ── PriENE: choosing the aggregation, and testing it (steps 1-3) ─
 
+def _metric_ranks(means):
+    """Each society's rank on each metric (societies x metrics of means): 1 = best in the metric's direction, ties sharing the mean rank"""
+    ranked = means.copy()
+    for metric in means.columns:
+        ranked[metric] = means[metric].rank(ascending=metric in LOWER_IS_BETTER, method="average")
+    return ranked
+
+
+def _lowest(values):
+    """The societies with the lowest value (mean ranks are multiples of 1/(2 x metrics), so rounding only removes float noise)"""
+    rounded = values.round(9)
+    return sorted(rounded[rounded == rounded.min()].index)
+
+
+def _highest(values):
+    rounded = values.round(9)
+    return sorted(rounded[rounded == rounded.max()].index)
+
+
+def choose_priene(means, sds):
+    """
+    Step 1's rule on one set of means (societies x metrics; sds: each metric's pooled within-run sd of a test episode, by society x
+    metric, or None). The lowest mean rank over the metrics wins. Ties: the tied societies are ranked again among themselves and their
+    mean ranks compared, again while that shrinks the tied set (with two left, the one better on more metrics); then the larger total
+    standardised advantage over the tied set (the sum over metrics of the society's mean minus the tied set's mean, over the tied set's
+    pooled within-run sd, signed so positive is better); else the tie is unresolved and every tied society is PriENE.
+    Returns {"chosen": [societies], "tie_break": none, rerank_round_<k>, standardized_advantage or unresolved, "tied_set": the societies
+    tied on the first mean ranks, "rounds": [each round's mean ranks], "advantage": the standardised advantages, if used}
+    """
+    rounds = [_metric_ranks(means).mean(axis=1)]
+    tied = _lowest(rounds[0])
+    result = {"tied_set": tied, "rounds": rounds, "advantage": None}
+    if len(tied) == 1:
+        return {**result, "chosen": tied, "tie_break": "none"}
+    while True:
+        rounds.append(_metric_ranks(means.loc[tied]).mean(axis=1))
+        narrower = _lowest(rounds[-1])
+        if len(narrower) == 1:
+            return {**result, "chosen": narrower, "tie_break": f"rerank_round_{len(rounds) - 1}"}
+        if len(narrower) == len(tied):
+            break
+        tied = narrower
+    among = means.loc[tied]
+    sign = pd.Series([-1.0 if metric in LOWER_IS_BETTER else 1.0 for metric in means.columns], index=means.columns)
+    pooled = np.sqrt((sds.loc[tied] ** 2).mean(axis=0)) if sds is not None else pd.Series(np.nan, index=means.columns)
+    scaled = (among - among.mean(axis=0)).div(pooled.where(pooled > 0)).mul(sign, axis=1)
+    advantage = scaled.sum(axis=1, min_count=1)
+    result["advantage"] = advantage
+    if advantage.notna().all():
+        top = _highest(advantage)
+        if len(top) == 1:
+            return {**result, "chosen": top, "tie_break": "standardized_advantage"}
+        tied = top
+    return {**result, "chosen": tied, "tie_break": "unresolved"}
+
+
+def _wide(group, column):
+    return group.pivot_table(index="society", columns="metric", values=column, aggfunc="mean")
+
+
 def selection(seed_means, aggregations, metrics=SELECTION_METRICS):
     """
-    Step 1: which aggregation is PriENE in each condition. Each aggregation is ranked on each selection metric by its mean over seeds
-    (1 = best, by the metric's direction; ties share the mean rank); the aggregation with the lowest mean rank is selected (ties: the
-    one ranked first on more metrics, then alphabetically). Also, as a check of how stable the choice is: the same rule applied to each
-    training seed on its own, and in how many of the seeds each aggregation would have been chosen
+    Step 1: which aggregation is PriENE in each condition (choose_priene on the aggregations' means over seeds, and their within-run
+    sds pooled over seeds). Also, as a check of how stable the choice is: the same rule applied to each training seed on its own, and in
+    how many of the seeds each aggregation would have been chosen (an unresolved tie in a seed counts for each tied aggregation, and
+    seed_ties says in how many seeds that happened). Columns: selected (every tied aggregation, if the tie is unresolved), tie_break,
+    tied_set, mean_rank_round_<k> (each round's mean rank, among the societies still tied), standardized_advantage
     """
     rows = []
     data = seed_means[seed_means["society"].isin(aggregations) & seed_means["metric"].isin(metrics)]
     for condition, group in data.groupby("test_condition"):
-        def ranks(values):
-            wide = values.pivot(index="society", columns="metric", values="mean")
-            for metric in wide.columns:
-                wide[metric] = wide[metric].rank(ascending=metric in LOWER_IS_BETTER, method="average")
-            return wide
-
-        overall = ranks(group.groupby(["society", "metric"])["mean"].mean().reset_index())
-        mean_rank = overall.mean(axis=1)
+        sds = (np.sqrt(_wide(group.assign(variance=group["sd"] ** 2), "variance")) if "sd" in group else None)
+        decision = choose_priene(_wide(group, "mean"), sds)
+        overall = _metric_ranks(_wide(group, "mean"))
+        mean_rank = decision["rounds"][0]
         firsts = (overall == 1).sum(axis=1)
-        order = sorted(mean_rank.index, key=lambda s: (mean_rank[s], -firsts[s], s))
-        chosen_by_seed = []
+        chosen_by_seed, seed_ties = [], 0
         for _, seed_group in group.groupby("training_seed"):
-            seed_ranks = ranks(seed_group)
-            seed_mean_rank, seed_firsts = seed_ranks.mean(axis=1), (seed_ranks == 1).sum(axis=1)
-            chosen_by_seed.append(sorted(seed_mean_rank.index, key=lambda s: (seed_mean_rank[s], -seed_firsts[s], s))[0])
-        for position, society in enumerate(order):
-            rows.append({"test_condition": condition, "aggregation": society, "selected": position == 0, "mean_rank": mean_rank[society],
+            seed_sds = _wide(seed_group, "sd") if "sd" in seed_group else None
+            seed_decision = choose_priene(_wide(seed_group, "mean"), seed_sds)
+            chosen_by_seed += seed_decision["chosen"]
+            seed_ties += seed_decision["tie_break"] == "unresolved"
+        chosen = decision["chosen"]
+        later = {}
+        for k, ranks in enumerate(decision["rounds"][1:], start=1):
+            later.update({(k, s): r for s, r in ranks.items()})
+        order = chosen + sorted((s for s in mean_rank.index if s not in chosen), key=lambda s: (mean_rank[s], s))
+        for society in order:
+            advantage = decision["advantage"]
+            rows.append({"test_condition": condition, "aggregation": society, "selected": society in chosen, "mean_rank": mean_rank[society],
                          "metrics_ranked_first": int(firsts[society]),
-                         "tied_with_selected": position > 0 and mean_rank[society] == mean_rank[order[0]],
-                         "seeds_chosen_in": chosen_by_seed.count(society), "seeds": len(chosen_by_seed),
+                         "tied_with_selected": society not in chosen and society in decision["tied_set"],
+                         "seeds_chosen_in": chosen_by_seed.count(society), "seeds": group["training_seed"].nunique(),
+                         "tie_break": decision["tie_break"], "tied_set": ";".join(decision["tied_set"]),
+                         **{f"mean_rank_round_{k}": later.get((k, society), np.nan) for k in range(1, len(decision["rounds"]))},
+                         "standardized_advantage": np.nan if advantage is None else advantage.get(society, np.nan),
+                         "seed_ties": seed_ties,
                          **{f"rank_{metric}": overall.loc[society, metric] for metric in overall.columns}})
     return pd.DataFrame(rows)
+
+
+def _as_tuple(value):
+    """A condition's PriENE as a tuple of aggregations (None: none; one name: that one)"""
+    if value is None:
+        return ()
+    return (value,) if isinstance(value, str) else tuple(value)
+
+
+def chosen_priene(chosen_table):
+    """{condition: (the aggregations chosen as PriENE: one, or every one of an unresolved tie)}"""
+    selected = chosen_table[chosen_table["selected"]]
+    return {condition: tuple(group["aggregation"]) for condition, group in selected.groupby("test_condition", sort=False)}
 
 
 def priene_contrasts(seed_means, aggregations, chosen, margin=EQUIVALENCE_MARGIN):
     """
     Step 2. Every aggregation against every society that isn't an aggregation, in one family per condition and metric (Holm and the
     family intervals over all of them); the column priene marks the rows of the aggregation chosen as PriENE in each condition (chosen:
-    {condition: aggregation}), which keep the aggregation's name in society_a. Testing all of them and picking PriENE's out afterwards is what keeps its p-values honest: picking
+    {condition: (aggregations)}, every tied one if a tie is unresolved; the family is the same either way), which keep the aggregation's
+    name in society_a. Testing all of them and picking PriENE's out afterwards is what keeps its p-values honest: picking
     the best of four and then testing only it would favour PriENE by chance (each of four has a shot at looking best)
     """
     everything = run_level_contrasts(seed_means, focal=aggregations, margin=margin)
-    everything.insert(2, "priene", [chosen.get(c) == a for c, a in zip(everything["test_condition"], everything["society_a"])])
+    everything.insert(2, "priene", [a in _as_tuple(chosen.get(c)) for c, a in zip(everything["test_condition"], everything["society_a"])])
     return everything
 
 
@@ -705,13 +789,19 @@ def paper_table(levels, paired, condition, metrics=MAIN_METRICS, reference=None,
     = : it shows equivalence (step 4). paired is the contrasts table (run_level_contrasts); reference defaults to BASELINE; with
     priene, the reference is the aggregation chosen as PriENE in this condition and is labelled so, and paired holds two families: its
     contrasts with the societies that aren't aggregations (step 2's family, every aggregation against them) and with the other
-    aggregations (aggregation_contrasts, a family of their own), so the marks against the two kinds of society are corrected separately
+    aggregations (aggregation_contrasts, a family of their own), so the marks against the two kinds of society are corrected separately.
+    With priene, reference may be several aggregations (an unresolved tie, step 1): every one is named in its PriENE row, and d is
+    against the first of them, as the caption says
     """
-    reference = reference or BASELINE
+    tied = _as_tuple(reference) if priene else ()
+    reference = (tied[0] if tied else None) or reference or BASELINE
     rows = []
     level = levels[(levels["test_condition"] == condition) & (levels["metric"].isin(metrics))]
     for society, group in level.groupby("society"):
-        row = {"Society": f"{society} ({PRIENE})" if priene and society == reference else society}
+        label = society
+        if priene and society in (tied or (reference,)):
+            label = f"{society} ({PRIENE})" if len(tied) <= 1 else f"{society} ({PRIENE}, tied: {', '.join(tied)})"
+        row = {"Society": label}
         for metric in metrics:
             m = group[group["metric"] == metric]
             if m.empty:
@@ -728,6 +818,8 @@ def paper_table(levels, paired, condition, metrics=MAIN_METRICS, reference=None,
             row[metric] = f"{m['mean'].iloc[0]:.2f} ({m['median_of_seed_means'].iloc[0]:.2f})" + ("" if np.isnan(d) else f", d={d:.2f}{mark}")
         rows.append(row)
     name = f"{PRIENE} ({reference})" if priene else reference
+    if len(tied) > 1:
+        name = f"{PRIENE} (an unresolved tie between {', '.join(tied)}; d against {reference})"
     return pd.DataFrame(rows).to_latex(index=False, escape=True,
                                        caption=f"{condition}: mean (median) of per-seed means across training seeds; d is {name} against "
                                                f"each society, over the within-run sd of test episodes; * Holm-corrected p < 0.05, "
@@ -740,18 +832,29 @@ def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
     lines = ["# PriENE", "", "## Step 1: choosing PriENE", "",
              "The aggregation with the best mean rank over the selection metrics; *seeds* is in how many of the training seeds, taken one "
              "at a time, the same rule chooses it.", ""]
+    breaks = {"standardized_advantage": "the larger standardised advantage"}
     for condition, group in chosen_table.groupby("test_condition", sort=False):
-        best = group[group["selected"]].iloc[0]
+        selected = group[group["selected"]]
+        best = selected.iloc[0]
+        tie_break = best["tie_break"] if "tie_break" in group else "none"
         ties = group[group["tied_with_selected"]]["aggregation"].tolist()
+        if tie_break == "unresolved":
+            names = " and ".join(f"**{a}**" for a in selected["aggregation"])
+            lines.append(f"- {condition}: an unresolved tie between {names} (mean rank {best['mean_rank']:.2f}; chosen in "
+                         + ", ".join(f"{r.aggregation} {r.seeds_chosen_in}" for r in selected.itertuples()) + f" of {best['seeds']} seeds); "
+                         f"each is reported as PriENE.")
+            continue
+        how = breaks.get(tie_break, tie_break.replace("rerank_round_", "ranking the tied aggregations again, round "))
         lines.append(f"- {condition}: **{best['aggregation']}** (mean rank {best['mean_rank']:.2f}; chosen in {best['seeds_chosen_in']} of "
-                     f"{best['seeds']} seeds)" + (f"; tied with {', '.join(ties)}, chosen by the tie-break" if ties else "") + ".")
+                     f"{best['seeds']} seeds)" + (f"; tied with {', '.join(ties)}, chosen by {how}" if ties else "") + ".")
     lines += ["", "Do the aggregations differ from each other? Pairs that do (Holm p < 0.05), or are shown equivalent:", ""]
     for (condition, metric), family in aggregation_table.groupby(["test_condition", "metric"], sort=False):
         shown = family[family["conclusion"] != "inconclusive"]
         if len(shown):
             lines.append(f"- {condition}, {metric}: " + "; ".join(f"{r.society_a} vs {r.society_b} {r.conclusion}" for r in shown.itertuples()))
     lines += ["", "## Step 2: PriENE against the other societies", ""]
-    for (condition, metric), family in contrasts.groupby(["test_condition", "metric"], sort=False):
+    #one line per PriENE (several in a condition with an unresolved tie)
+    for (condition, metric, _), family in contrasts.groupby(["test_condition", "metric", "society_a"], sort=False):
         counts = family["conclusion"].value_counts()
         detail = "; ".join(f"vs {r.society_b} {r.difference:+.3f} [{r.ci_low_family:+.3f}, {r.ci_high_family:+.3f}], d {r.d_episode:+.2f}, "
                            f"{r.conclusion}" for r in family.itertuples())
@@ -817,15 +920,17 @@ def _box_panel(axes, data, means, marked, label_size=8, priene=None):
     """
     One condition's box plot of one metric, on axes: each society's test episodes (box), its run means (dots), and the mean of its run
     means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties), whose columns are shaded; priene, the
-    aggregation chosen as PriENE in the condition (step 1), gets a thick outline and "(PriENE)" under its name. Returns the best
+    aggregation chosen as PriENE in the condition (step 1; each of an unresolved tie), gets a thick outline and "(PriENE)" under its
+    name. Returns the best
     """
+    priene = _as_tuple(priene)
     societies = ordered_societies(data["society"].unique())
     boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
                          medianprops={"color": "tab:orange"})
     society_means, best, ties = marked
     for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
         box.set_facecolor("white")
-        if society == priene:
+        if society in priene:
             box.set_edgecolor(PRIENE_EDGE)
             box.set_linewidth(2.5)
         #the column behind the box is shaded, not the box: a box can be too thin to see (e.g. a Gini near 0)
@@ -842,10 +947,10 @@ def _box_panel(axes, data, means, marked, label_size=8, priene=None):
             axes.annotate(f"mean {_value_label(mean)}", (i, top), xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
                           fontsize=label_size, fontweight="bold" if society == best else "normal")
     axes.margins(y=0.12)
-    names = [s + "".join(f"\n({note})" for note, applies in [("PriENE", s == priene), ("best", s == best)] if applies) for s in societies]
+    names = [s + "".join(f"\n({note})" for note, applies in [("PriENE", s in priene), ("best", s == best)] if applies) for s in societies]
     axes.set_xticks(range(1, len(societies) + 1), names, rotation=30, ha="right")
     for society, tick in zip(societies, axes.get_xticklabels()):
-        if society == priene:
+        if society in priene:
             tick.set_fontweight("bold")
             tick.set_color(PRIENE_EDGE)
     return best
@@ -1199,7 +1304,8 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
         chosen_table = pd.concat([selection(seed_means, aggregations, selection_metrics), selection(averaged, aggregations, selection_metrics)],
                                  ignore_index=True)
         chosen_table.to_csv(os.path.join(out, "selection.csv"), index=False)
-        chosen = dict(zip(chosen_table[chosen_table["selected"]]["test_condition"], chosen_table[chosen_table["selected"]]["aggregation"]))
+        #{condition: (PriENE,)}, or every aggregation of an unresolved tie
+        chosen = chosen_priene(chosen_table)
         among = lambda societies: list(itertools.combinations(sorted(aggregations), 2))
         aggregation_table = pd.concat([run_level_contrasts(seed_means, pairs=among, margin=margin),
                                        run_level_contrasts(averaged, pairs=among, margin=margin)], ignore_index=True)
