@@ -212,6 +212,30 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
   then Powell, and Powell alone) and the better likelihood kept: with the run term, L-BFGS alone can stop at a far worse fit.
 - Consistency: in how many of the 5 seeds society A beats society B.
 
+## Comparison with the earlier paper's procedure (supplement)
+
+This shows how the conclusions change from the earlier paper's statistics (Woodgate & Ajmeri 2025, JAIR, Section 3) to this plan's.
+**It is not used for inference.** The earlier procedure treats every test episode as an independent replicate, which with 5 trained
+runs per society finds differences that aren't there (see *The one idea everything rests on*).
+
+`python -m src.data_analysis.legacy_analysis configs/experiments/harvest_final.yaml` reads this analysis's outputs (`episodes.csv`,
+`per_seed.csv`, `selection.csv`, `priene_contrasts.csv`) and writes to `analysis_legacy/`, never to `analysis/`. It uses the
+earlier paper's own code (`SocietyAnalysis._perform_anova` and `_cohens_d` in `src/data_analysis/society_analysis.py`):
+
+- Per condition (and all_conditions) and metric, a one-way ANOVA across societies on the episode values. A pair is significant
+  only if the ANOVA is (p < 0.05) and then Tukey's HSD is (p < 0.05). Families as the paper's code: PriENE with the four
+  principles, the four aggregations, and all eight societies (for the best society).
+- Cohen's d between PriENE and each other society, over the pooled sd of the episode values, labelled negligible (< 0.2), small,
+  medium or large (≥ 0.8).
+- Variant A pools every seed's episodes (5 × 500 per society). Variant B takes each seed on its own (500 per society), as if it were
+  the paper's single trained run.
+- PriENE is held fixed at step 1's choice, so the differences come only from the tests. Variant B also reports which aggregation
+  step 1's rule would pick within each seed alone.
+- For all_conditions, each run and episode index's metrics are averaged over the 8 conditions. The mean is the same as step 3's.
+
+`summary.md` there cross-tabulates the earlier verdicts against step 2's and step 4's, the best-society groups against the box
+plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often each procedure calls a comparison significant.
+
 ## Reporting
 
 - Per condition, one table per variable with its M1–M4, and one with M5 and the norms (`table_<condition>_<variable>.tex`, as the
@@ -264,3 +288,6 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
     (more first ranks). The new rule chooses optimist (standardised advantage +0.08 against −0.08).
   So that condition's stability counts changed from optimist 0, veto 3, majoritarian 2 to optimist 1, veto 3, majoritarian 1.
   Nothing else changed.
+- **9 Dec 2026: a supplementary analysis was added.** It runs the earlier paper's procedure (ANOVA, Tukey's HSD, Cohen's d on
+  episodes) next to this one, to show how the conclusions change (*Comparison with the earlier paper's procedure*). It is for
+  comparison only. It changes nothing in steps 0–4 or their outputs, and nothing is inferred from it.
