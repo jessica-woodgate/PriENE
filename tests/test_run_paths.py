@@ -1,5 +1,5 @@
 """
-run.py's two ways of being told a run (docs/run_interface.md): its prompts (answered by flags, as today) and a described run (--yes: the
+run.py's two ways of being told a run (README.md): its prompts (answered by flags, as today) and a described run (--yes: the
 flags resolved into one RunConfig) give the same outputs, file for file, through the one run loop (src/run_interface/execute.py)
 """
 import glob

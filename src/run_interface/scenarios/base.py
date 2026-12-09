@@ -1,5 +1,5 @@
 """
-A scenario's registry entry (docs/run_interface.md §2.2): its fields, the values derived from them, its cross-field rules, and
+A scenario's registry entry: its fields, the values derived from them, its cross-field rules, and
 describe's text. Values are a flat mapping of field name to value (the scenario's and the society's fields together).
 """
 from .fields import Field

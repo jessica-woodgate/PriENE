@@ -1,5 +1,5 @@
 """
-The scenario registry (docs/run_interface.md §2.2): every scenario, by name. A new scenario is a new Scenario subclass (base.py), in its
+The scenario registry: every scenario, by name. A new scenario is a new Scenario subclass (base.py), in its
 environment's package (src/harvest/run_scenarios.py, src/fruit_market/run_scenario.py), registered in _scenarios; a new condition is one
 Field in its scenario's fields. The scenarios are loaded when first asked for, as their modules import this package's base.
 """

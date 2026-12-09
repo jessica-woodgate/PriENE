@@ -1,5 +1,5 @@
 """
-Every name a run has (docs/run_interface.md §2.9), from a RunConfig: its output files' name, its training checkpoint's name, its
+Every name a run has, from a RunConfig: its output files' name, its training checkpoint's name, its
 run-folder condition and its run folder. Today's exact forms, including the historical ones (seasons<length>
 in checkpoint names against _seasons and len<length> in conditions, regrow<delays> in checkpoint names only, K<capacity>_r<rate>_R0<stock>
 for the commons), are kept, so every existing checkpoint, run folder and output is found again, apart from allotment's made between 24

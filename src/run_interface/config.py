@@ -1,5 +1,5 @@
 """
-One description of a run (docs/run_interface.md §2.1): RunConfig, built once (by run.py's resolution, the experiment runner or the
+One description of a run: RunConfig, built once (by run.py's resolution, the experiment runner or the
 sweeps) and passed down. Frozen, compared by value, and written to and read from YAML and run.json (to_dict, from_dict).
 
     RunConfig(mode="train", scenario=ScenarioConfig("allotment", {"seasons": True, "season_length": 25, "groups": 2}),

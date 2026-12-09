@@ -1,5 +1,5 @@
 """
-A condition, declared once (docs/run_interface.md §2.2): its flag, prompt, YAML key, validation, the summary, run.json, describe and
+A condition, declared once: its flag, prompt, YAML key, validation, the summary, run.json, describe and
 its name part all come from this declaration.
 
 A field's default, bounds and whether it applies may depend on the other fields' values (a function of them), e.g. groups at most

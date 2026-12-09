@@ -1,5 +1,5 @@
 """
-From what a run is given to one RunConfig (docs/run_interface.md §2.4-2.7), with every problem found at once.
+From what a run is given to one RunConfig, with every problem found at once.
 
     resolution = resolve("train", flags={"scenario": "allotment", "groups": "2"}, file_values=None, preset=None, ask=None)
     resolution.config, resolution.sources, resolution.problems, resolution.warnings

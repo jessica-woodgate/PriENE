@@ -1,6 +1,6 @@
 """
 The harvest scenarios (basic, colours, capabilities, allotment, commons), on one base: seasons, the days in each episode, the society.
-Each adds only its own fields. Their values and allowed values are run.py's (docs/run_interface.md §2.2):
+Each adds only its own fields. Their values and allowed values are run.py's (the scenario registry, src/run_interface/scenarios/):
     grid: (num_agents x 4, for allotment; otherwise num_agents x 2) by num_agents x 2; berries num_agents x 3
     allotment: allotment 1 regrows slower than the others (AllotmentHarvest.default_regrowth_delays)
     commons: carrying capacity default CARRYING_CAPACITY_PER_AGENT per agent, at most the grid's cells less the agents; growth rate

@@ -1,4 +1,4 @@
-# Every reserved seed and its purpose (docs/run_interface.md §2.6): read by run.py (src/run_interface/seeds.py), the experiment runner and the
+# Every reserved seed and its purpose: read by run.py (src/run_interface/seeds.py), the experiment runner and the
 # final runs, and the sweeps, so each purpose's seeds are defined here once.
 #   training: the training seeds a purpose's runs use (a run's seed decides all its randomness, src/seeding.py)
 #   test: the test seeds a purpose's tests use (every test episode's environment is reseeded from it)

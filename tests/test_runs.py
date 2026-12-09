@@ -1,4 +1,4 @@
-"""run.py's interface (docs/run_interface.md): RunConfig, the seed registry"""
+"""run.py's interface (src/run_interface/): RunConfig, the seed registry"""
 import pytest
 import yaml
 

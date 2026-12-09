@@ -427,7 +427,7 @@ runs.add_argument("--until-converged", action="store_true",
                        "--convergence-max-episodes; a complete run that hasn't converged is continued")
 runs.add_argument("--convergence-max-episodes", type=int, default=CONVERGENCE_MAX_EPISODES,
                   help=f"With --until-converged, training stops at this episode, converged or not (default {CONVERGENCE_MAX_EPISODES})")
-#a run described by one RunConfig (docs/run_interface.md): from flags, a --config YAML file, a preset and defaults, checked at once
+#a run described by one RunConfig (README.md, src/run_interface/): from flags, a --config YAML file, a preset and defaults, checked at once
 described = parser.add_argument_group("described runs", "Give --config, --yes or --preset: the run is resolved from its flags, the file, "
                                       "the preset and the defaults, every problem listed at once, its summary printed, then run (asking "
                                       "only on a terminal without --yes)")
@@ -526,7 +526,7 @@ def given_flags(argv):
 
 def described_run(mode):
     """
-    A run described by one RunConfig (docs/run_interface.md §2.4-2.8): resolved from the flags given, the --config file, the preset and the
+    A run described by one RunConfig (src/run_interface/resolve.py, interactive.py): resolved from the flags given, the --config file, the preset and the
     defaults, asking for what is missing only on a terminal without --yes; every problem listed at once; the summary; then run
     """
     import sys

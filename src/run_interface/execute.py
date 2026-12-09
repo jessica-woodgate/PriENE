@@ -1,5 +1,5 @@
 """
-Running a run (docs/run_interface.md §2.10): execute(config) does everything run.py did once its prompts were answered, from a RunConfig
+Running a run: execute(config) does everything run.py did once its prompts were answered, from a RunConfig
 and nothing else (no module state read from run.py): the training config and its name, the checkpoint (prepared, or continued), the run
 folder (entered and recorded), the model (built through the scenario registry), the run loop, convergence, and stopping on a signal.
 

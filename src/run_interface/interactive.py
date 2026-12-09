@@ -1,5 +1,5 @@
 """
-Interactive runs, and every run's summary (docs/run_interface.md §2.5, §2.8): prompts generated from the fields (only for fields that
+Interactive runs, and every run's summary: prompts generated from the fields (only for fields that
 apply given earlier answers, with each default and the allowed values, each answer checked at once), then the summary of every condition
 with where it came from, the derived values, the seeds and their purposes, the training config, the checkpoint, the run folder, the
 commit and what the run will do; then confirmation and the equivalent command. The resolved RunConfig is recorded with the run, in its

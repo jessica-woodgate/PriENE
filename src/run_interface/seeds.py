@@ -1,5 +1,5 @@
 """
-The seed registry (configs/seeds.yaml, docs/run_interface.md §2.6): every reserved seed and its purpose, defined once.
+The seed registry (configs/seeds.yaml): every reserved seed and its purpose, defined once.
 
     training_seeds("final") -> [1, 2, 3, 4, 5]
     test_seeds("sweep_validation") -> [3000]
