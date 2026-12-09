@@ -37,7 +37,8 @@ def collect(spec, step, configurations):
                **metrics.training_measures(run.train_folder, final, converged, environment.report_prefix)}
         row["episodes"] = row.pop("training_episodes")
         row["validation"] = validation_state(run)
-        row["validated"] = row["validation"] == DONE
+        #a validation counts only of training that is done (not of a run short of its budget, before it trains on)
+        row["validated"] = row["validation"] == DONE and state == DONE
         if row["validated"]:
             table = environment.episode_table(run.validate_folder)
             if table is not None:

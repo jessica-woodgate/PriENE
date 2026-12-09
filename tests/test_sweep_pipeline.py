@@ -10,6 +10,7 @@ import yaml
 from src import training_config as tc
 from src.run_record import write_status
 from src.sweep.engine import SweepError, exploration, pipeline, spec as sweep_spec
+from src.sweep.engine.states import SHORT_OF_BUDGET
 from tests.test_sweep_engine import fake_validation
 
 #a configuration with a learning rate above this "collapses" (too many deaths): stopped early at its check
@@ -240,7 +241,8 @@ class DummyRun:
         return self.returncode
 
 
-def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
+def toy_sweep(tmp_path, monkeypatch):
+    """A sweep of a toy environment (budgeted, 40 episodes) added through its plugin alone: (its spec, the repository)"""
     from src.sweep import environments
     from src.sweep.environments.base import Environment
     learning, _, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")))
@@ -270,7 +272,11 @@ def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
 
     monkeypatch.setitem(environments.ENVIRONMENTS, "toy", Toy())
     repo = git_repo(tmp_path)
-    spec = sweep_spec.load(sweep_file(tmp_path, environment="toy"))
+    return sweep_spec.load(sweep_file(tmp_path, environment="toy")), repo
+
+
+def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
+    spec, repo = toy_sweep(tmp_path, monkeypatch)
     state = pipeline.run(spec, poll_seconds=0, popen=DummyRun, repo=repo, plots=False, log=lambda *a: None)
     assert state["steps"]["A1"]["finished"] and state["steps"]["A2"]["finished"]
     out = pipeline.write_final(spec, out=str(tmp_path / "toy_learning_chosen.yaml"), repo=repo)
@@ -279,6 +285,34 @@ def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
     a2 = pd.read_csv(os.path.join(spec["folder"], "A2", "ranking.csv"))
     assert a2.iloc[0]["learning_rate"] == a2["learning_rate"].max()
     assert yaml.safe_load(open(out))["learning_rate"] == pytest.approx(pipeline.describe(spec["environment"], values)["learning_rate"])
+
+
+class ShortRun(DummyRun):
+    """A toy training run stopped at its exploration floor, at episode 20 of its 40-episode budget, as budgeted runs did until 9 Dec 2026"""
+    def __init__(self, command, **kwargs):
+        super().__init__(command, **kwargs)
+        if command[2] == "train":
+            report = os.path.join(option(command, "--run-folder"), "reports", "model_episode_reports_train_toy.csv")
+            pd.read_csv(report).head(20).to_csv(report, index=False)
+
+
+def test_a_budgeted_run_short_of_its_budget_trains_on_to_it_and_is_validated_again(tmp_path, monkeypatch):
+    spec, repo = toy_sweep(tmp_path, monkeypatch)
+    quiet = {"poll_seconds": 0, "repo": repo, "plots": False, "log": lambda *a: None}
+    pipeline.run(spec, steps=["A1"], popen=ShortRun, **quiet)
+    configurations = pipeline.step_configurations(spec, "A1", pipeline.read_state(spec))
+    runs = pipeline.runs_of(spec, "A1", configurations)
+    assert {pipeline.train_state(r) for r in runs} == {SHORT_OF_BUDGET}
+    #validated, as such runs were: a validation of training short of its budget doesn't count, so A1 isn't finished
+    for r in runs:
+        DummyRun(pipeline.expand(r.validate_command(), spec))
+    results = pipeline.collect(spec, "A1", configurations)
+    assert not results["validated"].any() and not pipeline.finished(results)
+    #run again, each trains on to its budget and is validated again, its earlier validation set aside
+    state = pipeline.run(spec, steps=["A1"], popen=DummyRun, **quiet)
+    assert state["steps"]["A1"]["finished"]
+    assert all(pipeline.train_state(r) == pipeline.DONE and pipeline.validation_state(r) == pipeline.DONE for r in runs)
+    assert all(os.path.isdir(r.validate_folder + "_short_of_budget") for r in runs)
 
 
 # --- the command line (python run.py sweep) ---

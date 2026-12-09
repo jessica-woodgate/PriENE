@@ -638,3 +638,13 @@ commit's.
   Melting Pot's backend alone, which this work didn't touch.
 - The Fruit Market pilots' recorded configurations predate rewards in training configs, so the earlier tool can read them but not
   rerun them.
+
+**Budgeted runs stopped at the exploration floor (found and fixed 9 Dec 2026).** A run with an episode budget and no convergence
+monitor (Fruit Market's, `budget = {"episodes": 300}`) stopped when epsilon reached its floor, not at its budget
+(`execute.keeps_training`), so Fruit Market's A1 runs ended at episode 150 or 211 (their E), with no greedy training, and early
+stopping (at episode 225 or 255) never ran; c00, still exploring at 300, was the only run to reach its budget. Harvest's sweep trains
+until converged and wasn't affected. Now a budgeted run trains on greedily to its budget. A complete run short of its budget is
+`short of budget` in the sweep (`states.SHORT_OF_BUDGET`): run again, it trains on from its checkpoint to its budget (`run.py`
+continues it, `naming.on_complete`), and its earlier validation is moved to `validate_short_of_budget/` and run again; until then
+that validation doesn't count, so the step isn't finished. Fruit Market's A1 runs were continued this way, under a new freeze.
+`tests/test_training_budget.py` and `tests/test_sweep_pipeline.py` cover it.

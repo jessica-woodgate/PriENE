@@ -73,8 +73,9 @@ def within_training_budget(model_inst):
 def keeps_training(model_inst, convergence=None, stop=None):
     """
     Whether a training run trains on: until exploration has decayed to its floor (within its training config's budget), and then, given a
-    ConvergenceMonitor (--until-converged), until its learning has converged or it reaches the monitor's max_episodes; or until it is
-    asked to stop (checked only between episodes, so it stops as a run does at its end)
+    ConvergenceMonitor (--until-converged), until its learning has converged or it reaches the monitor's max_episodes; without one, a
+    run with a budget (max_training_episodes) trains on greedily to it, and a run without one stops; or until it is asked to stop
+    (checked only between episodes, so it stops as a run does at its end)
     """
     if stop is not None and stop.requested and model_inst.day == 0:
         return False
@@ -82,7 +83,10 @@ def keeps_training(model_inst, convergence=None, stop=None):
         return False
     if round(model_inst.epsilon, 5) > model_inst.min_epsilon:
         return True
-    return convergence is not None and convergence.keep_training(model_inst.episode)
+    if convergence is not None:
+        return convergence.keep_training(model_inst.episode)
+    #until 9 Dec 2026 a budgeted run stopped here, when exploration reached its floor, short of its budget (naming.short_of_budget)
+    return model_inst.training_config.max_training_episodes is not None
 
 
 def run_simulation(model_inst, render, wandb_project=None, convergence=None, stop=None):
@@ -189,6 +193,10 @@ def enter_run_folder(config, condition, configuration, flags, ask_continue=None)
     if action == "continue (not converged)":
         #a training run that stopped when exploration decayed (or before converging) trains on from its checkpoint until converged
         print(f"{folder} is complete, but its learning hasn't converged: continuing it from its checkpoint until it has.")
+        flags["continue_run"] = True
+    elif action == "continue (short of budget)":
+        #a budgeted training run that stopped when exploration decayed (as runs did until 9 Dec 2026) trains on to its budget
+        print(f"{folder} is complete, but short of its training config's max_training_episodes: continuing it from its checkpoint to them.")
         flags["continue_run"] = True
     elif action in ("continue", "ask") and _continue_complete(folder, flags, ask_continue):
         #a complete direct training run (no experiment) trains on from its checkpoint only when asked to (--continue y, or the prompt)

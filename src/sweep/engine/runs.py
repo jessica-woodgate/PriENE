@@ -12,7 +12,7 @@ from ... import process_pool
 from ...run_record import read_status, write_status
 from . import metrics
 from .configurations import REPO, describe
-from .states import DONE, NOT_CONVERGED, STOPPED_EARLY
+from .states import DONE, NOT_CONVERGED, SHORT_OF_BUDGET, STOPPED_EARLY
 
 CHECKPOINT_EVERY = 10
 POLL_SECONDS = 60
@@ -71,9 +71,24 @@ def train_state(run):
     if status == STOPPED_EARLY:
         return STOPPED_EARLY
     if status == "complete":
-        budgeted = not run.spec["environment"].budget.get("until_converged")
-        return DONE if budgeted or metrics.learning(run.train_folder) in (metrics.CONVERGED, metrics.CAPPED) else NOT_CONVERGED
+        budget = run.spec["environment"].budget
+        if not budget.get("until_converged"):
+            report = run.training_report()
+            return DONE if report is not None and report["episode"].max() >= budget["episodes"] else SHORT_OF_BUDGET
+        return DONE if metrics.learning(run.train_folder) in (metrics.CONVERGED, metrics.CAPPED) else NOT_CONVERGED
     return status
+
+
+def set_validation_aside(run, log=print):
+    """A run trained on (short of its budget) is validated again: its earlier validation moved to validate_short_of_budget[_<k>]/"""
+    if not os.path.isdir(run.validate_folder):
+        return
+    aside, k = run.validate_folder + "_short_of_budget", 1
+    while os.path.exists(aside):
+        k += 1
+        aside = f"{run.validate_folder}_short_of_budget_{k}"
+    os.replace(run.validate_folder, aside)
+    log(f"{run.name}: its validation (of training short of its budget) moved to {os.path.basename(aside)}/")
 
 
 def validation_state(run):
@@ -103,6 +118,8 @@ def train(run, poll_seconds=POLL_SECONDS, log=print, popen=None):
     if state in (DONE, STOPPED_EARLY, "running"):
         return state
     log(f"training {run.name}" + (f" ({state})" if state != "not started" else ""))
+    if state == SHORT_OF_BUDGET:
+        set_validation_aside(run, log)
     launch = {"popen": popen} if popen else {}
     _, reason = process_pool.launch(expand(run.train_command(), run.spec), os.path.join(run.folder, "train_runner.log"),
                                     watch=lambda: early_stop_reason(run), poll_seconds=poll_seconds, **launch)

@@ -237,7 +237,8 @@ def given_training_config(config):
 def on_complete(config, folder, continue_run=None):
     """
     What relaunching a complete run does (execute.enter_run_folder does it, and the summary's "will" says it): "continue (not converged)"
-    for training until converged that hasn't; for a direct (adhoc) training run, "continue" or "nothing" as --continue says, else "ask";
+    for training until converged that hasn't; "continue (short of budget)" for other training (not adhoc) short of its budget
+    (short_of_budget); for a direct (adhoc) training run, "continue" or "nothing" as --continue says, else "ask";
     "rerun" for a direct test run (its earlier outputs moved aside); otherwise "nothing"
     """
     from src.convergence import training_finished
@@ -248,7 +249,21 @@ def on_complete(config, folder, continue_run=None):
         return {True: "continue", False: "nothing", None: "ask"}[None if continue_run is None else bool(continue_run)]
     if config.mode == "test" and adhoc:
         return "rerun"
+    if config.mode == "train" and not config.training_options.until_converged and short_of_budget(config, folder):
+        return "continue (short of budget)"
     return "nothing"
+
+
+def short_of_budget(config, folder):
+    """
+    Whether a complete training run with a budget (its training config's max_training_episodes) finished fewer episodes than it: until
+    9 Dec 2026 a budgeted run stopped when exploration reached its floor (execute.keeps_training), e.g. Fruit Market's sweep runs
+    """
+    from src import training_config as tc
+    from src.checkpoints import finished_episode
+    training = given_training_config(config) or tc.for_scenario(config.scenario.name)
+    episode = finished_episode(os.path.join(folder, ""), None)
+    return training.max_training_episodes is not None and episode is not None and episode < training.max_training_episodes
 
 
 def config_name(config):
