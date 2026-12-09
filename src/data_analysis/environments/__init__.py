@@ -19,6 +19,10 @@ import os
 from src.data_analysis.environments import harvest
 
 ENVIRONMENTS = [harvest]
+#every environment's episode reports, one row per episode (harvest's, and Fruit Market's fm_); a training run's are named
+#..._train_..., and are its learning curve
+EPISODE_REPORTS = ["model_episode_reports_*.csv", "fm_model_episode_reports_*.csv"]
+TRAINING_REPORT = "_reports_train_"
 MAIN_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.MAIN_METRICS]
 LOWER_IS_BETTER = set().union(*(environment.LOWER_IS_BETTER for environment in ENVIRONMENTS))
 SELECTION_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.SELECTION_METRICS]
@@ -30,7 +34,8 @@ DESCRIPTIVE_METRICS = [metric for environment in ENVIRONMENTS for metric in envi
 def _environment(results):
     """The first environment whose agent reports are in the results folder, and its first agent report; (None, None) if none"""
     for environment in ENVIRONMENTS:
-        reports = glob.glob(os.path.join(results, environment.AGENT_REPORTS))
+        #sorted, so a folder with several reports gives the same one every time
+        reports = sorted(glob.glob(os.path.join(results, environment.AGENT_REPORTS)))
         if reports:
             return environment, reports[0]
     return None, None

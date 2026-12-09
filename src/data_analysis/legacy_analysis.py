@@ -129,8 +129,9 @@ def episode_data(episodes, metrics=msa.MAIN_METRICS):
     """
     The metrics per society, training seed, condition and test episode, and all_conditions: each run (society and seed) and episode
     index's mean over the conditions, as the current analysis's all_conditions averages each run over them (only runs and episodes
-    found in every condition). Its mean is the mean of the current all_conditions run means; its sd is smaller than theirs, which pools
-    each condition's variance, because averaging over conditions smooths the episodes
+    found in every condition). Its mean is the mean of the current all_conditions run means, except for a metric missing in some
+    episodes (cooperative_proportion, where no norm emerged), averaged here over the conditions it has; its sd is smaller than theirs,
+    which pools each condition's variance, because averaging over conditions smooths the episodes
     """
     keys = ["society", "training_seed", "episode"]
     data = episodes[keys + ["test_condition"] + metrics].copy()
@@ -192,7 +193,7 @@ def _condition_tests(task):
 
 def legacy_tests(data, chosen, aggregations, metrics=msa.MAIN_METRICS, workers=1):
     """Both variants' tests in every condition (and all_conditions): (anova, tukey, cohens_d, groups) tables"""
-    tasks = [(condition, group, msa._as_tuple(chosen.get(condition)), aggregations, metrics)
+    tasks = [(condition, group, msa.as_tuple(chosen.get(condition)), aggregations, metrics)
              for condition, group in data.groupby("test_condition", sort=True)]
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -238,15 +239,19 @@ def compare_priene(tukey, cohens, contrasts, paired):
     return pd.DataFrame(rows)
 
 
-def compare_best_groups(groups, ties):
-    """Comparison 2: each society's group by the paper's Tukey (variant A, and its seeds in B) and by best_and_ties (the current analysis)"""
+def compare_best_groups(groups, marked):
+    """
+    Comparison 2: each society's group by the paper's Tukey (variant A, and its seeds in B) and by best_and_ties (marked, the current
+    analysis; not tested: no test against the best)
+    """
     pooled = groups[groups["variant"] == POOLED]
     per_seed = groups[groups["variant"] == PER_SEED]
     counts = per_seed.groupby(["test_condition", "metric", "society"])["group"].value_counts().unstack(fill_value=0)
     rows = []
     for r in pooled.itertuples():
-        means, best, tied = ties.get((r.test_condition, r.metric), (None, None, set()))
-        new = BEST if r.society == best else JOINT_BEST if r.society in tied else WORSE_THAN_BEST
+        _, best, tied, worse = marked.get((r.test_condition, r.metric), msa.UNMARKED)
+        new = (BEST if r.society == best else JOINT_BEST if r.society in tied else WORSE_THAN_BEST if r.society in worse
+               else NOT_TESTABLE)
         seed_counts = counts.loc[(r.test_condition, r.metric, r.society)] if (r.test_condition, r.metric, r.society) in counts.index else {}
         rows.append({"test_condition": r.test_condition, "metric": r.metric, "society": r.society, "mean": r.mean,
                      "old_best": r.best, "old_group": r.group, "old_best_bold": r.best_bold, "new_best": best, "new_group": new,
@@ -279,8 +284,8 @@ def per_seed_priene(seed_means, aggregations, chosen, metrics=msa.SELECTION_METR
     data = data[data["society"].isin(aggregations) & data["metric"].isin(metrics)]
     rows = []
     for (condition, seed), group in data.groupby(["test_condition", "training_seed"]):
-        decision = msa.choose_priene(msa._wide(group, "mean"), msa._wide(group, "sd"))
-        fixed = msa._as_tuple(chosen.get(condition))
+        decision = msa.choose_priene(*msa.selection_inputs(group))
+        fixed = msa.as_tuple(chosen.get(condition))
         rows.append({"test_condition": condition, "training_seed": seed, "chosen_in_seed": ";".join(decision["chosen"]),
                      "tie_break": decision["tie_break"], "priene_fixed": ";".join(fixed), "same": tuple(decision["chosen"]) == fixed})
     return pd.DataFrame(rows)
@@ -301,9 +306,9 @@ def pooled_choice_check(data, seed_means, aggregations, chosen, metrics=msa.SELE
     gap = float((pooled - run_means.reindex(pooled.index)).abs().max())
     choices = {}
     for condition, group in current.groupby("test_condition"):
-        sds = np.sqrt(msa._wide(group.assign(variance=group["sd"] ** 2), "variance"))
+        _, sds = msa.selection_inputs(group)
         means = pooled.loc[condition].unstack("metric")
-        choices[condition] = (tuple(msa.choose_priene(means, sds)["chosen"]), msa._as_tuple(chosen.get(condition)))
+        choices[condition] = (tuple(msa.choose_priene(means, sds)["chosen"]), msa.as_tuple(chosen.get(condition)))
     return gap, choices
 
 
@@ -339,16 +344,6 @@ def proportions(tukey, contrasts_all, paired_all, priene_table, paired_priene):
 
 # ── the summary ─────────────────────────────────────────────────
 
-def _markdown(table, index=True):
-    """A DataFrame as a markdown table (no tabulate dependency)"""
-    frame = table.reset_index() if index else table
-    header = [str(c) for c in frame.columns]
-    lines = ["| " + " | ".join(header) + " |", "|" + "|".join("---" for _ in header) + "|"]
-    for row in frame.itertuples(index=False):
-        lines.append("| " + " | ".join(f"{v:.3g}" if isinstance(v, float) else str(v) for v in row) + " |")
-    return "\n".join(lines)
-
-
 def _crosstab(rows, old, new):
     table = pd.crosstab(rows[old], rows[new], margins=True, margins_name="total")
     table.index.name, table.columns.name = f"old ({old}) \\ new", None
@@ -356,7 +351,6 @@ def _crosstab(rows, old, new):
 
 
 def summary(priene_table, groups_table, variation, seed_choices, headline, check, anova, tukey, priene_label):
-    conditions = list(dict.fromkeys(priene_table["test_condition"]))
     lines = ["# The earlier paper's procedure on harvest_final (supplement)", "", f"**{NOTE}**", "",
              "The paper's tests (Woodgate & Ajmeri 2025, Section 3) are run on the same episode-level metrics as the current analysis, "
              "by the paper's own code (`SocietyAnalysis._perform_anova`: a one-way ANOVA with statsmodels' `anova_lm` and Tukey's HSD "
@@ -367,10 +361,10 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
              "## 1. PriENE against baseline, utilitarian, egalitarian and maximin", "",
              "The paper's verdict (variant A, Tukey within PriENE and the four principles) against the current analysis's (run means, "
              "Holm over every aggregation against every other society; equivalence within 0.2 within-run sds):", "",
-             _markdown(_crosstab(priene_table, "old_verdict", "new_verdict")), ""]
+             msa.markdown_table(_crosstab(priene_table, "old_verdict", "new_verdict")), ""]
     for comparator in PRINCIPLES:
         rows = priene_table[priene_table["comparator"] == comparator]
-        lines += [f"Against {comparator}:", "", _markdown(_crosstab(rows, "old_verdict", "new_verdict")), ""]
+        lines += [f"Against {comparator}:", "", msa.markdown_table(_crosstab(rows, "old_verdict", "new_verdict")), ""]
     ratio = priene_table["d_ratio_old_over_new"].replace([np.inf, -np.inf], np.nan)
     in_conditions = priene_table["test_condition"] != msa.ALL_CONDITIONS
     lines += ["Effect sizes: the paper's Cohen's d (pooled sd of every episode, all seeds together) against the current d_episode "
@@ -384,7 +378,7 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
     lines += ["## 2. The best society in each condition and metric", "",
               "The paper's groups (Tukey over all 8 societies, variant A: the best, those not significantly different from it — joint "
               "best — and the rest) against the current analysis's (best_and_ties: the main test on run means, Holm over the 28 pairs):",
-              "", _markdown(_crosstab(groups_table, "old_group", "new_group")), ""]
+              "", msa.markdown_table(_crosstab(groups_table, "old_group", "new_group")), ""]
     joint = groups_table.groupby(["test_condition", "metric"]).agg(old=("old_group", lambda g: int((g == JOINT_BEST).sum())),
                                                                    new=("new_group", lambda g: int((g == JOINT_BEST).sum())))
     same_best = groups_table.drop_duplicates(["test_condition", "metric"])
@@ -395,7 +389,7 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
               f"current analysis finds no joint best in {int((joint['new'] == 0).sum())}. The best society itself is the same under both "
               f"in {int((same_best['old_best'] == same_best['new_best']).sum())} of {len(same_best)} tables (variant A's pooled means are "
               "the run means' means).", "", "Number of joint best societies per table:", "",
-              _markdown(pd.crosstab(joint["old"], joint["new"], margins=True, margins_name="total").rename_axis(index="old \\ new", columns=None)),
+              msa.markdown_table(pd.crosstab(joint["old"], joint["new"], margins=True, margins_name="total").rename_axis(index="old \\ new", columns=None)),
               ""]
     seeds = int(variation["seeds"].max())
     priene_rows = variation[variation["comparison"] == "priene_vs_principle"].dropna(axis=1, how="all")
@@ -404,7 +398,7 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
     lines += ["## 3. How much the paper's conclusions depend on the seed (variant B)", "",
               f"For each of PriENE's {len(priene_rows)} comparisons, the number of seeds (of {seeds}) in which the paper's procedure "
               "calls PriENE significantly better (rows) and significantly worse (columns):", "",
-              _markdown(pd.crosstab(priene_rows["seeds_significantly_better"], priene_rows["seeds_significantly_worse"])
+              msa.markdown_table(pd.crosstab(priene_rows["seeds_significantly_better"], priene_rows["seeds_significantly_worse"])
                         .rename_axis(index="better \\ worse", columns=None)), "",
               f"- The same verdict in all {seeds} seeds: "
               f"{int(((priene_rows[['seeds_significantly_better', 'seeds_significantly_worse', 'seeds_not_significant']] == seeds).any(axis=1)).sum())} "
@@ -417,7 +411,7 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
     opposite = priene_rows[priene_rows["opposite"]]
     if len(opposite):
         lines += ["PriENE's comparisons with opposite conclusions in different seeds:", "",
-                  _markdown(opposite[["test_condition", "metric", "society_a", "society_b", "seeds_significantly_better",
+                  msa.markdown_table(opposite[["test_condition", "metric", "society_a", "society_b", "seeds_significantly_better",
                                       "seeds_significantly_worse", "seeds_not_significant", "old_verdict_pooled", "new_verdict"]], index=False), ""]
     flipped = group_rows[group_rows["opposite"]]
     if len(flipped):
@@ -425,7 +419,7 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
             cases=("society_a", "size"), societies=("society_a", lambda s: ", ".join(f"{k} {v}" for k, v in s.value_counts().items())))
         lines += ["Societies best in one seed and significantly worse than the best in another, by condition (each listed in "
                   "per_seed_variation.csv, comparison best_group, opposite true; the number after a society is its metrics):", "",
-                  _markdown(by_condition), ""]
+                  msa.markdown_table(by_condition), ""]
     gap, choices = check
     agree = all(new == old for new, old in choices.values())
     lines += ["### PriENE within each seed", "",
@@ -437,8 +431,8 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
     fixed = seed_choices.drop_duplicates("test_condition").set_index("test_condition")["priene_fixed"]
     wide.insert(0, "PriENE", fixed)
     wide["seeds agreeing"] = seed_choices.groupby("test_condition")["same"].sum()
-    lines += [_markdown(wide.rename(columns=lambda c: f"seed {c}" if isinstance(c, (int, np.integer)) else c)), ""]
-    lines += ["## 4. How often each procedure calls a comparison significant", "", _markdown(headline, index=False), "",
+    lines += [msa.markdown_table(wide.rename(columns=lambda c: f"seed {c}" if isinstance(c, (int, np.integer)) else c)), ""]
+    lines += ["## 4. How often each procedure calls a comparison significant", "", msa.markdown_table(headline, index=False), "",
               "The old procedure's family for PriENE is PriENE and the four principles (Tukey over 10 pairs); the current main test's is "
               "every aggregation against every other society (Holm over 16). For all pairs both families are the 28 pairs of the 8 "
               "societies. Variant B's share is the mean over the seeds of each seed's share.", ""]
@@ -449,7 +443,8 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
               f"- ANOVAs: {int(anova['significant'].sum())} of {len(anova)} significant at p < 0.05; "
               f"{int(anova['p_anova'].isna().sum())} couldn't be done (every value the same).",
               "- all_conditions: each run and episode index's metrics averaged over the 8 conditions (episode i of every condition), "
-              "so its mean is the current all_conditions mean; the pairing of episodes across conditions by index is arbitrary, so its "
+              "so its mean is the current all_conditions mean (cooperative_proportion's differs by up to 0.002: it is averaged over the "
+              "conditions where a norm emerged in the episode); the pairing of episodes across conditions by index is arbitrary, so its "
               "episode-level spread is not meaningful beyond this comparison.",
               "- The current analysis's outputs (analysis/) are read, not changed."]
     return "\n".join(lines) + "\n"

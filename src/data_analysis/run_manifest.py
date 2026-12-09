@@ -17,9 +17,9 @@ import glob
 import json
 import os
 import pandas as pd
+from src.run_record import RUN_FILE
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RUN_FILE = "run.json"
 COLUMNS = ["file", "file_type", "agent_id", "mode", "scenario", "condition", "society", "training_seed", "test_seed", "reward_config",
            "sanction", "positive_sanction_only", "death_reward", "throw_reward", "forage_reward", "eat_reward", "ethics_rewards", "status",
            "learning", "last_episode", "run_folder"]

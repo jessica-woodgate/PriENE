@@ -146,6 +146,19 @@ def test_norms_are_counted_by_the_seeds_they_emerged_in(experiment):
     norms = results["norms"]
     kind = norms[norms["society"] == "kind"].set_index("norm")["seeds"]
     assert kind["IF,a,THEN,eat"] == len(SEEDS) and kind["IF,rare,THEN,move"] == 1
+    #the same order every run (norms are collected in sets): by condition, society, seeds (most first), then the norm
+    assert norms.equals(norms.sort_values(["test_condition", "society", "seeds", "norm"], ascending=[True, True, False, True],
+                                          ignore_index=True))
+
+
+def test_a_test_runs_episode_report_is_never_a_training_report(tmp_path):
+    """A results folder holding a training report too (model_episode_reports_train_*, sorted first) still gives the test episodes"""
+    run = tmp_path / "test" / CONDITION / "baseline" / "train_seed_1"
+    agent_rows = [{"agent_id": 0, "episode": e, "day": 1, "berries": 1, "berries_consumed": 0, "days_left_to_live": 5} for e in (1, 2)]
+    write_run(str(run), "test", "baseline", 1, CONDITION, agent_rows, [{"episode": e, "mean_reward": 7.0} for e in (1, 2)],
+              train_rewards=[0.0] * 9)
+    table = msa.episode_metrics(str(run))
+    assert list(table["episode"]) == [1, 2] and list(table["episode_mean_reward"]) == [7.0, 7.0]
 
 
 def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path):
@@ -387,11 +400,15 @@ def seed_means_of(values, metric):
 def test_the_best_society_and_those_not_significantly_different_from_it_are_marked():
     noise = [0.1, -0.1, 0.05, -0.05, 0.0]
     values = {"a": [10 + n for n in noise], "b": [9.95 - n for n in noise], "c": [0 + n for n in noise]}
-    means, best, ties = msa.best_and_ties(seed_means_of(values, "M4_total_berries"))[("c", "M4_total_berries")]
-    assert best == "a" and ties == {"b"} and means["a"] == pytest.approx(10)
+    means, best, ties, worse = msa.best_and_ties(seed_means_of(values, "M4_total_berries"))[("c", "M4_total_berries")]
+    assert best == "a" and ties == {"b"} and worse == {"c"} and means["a"] == pytest.approx(10)
     #lower is better for inequality
-    _, best, ties = msa.best_and_ties(seed_means_of(values, "M1_inequality_berries"))[("c", "M1_inequality_berries")]
-    assert best == "c" and ties == set()
+    _, best, ties, worse = msa.best_and_ties(seed_means_of(values, "M1_inequality_berries"))[("c", "M1_inequality_berries")]
+    assert best == "c" and ties == set() and worse == {"a", "b"}
+    #a society with no test against the best (one seed: no residual df) is neither a tie nor worse
+    one_seed = {"a": [5.0], "b": [4.0]}
+    _, _, ties, worse = msa.best_and_ties(seed_means_of(one_seed, "M4_total_berries"))[("c", "M4_total_berries")]
+    assert ties == set() and worse == set()
 
 
 def test_the_descriptive_metrics_are_summarised_in_a_section_of_their_own():

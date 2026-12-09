@@ -27,8 +27,8 @@ class NormProcessing():
         return episode_norm_dfs, cooperative_dfs, norms_tendencies
 
     def _process_society_norms(self, input_file, output_file):
-        f = open(input_file)
-        norm_data = json.load(f)
+        with open(input_file) as file:
+            norm_data = json.load(file)
         #counts total norms, cooperative norms, and proportion of cooperative norms for each episode
         episode_norm_data = self._count_norms(norm_data, output_file)
         #merges norms repeated across episodes and writes unique norms to file
@@ -94,8 +94,7 @@ class NormProcessing():
         Merges duplicates of norms into one dictionary
         Args:
             data: Norm base to remove duplicates from (dictionary).
-            filename: The file to write the unique set of norms to.
-            filter: Whether to filter the norms by fitness and number of instances.
+            output_file: The path prefix the unique set of norms is written to (_merged.json and its key lists).
 
         Returns:
             A dictionary containing the unique set of norms.

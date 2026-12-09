@@ -75,7 +75,7 @@ import pandas as pd
 from scipy import stats
 
 from src.data_analysis import environments
-from src.run_record import RUN_FILE, read_status, results_folders
+from src.run_record import RUN_FILE, read_run_record, read_status, results_folders
 
 #each environment's main metrics (environments/: harvest's M1-M4 of each variable, M5, the emerged norms and the proportion cooperative),
 #which of them are better lower, those PriENE is chosen on (step 1), and the paper's tables
@@ -132,11 +132,6 @@ def condition_of(run, folder):
     return os.path.relpath(run, os.path.join(folder, "test")).split(os.sep)[0]
 
 
-def read_record(run):
-    with open(os.path.join(run, RUN_FILE)) as file:
-        return json.load(file)
-
-
 def run_reports(run, pattern):
     """A run's reports matching pattern, from the first of its results folders that has any (reports/ in a run folder's own layout)"""
     for results in results_folders(run):
@@ -148,13 +143,14 @@ def run_reports(run, pattern):
 
 def episode_metrics(run, sweep=False):
     """One row per test episode of a run, with every metric (with sweep: the sweep's metrics from the agent reports, and no norms)"""
-    #the first of the run's results folders (reports/ in a run folder's own layout, else data/results/current_run/) that has its reports
-    results, episode_reports = None, []
-    for results in results_folders(run)[:2]:
-        episode_reports = glob.glob(os.path.join(results, "model_episode_reports_*.csv")) + glob.glob(os.path.join(results, "fm_model_episode_reports_*.csv"))
+    #the first of the run's results folders (run_record.results_folders) with an episode report that isn't a training run's; its
+    #agent reports and norms are read from the same folder
+    for results in results_folders(run):
+        episode_reports = [path for pattern in environments.EPISODE_REPORTS for path in sorted(glob.glob(os.path.join(results, pattern)))
+                           if environments.TRAINING_REPORT not in os.path.basename(path)]
         if episode_reports:
             break
-    if not episode_reports:
+    else:
         return None
     episodes = pd.read_csv(episode_reports[0])
     numeric = [c for c in episodes.columns if c not in NOT_METRICS and pd.api.types.is_numeric_dtype(episodes[c])]
@@ -168,7 +164,7 @@ def episode_metrics(run, sweep=False):
     if metrics is None:
         return table
     table = metrics.merge(table, on="episode", how="left")
-    norm_files = [] if sweep else run_reports(run, "*_emerged_norms.json")
+    norm_files = [] if sweep else sorted(glob.glob(os.path.join(results, "*_emerged_norms.json")))
     if norm_files:
         norms = environments.norm_report_metrics(results, norm_files[0])
         if len(norms) and not norms["episode"].isin(table["episode"]).any():
@@ -187,7 +183,7 @@ def collect(folder, expected=None):
     """
     rows, report = [], {"incomplete": [], "missing": [], "machines": {}}
     for run in run_folders(folder, "test"):
-        record = read_record(run)
+        record = read_run_record(run)
         config = record["configuration"]
         status = read_status(run)
         if status != "complete":
@@ -269,15 +265,13 @@ def holm(p_values):
 def planned_pairs(societies, focal=None):
     """
     The pairs of societies tested (docs/data_analysis.md): with focal societies (e.g. the PriENE aggregations), each focal society
-    against each society that isn't focal, written (focal, other); without, every pair
+    against each society that isn't focal, written (focal, other); without, every pair. A focal society with no runs here (e.g. no value
+    of a metric in one condition) has no pairs; analyse checks that each is in the experiment at all
     """
     societies = sorted(societies)
     if not focal:
         return list(itertools.combinations(societies, 2))
-    missing = [f for f in focal if f not in societies]
-    if missing:
-        raise ValueError(f"focal societies {missing} aren't among the societies analysed ({', '.join(societies)})")
-    return [(f, other) for f in focal for other in societies if other not in focal]
+    return [(f, other) for f in focal if f in societies for other in societies if other not in focal]
 
 
 CONTRAST_COLUMNS = ["test_condition", "metric", "society_a", "society_b", "seeds_a", "seeds_b", "mean_a", "mean_b", "difference", "se",
@@ -414,8 +408,14 @@ def choose_priene(means, sds):
     return {**result, "chosen": tied, "tie_break": "unresolved"}
 
 
-def _wide(group, column):
-    return group.pivot_table(index="society", columns="metric", values=column, aggfunc="mean")
+def selection_inputs(group):
+    """
+    What choose_priene takes from run means (per_seed's rows; one condition's, or one seed's): each society's mean of its run means
+    on each metric, and its within-run sd of a test episode pooled over its runs (as d_episode pools it; None without an sd column)
+    """
+    wide = lambda frame, column: frame.pivot_table(index="society", columns="metric", values=column, aggfunc="mean")
+    sds = np.sqrt(wide(group.assign(variance=group["sd"] ** 2), "variance")) if "sd" in group else None
+    return wide(group, "mean"), sds
 
 
 def selection(seed_means, aggregations, metrics=SELECTION_METRICS):
@@ -429,15 +429,14 @@ def selection(seed_means, aggregations, metrics=SELECTION_METRICS):
     rows = []
     data = seed_means[seed_means["society"].isin(aggregations) & seed_means["metric"].isin(metrics)]
     for condition, group in data.groupby("test_condition"):
-        sds = (np.sqrt(_wide(group.assign(variance=group["sd"] ** 2), "variance")) if "sd" in group else None)
-        decision = choose_priene(_wide(group, "mean"), sds)
-        overall = _metric_ranks(_wide(group, "mean"))
+        means, sds = selection_inputs(group)
+        decision = choose_priene(means, sds)
+        overall = _metric_ranks(means)
         mean_rank = decision["rounds"][0]
         firsts = (overall == 1).sum(axis=1)
         chosen_by_seed, seed_ties = [], 0
         for _, seed_group in group.groupby("training_seed"):
-            seed_sds = _wide(seed_group, "sd") if "sd" in seed_group else None
-            seed_decision = choose_priene(_wide(seed_group, "mean"), seed_sds)
+            seed_decision = choose_priene(*selection_inputs(seed_group))
             chosen_by_seed += seed_decision["chosen"]
             seed_ties += seed_decision["tie_break"] == "unresolved"
         chosen = decision["chosen"]
@@ -459,7 +458,7 @@ def selection(seed_means, aggregations, metrics=SELECTION_METRICS):
     return pd.DataFrame(rows)
 
 
-def _as_tuple(value):
+def as_tuple(value):
     """A condition's PriENE as a tuple of aggregations (None: none; one name: that one)"""
     if value is None:
         return ()
@@ -481,7 +480,7 @@ def priene_contrasts(seed_means, aggregations, chosen, margin=EQUIVALENCE_MARGIN
     the best of four and then testing only it would favour PriENE by chance (each of four has a shot at looking best)
     """
     everything = run_level_contrasts(seed_means, focal=aggregations, margin=margin)
-    everything.insert(2, "priene", [a in _as_tuple(chosen.get(c)) for c, a in zip(everything["test_condition"], everything["society_a"])])
+    everything.insert(2, "priene", [a in as_tuple(chosen.get(c)) for c, a in zip(everything["test_condition"], everything["society_a"])])
     return everything
 
 
@@ -527,13 +526,11 @@ def _unbalanced(data):
 
 def _split_plot(data):
     """The split-plot ANOVA of across_conditions on one metric's run means (one row per society x seed x condition); [] if unbalanced"""
-    wide = data.pivot_table(index=["society", "training_seed"], columns="test_condition", values="mean")
-    if wide.isna().any().any() or wide.index.get_level_values(0).nunique() < 2 or wide.shape[1] < 2:
+    if _unbalanced(data):
         return []
+    wide = data.pivot_table(index=["society", "training_seed"], columns="test_condition", values="mean")
     societies = wide.index.get_level_values(0).nunique()
     seeds = wide.index.get_level_values(1).nunique()
-    if len(wide) != societies * seeds:
-        return []
     conditions = wide.shape[1]
     y = wide.to_numpy(dtype=float)
     society_of = wide.index.get_level_values(0).to_numpy()
@@ -745,7 +742,7 @@ def norms_by_seed(folder):
     for run in run_folders(folder, "test"):
         if read_status(run) != "complete":
             continue
-        config = read_record(run)["configuration"]
+        config = read_run_record(run)["configuration"]
         for path in run_reports(run, "*_emerged_norms.json"):
             with open(path) as file:
                 episodes = json.load(file)
@@ -753,15 +750,16 @@ def norms_by_seed(folder):
             for norm in norms:
                 seen.setdefault((config["society"], condition_of(run, folder), norm), set()).add(config["seed"])
     rows = [{"society": s, "test_condition": c, "norm": n, "seeds": len(seeds)} for (s, c, n), seeds in seen.items()]
-    return pd.DataFrame(rows, columns=["society", "test_condition", "norm", "seeds"]).sort_values(["test_condition", "society", "seeds"],
-                                                                                                    ascending=[True, True, False])
+    #sorted to the norm, so the file is the same on every run (the norms are collected in sets, whose order varies between processes)
+    return pd.DataFrame(rows, columns=["society", "test_condition", "norm", "seeds"]).sort_values(
+        ["test_condition", "society", "seeds", "norm"], ascending=[True, True, False, True], ignore_index=True)
 
 
 def learning_curves(folder):
     """Each society's training reward per episode (mean_reward of its training report): mean and sd across seeds"""
     rows = []
     for run in run_folders(folder, "train"):
-        config = read_record(run)["configuration"]
+        config = read_run_record(run)["configuration"]
         reports = run_reports(run, "*model_episode_reports_train_*.csv")
         if not reports:
             continue
@@ -793,14 +791,16 @@ def paper_table(levels, paired, condition, metrics=MAIN_METRICS, reference=None,
     With priene, reference may be several aggregations (an unresolved tie, step 1): every one is named in its PriENE row, and d is
     against the first of them, as the caption says
     """
-    tied = _as_tuple(reference) if priene else ()
-    reference = (tied[0] if tied else None) or reference or BASELINE
+    tied = as_tuple(reference) if priene else ()
+    if priene and not tied:
+        raise ValueError(f"no aggregation was chosen as {PRIENE} in {condition}")
+    reference = tied[0] if tied else (reference or BASELINE)
     rows = []
     level = levels[(levels["test_condition"] == condition) & (levels["metric"].isin(metrics))]
     for society, group in level.groupby("society"):
         label = society
-        if priene and society in (tied or (reference,)):
-            label = f"{society} ({PRIENE})" if len(tied) <= 1 else f"{society} ({PRIENE}, tied: {', '.join(tied)})"
+        if society in tied:
+            label = f"{society} ({PRIENE})" if len(tied) == 1 else f"{society} ({PRIENE}, tied: {', '.join(tied)})"
         row = {"Society": label}
         for metric in metrics:
             m = group[group["metric"] == metric]
@@ -876,7 +876,8 @@ def best_and_ties(seed_means, alpha=0.05):
     For each condition and metric: each society's mean of its run means, the best society (the highest; the lowest if lower is better),
     and the societies not significantly different from it. Every pair is tested (run_level_contrasts, Holm over all the pairs), so
     picking out the best afterwards needs no further correction; with more pairs in the family than the main test's, it finds fewer
-    differences. Returns {(condition, metric): (means, best, ties)}
+    differences. Returns {(condition, metric): (means, best, ties, worse)}: ties not significantly different from the best, worse
+    significantly worse than it (a society in neither has no test against the best)
     """
     contrasts = run_level_contrasts(seed_means)
     result = {}
@@ -885,10 +886,9 @@ def best_and_ties(seed_means, alpha=0.05):
         best = means.idxmin() if metric in LOWER_IS_BETTER else means.idxmax()
         family = contrasts[(contrasts["test_condition"] == condition) & (contrasts["metric"] == metric)
                            & ((contrasts["society_a"] == best) | (contrasts["society_b"] == best))]
-        #a society with no test against the best (e.g. too few runs) isn't marked either way
-        tied = family[~(family["p_holm"] < alpha)]
-        ties = {b if a == best else a for a, b in zip(tied["society_a"], tied["society_b"])}
-        result[(condition, metric)] = (means, best, ties)
+        #a society with no test against the best (too few runs, or no p: no variation) isn't marked either way
+        other = lambda rows: {b if a == best else a for a, b in zip(rows["society_a"], rows["society_b"])}
+        result[(condition, metric)] = (means, best, other(family[family["p_holm"] >= alpha]), other(family[family["p_holm"] < alpha]))
     return result
 
 
@@ -897,8 +897,18 @@ BEST_SHADE = "#81c784"
 TIE_SHADE = "#e8f5e9"
 #the outline and name of the aggregation chosen as PriENE
 PRIENE_EDGE = "#6a4ce2"
+#a box plot with no best_and_ties marks (no means, best, ties or worse)
+UNMARKED = (pd.Series(dtype=float), None, set(), set())
 #the box plots' order of societies: the non-aggregations, then the aggregations
 SOCIETY_ORDER = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "optimist", "majoritarian", "veto"]
+
+
+def _pyplot():
+    """matplotlib's pyplot, drawing to files only (no display needed); imported when a plot is made, so the tables don't need it"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    return plt
 
 
 def _value_label(value):
@@ -919,15 +929,16 @@ def ordered_societies(societies):
 def _box_panel(axes, data, means, marked, label_size=8, priene=None):
     """
     One condition's box plot of one metric, on axes: each society's test episodes (box), its run means (dots), and the mean of its run
-    means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties), whose columns are shaded; priene, the
+    means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties, worse): the best's and the ties' columns are
+    shaded; priene, the
     aggregation chosen as PriENE in the condition (step 1; each of an unresolved tie), gets a thick outline and "(PriENE)" under its
     name. Returns the best
     """
-    priene = _as_tuple(priene)
+    priene = as_tuple(priene)
     societies = ordered_societies(data["society"].unique())
     boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
                          medianprops={"color": "tab:orange"})
-    society_means, best, ties = marked
+    society_means, best, ties, _ = marked
     for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
         box.set_facecolor("white")
         if society in priene:
@@ -971,9 +982,7 @@ def _box_legend(priene=False):
 
 def box_plots(long, seed_means, out, priene=None):
     """boxplots/<condition>_<metric>.png (_box_panel); priene -- each condition's aggregation chosen as PriENE (step 1), if any"""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
     marked = best_and_ties(seed_means)
     priene = priene or {}
@@ -981,7 +990,7 @@ def box_plots(long, seed_means, out, priene=None):
         societies = data["society"].nunique()
         figure, axes = plt.subplots(figsize=(max(6, 1.1 * societies) + 2.5, 4.5))
         means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-        _box_panel(axes, data, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), priene=priene.get(condition))
+        _box_panel(axes, data, means, marked.get((condition, metric), UNMARKED), priene=priene.get(condition))
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         axes.set_title(f"{condition}: {metric} ({better} is better)")
         axes.legend(handles=_box_legend(bool(priene)), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
@@ -1002,9 +1011,7 @@ def combined_box_plots(long, seed_means, out, priene=None):
     condition's box plot as in boxplots/ (each panel's best, ties and PriENE are its own condition's). The panels in a row share their
     y axis, so seasons off and on can be compared
     """
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     os.makedirs(os.path.join(out, "boxplots_combined"), exist_ok=True)
     marked = best_and_ties(seed_means)
     priene = priene or {}
@@ -1021,7 +1028,7 @@ def combined_box_plots(long, seed_means, out, priene=None):
             axes = grid[row][column]
             used.add((row, column))
             means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
-            _box_panel(axes, panel, means, marked.get((condition, metric), (pd.Series(dtype=float), None, set())), label_size=6.5,
+            _box_panel(axes, panel, means, marked.get((condition, metric), UNMARKED), label_size=6.5,
                        priene=priene.get(condition))
             axes.set_title(condition, fontsize=9)
             axes.tick_params(labelsize=7)
@@ -1038,9 +1045,7 @@ def combined_box_plots(long, seed_means, out, priene=None):
 
 
 def learning_curve_plots(curves, out):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     for condition, data in curves.groupby("train_condition"):
         figure, axes = plt.subplots(figsize=(8, 4))
         for society, group in data.groupby("society"):
@@ -1074,9 +1079,7 @@ def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
     metric. A cell the test finds different (Holm p < 0.05) is the better aggregation's colour, labelled with |d_episode|; equivalent
     cells are grey (=); inconclusive cells (neither) are outlined, nearly white, with "?"
     """
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     from matplotlib.patches import Patch, Rectangle
     if aggregation_table.empty:
         return
@@ -1154,7 +1157,7 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
                      f"{'lower' if lower else 'higher'} is better).")
         if len(pairs):
             lines.append(f"- It beats {len(always)} of {len(pairs)} other societies in every seed"
-                         + (f"; not in every seed against: " + ", ".join(f"{r.society_b} ({r.a_beats_b}/{r.seeds})" for r in not_always.itertuples())
+                         + ("; not in every seed against: " +", ".join(f"{r.society_b} ({r.a_beats_b}/{r.seeds})" for r in not_always.itertuples())
                             if len(not_always) else "") + ".")
         flips = consistent[(consistent["test_condition"] == condition) & (consistent["metric"] == metric) & (consistent["society_a"] < consistent["society_b"])
                            & (consistent["a_beats_b"] > 0) & (consistent["a_beats_b"] + consistent["ties"] < consistent["seeds"])]
@@ -1173,7 +1176,7 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
             check = family.merge(paired, on=["test_condition", "metric", "society_a", "society_b"], suffixes=("", "_paired"))
             disagree = check[(check["p_holm"] < 0.05) != (check["p_holm_paired"] < 0.05)]
             if len(disagree):
-                lines.append(f"- The paired t-tests (sensitivity check, Holm over the same pairs) disagree on: "
+                lines.append("- The paired t-tests (sensitivity check, Holm over the same pairs) disagree on: "
                              + ", ".join(f"{r.society_a} vs {r.society_b}" for r in disagree.itertuples()) + ".")
         else:
             significant = paired[(paired["test_condition"] == condition) & (paired["metric"] == metric) & (paired["p_holm"] < 0.05)]
@@ -1200,20 +1203,21 @@ def descriptive_summary(levels):
              "Each society's mean of its run means (sd across runs in brackets). These describe how the societies behave; they aren't "
              "tested, so differences here are not findings. throws_per_agent and throws_at_dead_per_agent count per agent per episode; "
              "the rest are shares.", ""]
+    cell = lambda row: f"{row['mean']:.3f} ({row['sd']:.3f})" if pd.notna(row["sd"]) else f"{row['mean']:.3f}"
     for condition, group in described.groupby("test_condition"):
-        table = group.set_index(["society", "metric"])
-        lines += [f"### {condition}", "", "| society | " + " | ".join(metrics) + " |", "|---" * (len(metrics) + 1) + "|"]
-        for society in sorted(group["society"].unique()):
-            cells = []
-            for metric in metrics:
-                if (society, metric) in table.index:
-                    row = table.loc[(society, metric)]
-                    cells.append(f"{row['mean']:.3f} ({row['sd']:.3f})" if pd.notna(row["sd"]) else f"{row['mean']:.3f}")
-                else:
-                    cells.append("")
-            lines.append(f"| {society} | " + " | ".join(cells) + " |")
-        lines.append("")
+        table = (group.assign(cell=group.apply(cell, axis=1)).pivot(index="society", columns="metric", values="cell")
+                 .reindex(columns=metrics).fillna("").rename_axis(columns=None))
+        lines += [f"### {condition}", "", *markdown_table(table).split("\n"), ""]
     return lines
+
+
+def markdown_table(table, index=True):
+    """A DataFrame as a markdown table (its index as the first column, if index); floats to 3 significant figures"""
+    frame = table.reset_index() if index else table
+    lines = ["| " + " | ".join(str(c) for c in frame.columns) + " |", "|" + "|".join("---" for _ in frame.columns) + "|"]
+    for row in frame.itertuples(index=False):
+        lines.append("| " + " | ".join(f"{v:.3g}" if isinstance(v, float) else str(v) for v in row) + " |")
+    return "\n".join(lines)
 
 
 def file_sha256(path):
@@ -1295,18 +1299,23 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
     described = seed_means
     seed_means = seed_means[seed_means["metric"].isin(MAIN_METRICS)]
     results = {}
-    if aggregations:
-        missing = [a for a in aggregations if a not in set(seed_means["society"])]
+    analysed = set(seed_means["society"])
+    for name, given in [("aggregations", aggregations), ("focal societies", focal)]:
+        missing = [s for s in given or [] if s not in analysed]
         if missing:
-            raise ValueError(f"aggregations {missing} aren't among the societies analysed ({', '.join(sorted(set(seed_means['society'])))})")
+            raise ValueError(f"{name} {missing} aren't among the societies analysed ({', '.join(sorted(analysed))})")
+    #the run means tested: each condition's, and with aggregations, over all conditions (step 3's contrasts)
+    tested = seed_means
+    if aggregations:
         averaged = averaged_over_conditions(seed_means)
+        tested = pd.concat([seed_means, averaged], ignore_index=True)
         # step 1: choose PriENE in each condition, and over all conditions; and compare the aggregations with each other
         chosen_table = pd.concat([selection(seed_means, aggregations, selection_metrics), selection(averaged, aggregations, selection_metrics)],
                                  ignore_index=True)
         chosen_table.to_csv(os.path.join(out, "selection.csv"), index=False)
         #{condition: (PriENE,)}, or every aggregation of an unresolved tie
         chosen = chosen_priene(chosen_table)
-        among = lambda societies: list(itertools.combinations(sorted(aggregations), 2))
+        among = lambda societies: list(itertools.combinations(sorted(a for a in aggregations if a in societies), 2))
         aggregation_table = pd.concat([run_level_contrasts(seed_means, pairs=among, margin=margin),
                                        run_level_contrasts(averaged, pairs=among, margin=margin)], ignore_index=True)
         aggregation_table.to_csv(os.path.join(out, "aggregation_contrasts.csv"), index=False)
@@ -1329,9 +1338,10 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
         contrasts = run_level_contrasts(seed_means, focal, margin=margin)
         contrasts.to_csv(os.path.join(out, "contrasts.csv"), index=False)
         table_contrasts, levels_for_tables = contrasts, levels
-    paired = paired_tests(seed_means, aggregations or focal)
+    #the sensitivity checks of every contrast tested, all_conditions' included
+    paired = paired_tests(tested, aggregations or focal)
     paired.to_csv(os.path.join(out, "paired_tests.csv"), index=False)
-    consistent = consistency(seed_means)
+    consistent = consistency(tested)
     consistent.to_csv(os.path.join(out, "consistency.csv"), index=False)
     if mixed:
         mixed_models(long, max_model_episodes, None if mixed_all_metrics else MAIN_METRICS, aggregations or focal).to_csv(
