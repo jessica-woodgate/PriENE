@@ -1,5 +1,5 @@
 """
-Step A2's changes around A1's winner (docs/learning_sweep.md §1, docs/harvest_sweep.md §2.1), one each: learning rate x0.5 and x2, gamma
+Step A2's changes around A1's winner (docs/learning_sweep.md §1 and §D.2.1), one each: learning rate x0.5 and x2, gamma
 one value down and one up (the two nearest on one side at the edge of its values), and each other value of the fine parameters.
 """
 from .sampling import significant

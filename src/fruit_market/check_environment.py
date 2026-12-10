@@ -1,5 +1,5 @@
 """
-The environment check (docs/fruit_market_sweep.md §2): scripted policies in the original substrate, through the adapter.
+The environment check (docs/learning_sweep.md §C.2): scripted policies in the original substrate, through the adapter.
     python -m src.fruit_market.check_environment [--episodes 5] [--seed 1] [--out runs/fruit_market/fruit_market_environment_check]
 Writes environment_check.csv (one row per policy and episode) and environment_check.md (means and sds per policy) in --out, and prints
 whether the trader did better than autarky (if not, check the adapter before tuning anything).

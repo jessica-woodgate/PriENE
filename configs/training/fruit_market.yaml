@@ -1,6 +1,6 @@
 # Training parameters for the fruit_market scenario: the harvest scenarios' learning values, with Fruit Market's ethics sanction
 # (docs/fruit_market_design.md §6.1). run.py uses this file unless --training-config gives another; the parameter sweep
-# (docs/fruit_market_sweep.md) writes its own per run. See src/training_config.py for what each parameter does.
+# (docs/learning_sweep.md) writes its own per run. See src/training_config.py for what each parameter does.
 learning_rate: 0.0001
 gamma: 0.95
 batch_size: 64

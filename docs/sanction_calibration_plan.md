@@ -486,7 +486,7 @@ the existing way.
 Measured costs:
 - **Harvest:** a training run of harvest_final took 2 h 13 min – 4 h 13 min on Isambard 3 (about 3 h mean, until converged); a test
   episode about 0.16 s, so a 50-episode rollout is under a minute.
-- **Fruit Market:** no full training run exists. docs/fruit_market_sweep.md §4.1 (this Mac, 13 Nov 2026): 19.7 ms a step for 16
+- **Fruit Market:** no full training run exists. docs/learning_sweep.md §C.4.1 (this Mac, 13 Nov 2026): 19.7 ms a step for 16
   learning baseline agents (about 21 s a 1,000-step episode alone), 21–24 ms for ethics agents; 4 processes at once, about 31 s an
   episode each. A test episode without learning is about 12 s for scripted players (the environment check: 5 episodes in about a
   minute), plus the networks' 16 predictions a step: about 15–20 s, so a 50-episode rollout is about 15 min. No Isambard 3 timing
@@ -494,14 +494,14 @@ Measured costs:
   - L = 600 (the sweep's confirmation length): 3.5–5.2 h;
   - L ≈ 4,600 (`fruit_market.yaml` as it stands: until ε reaches 0.01): 27–40 h, over Isambard's 24 h job limit, so every run would
     need one continuation (training continues from its checkpoint).
-  The sweep chooses L ("the plateau point of the winner's learning curve, times 2", docs/fruit_market_sweep.md §1.3); the table below
+  The sweep chooses L ("the plateau point of the winner's learning curve, times 2", docs/learning_sweep.md §C.1.3); the table below
   gives Fruit Market in units of H_FM, the hours of one run at that L.
 
 ### 6.1 Stages
 
 | Stage | What | Harvest training runs | Harvest CPU-h | Fruit Market training runs | Fruit Market CPU-h |
 |---|---|---|---|---|---|
-| 0 (Fruit Market only) | The learning-parameter sweep and its final config (running, nearly finished; §7.1); not part of this plan's budget | — | — | (the sweep's own: about 90 h on this Mac, docs/fruit_market_sweep.md §4.2) | — |
+| 0 (Fruit Market only) | The learning-parameter sweep and its final config (running, nearly finished; §7.1); not part of this plan's budget | — | — | (the sweep's own: about 90 h on this Mac, docs/learning_sweep.md §C.4.2) | — |
 | 1 | Rollouts: random by type, random uniform, selfish (5 seeds); Rule A, every setup, both scopes, with bootstrap intervals; self/others split; harmful-action counts | 0 | < 0.1 | 5 (selfish) | 5 H_FM + about 2 (7 rollouts) |
 | 2 | Rule B, shared scope (reference setup: average): candidates f_c ∈ {3, 10} + sanction-only, f_c = 1 reused (harvest) or trained (Fruit Market), × 5 seeds; rollouts | 15 | about 45 | 20 | 20 H_FM + about 5 |
 | 3 | λ = 1, shared scope, both rules, all 7 setups × 5 seeds (if f_A and f_B agree within 10%, one set serves both); tests | up to 70 | up to 210 | up to 70 | up to 70 H_FM + about 20 |

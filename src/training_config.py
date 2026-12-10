@@ -366,7 +366,7 @@ def for_scenario(scenario):
 
 def compressed_epsilon_decay(epsilon_start, epsilon_min, episodes, floor_fraction=0.7):
     """
-    The epsilon_decay at which epsilon reaches epsilon_min after floor_fraction of episodes (docs/fruit_market_sweep.md §1.3)
+    The epsilon_decay at which epsilon reaches epsilon_min after floor_fraction of episodes (docs/learning_sweep.md §C.1.3)
     """
     return math.log(epsilon_start / epsilon_min) / (floor_fraction * episodes)
 

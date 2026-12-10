@@ -382,7 +382,7 @@ reported unless confirmed.
 - **`resolve.py:201, 321` and run_interface.md:** they point to `python run.py describe` and `validate`, which don't exist.
 - **`run.py:455`:** `--days`' help says "(training)", but it also answers a test's prompt.
 - **docs/learning_sweep.md §6.2:** it says A2's configurations go into the manifest; they go to `A2/configurations.json`.
-- **docs/fruit_market_sweep.md:173:** describes a "never trading" flag that loses ties, which isn't implemented.
+- **docs/fruit_market_sweep.md:173 (now docs/learning_sweep.md §C.3.2):** describes a "never trading" flag that loses ties, which isn't implemented.
 - **`docs/paused_runs.md:23` (since removed), `docs/learning_sweep.md:502`:** they use `caffeinate`, which is macOS only.
 - **Fix:** correct each text.
 - **Effort:** S. **EXACT.**

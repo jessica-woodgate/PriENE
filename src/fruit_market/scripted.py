@@ -1,5 +1,5 @@
 """
-Scripted policies for the environment check (docs/fruit_market_sweep.md §2): random, autarky (harvest and eat its own fruit) and trader
+Scripted policies for the environment check (docs/learning_sweep.md §C.2): random, autarky (harvest and eat its own fruit) and trader
 (harvest its own fruit, offer it 1:1 for the other, go to partners, eat the other fruit). Each chooses one of the substrate's 25
 actions from the state the agents' observations are built from (features.py), so it also checks that a good policy can be computed from
 what the agents observe.

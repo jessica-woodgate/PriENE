@@ -1,5 +1,5 @@
 """
-The harvest plug-in (docs/learning_sweep.md §4.1, docs/harvest_sweep.md): basic, 4 agents, 200 days, no seasons, homogeneous baseline
+The harvest plug-in (docs/learning_sweep.md §4.1 and Appendix D): basic, 4 agents, 200 days, no seasons, homogeneous baseline
 societies, with the reward ablation's rewards (configs/training/rewards/suggested_s1_penalty10.yaml, fixed).
 
 Metrics, per validation episode, from each agent's last row (sweep_metrics in src/data_analysis/environments/harvest.py): M4_total (the society's berries, held
@@ -20,7 +20,7 @@ from src.sweep.environments.base import Environment
 
 DAYS = 200
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "harvest.json")
-#degenerate policies (docs/harvest_sweep.md §3.2), on the validation agent reports. Hoarding deaths: starving with at least
+#degenerate policies (docs/learning_sweep.md §D.3.2), on the validation agent reports. Hoarding deaths: starving with at least
 #HOARD_BERRIES berries in the bag. One berry is usually picked up on the day of death, which isn't hoarding; harvest's configuration
 #before the sweep had 3-15% of deaths with 2 or more (500 basic episodes per seed at test seed 3000)
 HOARD_BERRIES = 2
@@ -85,7 +85,7 @@ class Harvest(Environment):
     learning_config = "configs/training/harvest_final.yaml"
     rewards_config = "configs/training/rewards/suggested_s1_penalty10.yaml"
     sanction_config = "configs/training/sanctions/harvest.yaml"
-    #the approved ranges (docs/harvest_sweep.md §1.3): E at most 4606, so every run has at least 5,400 episodes at its floor before the
+    #the approved ranges (docs/learning_sweep.md §D.1.3): E at most 4606, so every run has at least 5,400 episodes at its floor before the
     #cap; a buffer above 100,000 is left out, as the list buffer slows with its size
     ranges = {"learning_rate": {"log_uniform": [3.0e-5, 3.0e-3]}, "gamma": [0.9, 0.95, 0.97, 0.98, 0.99],
               "exploration_episodes": [1000, 2000, 4606], "target_update_interval": [50, 100, 250, 1000],

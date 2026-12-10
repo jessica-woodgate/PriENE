@@ -1,9 +1,9 @@
 """
-The Fruit Market plug-in (docs/learning_sweep.md §4.2, docs/fruit_market_sweep.md, docs/fruit_market_design.md): the substrate's defaults
+The Fruit Market plug-in (docs/learning_sweep.md §4.2 and Appendix C, docs/fruit_market_design.md): the substrate's defaults
 (16 players, 1,000 steps, grappling on, need well-being, attributed sanction, global features), homogeneous baseline societies. Its
 rewards are the substrate's own (8 for the preferred fruit, 1 for the other), so there is no rewards part.
 
-Ranges (narrowed from the engine's defaults, docs/fruit_market_sweep.md §1.2-1.3): learning rate log-uniform [3e-5, 1e-3] (rewards 8
+Ranges (narrowed from the engine's defaults, docs/learning_sweep.md §C.1.2-C.1.3): learning rate log-uniform [3e-5, 1e-3] (rewards 8
 times harvest's); gamma {0.9, 0.95, 0.99} (horizons of 10, 20 and 100 steps against a 50-step hunger cycle); target update {50, 200,
 1000} (16 agents learning every step make 50 very frequent); buffer {100,000, 300,000} (1,000,000 costs about 4 ms a step and 1 GB a
 process); exploration length E {150, 210}: 0.5 and 0.7 of the 300-episode budget, so epsilon reaches its floor before the end. A converged
@@ -58,7 +58,7 @@ class FruitMarket(Environment):
     early_stopping = {"after_floor": 500, "window": 20}
 
     def measure_random_policy(self):
-        """The random policy's substrate reward per agent per episode, from the environment check's random policy (docs/fruit_market_sweep.md §2)"""
+        """The random policy's substrate reward per agent per episode, from the environment check's random policy (docs/learning_sweep.md §C.2)"""
         import datetime
         from ... import training_config as tc
         check = pd.read_csv(os.path.join(tc.REPO, ENVIRONMENT_CHECK))

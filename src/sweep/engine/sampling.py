@@ -50,7 +50,7 @@ def stratum_value(rule, stratum, strata, rng):
 def latin_hypercube(parameters, count, rng):
     """
     count configurations as a Latin hypercube: each parameter's range cut into count strata, each stratum used once, the strata of the
-    parameters paired at random (docs/harvest_sweep.md §2.1)
+    parameters paired at random (docs/learning_sweep.md §D.2.1)
     """
     strata = {name: rng.permutation(count) for name in parameters}
     return [{name: stratum_value(rule, int(strata[name][i]), count, rng) for name, rule in parameters.items()} for i in range(count)]

@@ -587,7 +587,7 @@ Full results: data/reward_checks/results.csv; every check: data/reward_checks/ch
 *Written by hand; src/harvest/reward_checks/evaluate.py keeps every section from the first "## Appendix" heading on when it rewrites this
 report.*
 
-The rewards were chosen before the hyperparameter sweep (docs/harvest_sweep.md, the paper's Appendix B), in two stages: offline checks
+The rewards were chosen before the hyperparameter sweep (docs/learning_sweep.md Appendix D, the paper's Appendix B), in two stages: offline checks
 of candidate reward functions on scripted policies, then training trials of the most promising ones. The aim was a reward function
 under which surviving clearly pays, giving berries away costs a self-interested agent something, and an ethics agent's principle
 (through the sanction) can make sharing worth it, with the same environment rewards for every agent type.
@@ -665,7 +665,7 @@ ethics societies' mean berries thrown per episode.
   them raised deaths by a quarter. −1.0, as large as the death reward, was best on all three, so **`suggested_s1_penalty10` was
   chosen**: death −1, eat +1, survive +1, failed actions −1.0, foraging and throwing 0, a two-sided
   sanction of 1.0, the same for every agent type (configs/training/suggested_s1_penalty10.yaml).
-- **Round 3: hoarding.** Some trained agents stop eating late in an episode and starve holding berries (docs/harvest_sweep.md §3.2). A
+- **Round 3: hoarding.** Some trained agents stop eating late in an episode and starve holding berries (docs/learning_sweep.md §D.3.2). A
   trial gave −2 instead of −1 for dying holding berries the agent already had at the start of the day. It left deaths, berries eaten and
   the overall share of hoarding deaths unchanged (6–8% of deaths, against 6–7%): fewer for average and egalitarian societies, more for
   optimist ones. It was not adopted.
