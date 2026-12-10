@@ -1,0 +1,17 @@
+# The learning parameters chosen by the learning-parameter sweep (docs/learning_sweep.md): harvest, sweep learning, configuration A1:c04
+# (learning_rate=0.000677, gamma=0.95, exploration_episodes=2000, target_update_interval=100, max_experiences=25000, hidden_units=128, batch_size=64).
+# Ranking: runs/harvest/harvest_sweep_learning/A1/ranking.csv; commit 8c39da2844; written 2026-12-10T09:01:48 by python run.py sweep --harvest --write-final.
+# A learning part (src/training_config.py compose): combined with the environment's rewards and sanction parts.
+# final sha256: 1bfbbb0b333e2f3363aa2be8c35900ba1b90fcc2fe7510f30921d024ea1bc0a0
+learning_rate: 0.000677
+gamma: 0.95
+batch_size: 64
+hidden_units: 128
+huber_delta: 1.0
+min_experiences: 100
+max_experiences: 25000
+target_update_interval: 100
+epsilon_start: 1.0
+epsilon_min: 0.01
+epsilon_decay: 0.0023
+max_training_episodes: null
