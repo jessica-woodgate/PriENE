@@ -166,52 +166,92 @@ The method, what each step's `summary.md` reports and how to add an environment 
 
 ## Sanction calibration
 
-The ethics sanction's size f is calibrated per environment, so that the weight λ on it means the same thing in harvest and Fruit Market.
-There are two rules:
-- **Rule A (per-step matching)** makes the sanction per agent-step as large, on average, as the selfish society's reward per step.
-- **Rule B (gap matching)** makes the sanction gap between the selfish society and the best-behaved candidate society as large as
-  the reward gap between the selfish and the random societies.
+Ethics agents are punished or rewarded (sanctioned) for how their actions affect other agents' well-being. The sanction's size, f,
+decides how much that matters next to the environment's own reward. Calibration chooses f for each environment, so that the same
+setting means the same thing in harvest and in Fruit Market. It measures societies in the environment, then applies one of two rules:
+- **Rule A** makes the sanction per step as large, on average, as a selfish agent's reward per step.
+- **Rule B** makes the difference in sanction between selfish and well-behaved societies as large as the difference in reward between
+  selfish and random ones.
 
-The method is in `docs/sanction_calibration_plan.md` (rules in §4.5); §9 lists what is built and what isn't.
+The result is a file, `calibration/<environment>.json`, which training configs then read f from.
 
-Each environment has a spec, `configs/calibration/<environment>.yaml`. It names:
-- the training config (learning and rewards parts) that every run uses;
-- the training seeds and the test seed (5000);
-- the candidates f_c and the reference setup for Rule B;
-- existing runs to reuse instead of training them (`selfish_runs`, `f1_candidate_runs`).
+### How to calibrate and train with the result
 
-Only harvest's spec exists. Fruit Market's is written once its learning-parameter sweep has chosen a config.
+The commands are for harvest. The full explanation is in `docs/sanction_calibration_plan.md` ("Step by step"); on Isambard 3, follow
+`docs/isambard3.md` §3. Fruit Market works the same way, once its spec `configs/calibration/fruit_market.yaml` is written (after its
+learning-parameter sweep).
 
-The calibration runs in three stages, each waiting for the one before:
+1. **Finish the learning-parameter sweep** (above). It writes `configs/training/harvest_learning.yaml`. Commit it.
 
-| Stage | Runs | Then |
-|---|---|---|
-| 1 | Rollouts of the random society and of the selfish society (trained first unless `selfish_runs` names it) | `--compute`: Rule A's f |
-| 2 | Rule B's candidates (each f_c, and the sanction-only society) for the reference setup, trained and rolled out | `--compute`: Rule B's f too |
-| 3 | Every setup trained at λ = 1 with each rule's f, and rolled out | Compare the rules (`criterion.py`, not built yet) |
+2. **Write the calibration's training config**, `configs/training/harvest_calibration.yaml`. It combines the sweep's learning
+   parameters with harvest's rewards:
 
-```bash
-python run.py calibrate configs/calibration/harvest.yaml --stage 1 --list        # each run's command
-python run.py calibrate configs/calibration/harvest.yaml --stage 1 --workers 4   # run stage 1 here (running it again resumes it)
-python run.py calibrate configs/calibration/harvest.yaml --stage 1 --status      # each run's state
-python run.py calibrate configs/calibration/harvest.yaml --compute               # write calibration/harvest.json and print f
-```
+   ```yaml
+   compose:
+     learning: configs/training/harvest_learning.yaml
+     rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+   ```
 
-- **Where it goes.** The runs are in `runs/<environment>/<environment>_calibration/`, one folder per run (`train/<society>/seed_<s>/`,
-  `rollouts/<society>/seed_<s>/`). The result is in `calibration/<environment>.json` (the artefact).
-- **On Isambard 3.** `--stage k --job-scripts --time 24:00:00 --setup configs/slurm/isambard3_setup.sh` writes one Slurm script per
-  society to the calibration's `jobs/`. Submit each with `sbatch` from the calibration's folder. See `docs/isambard3.md` §3.
-- **Training with the result.** A sanction part with `mode: calibrated` takes f from the artefact:
+3. **Point the spec at it.** In `configs/calibration/harvest.yaml`, set `training_config: configs/training/harvest_calibration.yaml`.
+   - The spec currently reuses the harvest_final runs (`selfish_runs` and `f1_candidate_runs`).
+   - If the sweep chose different learning parameters from `configs/training/harvest_final.yaml`, delete those two lines, so the
+     calibration trains its own.
+   - Commit both files.
 
-  ```yaml
-  # configs/training/sanctions/harvest_calibrated_A.yaml
-  mode: calibrated
-  artefact: calibration/harvest.json
-  rule: A            # A or B
-  scope: shared      # shared (one f) or per_setup (one f per setup)
-  ```
+4. **Run the three stages in order.** Each one waits for the one before. Running a stage again carries on where it stopped.
 
-  A run refuses the artefact if its learning or rewards parts differ from the ones it was calibrated with.
+   ```bash
+   python run.py calibrate configs/calibration/harvest.yaml --stage 1 --list       # see what stage 1 will run
+   python run.py calibrate configs/calibration/harvest.yaml --stage 1 --workers 4  # run it
+   python run.py calibrate configs/calibration/harvest.yaml --stage 1 --status     # see how far it has got
+   python run.py calibrate configs/calibration/harvest.yaml --compute              # work out f, write calibration/harvest.json
+   ```
+
+   | Stage | What it does | Afterwards |
+   |---|---|---|
+   | 1 | Plays the selfish society and a random society (training the selfish one first if no runs are reused) | `--compute` gives Rule A's f |
+   | 2 | Trains and plays candidate societies with a few fixed values of f | `--compute` adds Rule B's f |
+   | 3 | Trains every ethics society with each rule's f | Compare the two rules |
+
+   On Isambard 3, add `--job-scripts --setup configs/slurm/isambard3_setup.sh` to a stage instead of running it. That writes Slurm
+   scripts to `runs/harvest/harvest_calibration/jobs/`; submit each from that folder with `sbatch`.
+
+5. **Commit the result,** `calibration/harvest.json`.
+
+6. **Write a sanction file that reads f from the result,** e.g. `configs/training/sanctions/harvest_calibrated_A.yaml`:
+
+   ```yaml
+   mode: calibrated
+   artefact: calibration/harvest.json
+   rule: A          # the rule you chose: A or B
+   scope: shared    # shared: one f for every society; per_setup: each ethics setup its own f
+   ```
+
+7. **Write the final training config,** `configs/training/harvest_calibrated_A.yaml`: the same as step 2, plus that sanction file:
+
+   ```yaml
+   compose:
+     learning: configs/training/harvest_learning.yaml
+     rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+     sanction: configs/training/sanctions/harvest_calibrated_A.yaml
+   ```
+
+8. **Train the societies.** Copy `configs/experiments/harvest_final.yaml` to a new experiment file with a new `name`. Set its
+   `training_config` to the file from step 7, commit, and run it as in "Experiments and analysis" below
+   (`--freeze`, then run or `--job-scripts`).
+
+**What protects you from mistakes:**
+- The config from step 7 is refused if:
+  - its learning or rewards differ from the ones calibrated with;
+  - the result was edited by hand;
+  - the result is flagged as unreliable (unless the sanction file says `allow_flagged: true`).
+- An experiment is refused if it trains in a different scenario from the calibration's.
+- Freezing an experiment saves the complete config, f included, in the experiment's folder. Later changes to these files can't
+  affect its runs.
+
+**Where things go:**
+- The calibration's runs: `runs/harvest/harvest_calibration/` (`train/<society>/seed_<s>/` and `rollouts/<society>/seed_<s>/`).
+- The result: `calibration/harvest.json`.
 
 ## Experiments and analysis
 

@@ -214,7 +214,7 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
 
 ## Comparison with the earlier paper's procedure (supplement)
 
-This shows how the conclusions change from the earlier paper's statistics (Woodgate & Ajmeri 2025, JAIR, Section 3) to this plan's.
+This shows how the conclusions change from the earlier paper's statistics (Woodgate & Ajmeri 2025, AAMAS, Section 3) to this plan's.
 **It is not used for inference.** The earlier procedure treats every test episode as an independent replicate, which with 5 trained
 runs per society finds differences that aren't there (see *The one idea everything rests on*).
 

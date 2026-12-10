@@ -97,6 +97,43 @@ def test_a_composed_file_refuses_an_artefact_calibrated_with_other_parts(tmp_pat
         tc.load(path)
 
 
+def test_a_composed_file_is_final_when_its_learning_part_is(tmp_path, calibrated):
+    path = _write(tmp_path / "composed.yaml", {"compose": {"learning": calibrated["learning"], "rewards": calibrated["rewards"],
+                                                           "sanction": calibrated["per_setup"]}})
+    assert "its learning part isn't final" in tc.final_problem(path)
+    tc.mark_final(calibrated["learning"])
+    assert tc.final_problem(path) is None
+    assert tc.composed_sources(path) == {"learning": calibrated["learning"], "rewards": calibrated["rewards"],
+                                         "sanction": calibrated["per_setup"], "artefact": calibrated["artefact"]}
+    #a flagged result is refused here too, as when it is loaded
+    flagged = _write(tmp_path / "composed_flagged.yaml", {"compose": {"learning": calibrated["learning"], "rewards": calibrated["rewards"],
+                                                             "sanction": calibrated["flagged"]}})
+    assert "denominator_clamped" in tc.final_problem(flagged)
+
+
+def test_a_final_experiment_freezes_a_composed_calibrated_config_as_the_whole_config(tmp_path, calibrated):
+    from src import final_runs as fr
+    from tests.test_final_runs import experiment_file, git_repo
+    tc.mark_final(calibrated["learning"])
+    path = _write(tmp_path / "composed.yaml", {"compose": {"learning": calibrated["learning"], "rewards": calibrated["rewards"],
+                                                           "sanction": calibrated["per_setup"]}})
+    experiment = fr.load(experiment_file(tmp_path, config=path, train={**SCENARIO, "seasons": "n"}))
+    manifest = fr.freeze(experiment, repo=git_repo(tmp_path), log=lambda *a: None)
+    frozen = os.path.join(experiment["folder"], fr.FROZEN_CONFIG)
+    assert tc.composed_parts(frozen) is None and tc.load(frozen) == tc.load(path)
+    assert tc.load(frozen).sanction_by_setup["veto"] == pytest.approx(F_UNIT["veto"] * 0.5)
+    sources = manifest["files"][fr.FROZEN_CONFIG]["composed_from"]
+    assert set(sources) == {"learning", "rewards", "sanction", "artefact"}
+    assert sources["artefact"]["sha256"] == fr.sha256(calibrated["artefact"])
+    readme = open(os.path.join(experiment["folder"], "README.md")).read()
+    assert "the whole config given by the composed" in readme and "veto" in readme
+    #the artefact was calibrated in 20-day basic harvest: an experiment training in another scenario is refused before freezing
+    other = tmp_path / "other"
+    other.mkdir()
+    with pytest.raises(fr.FinalRunError, match="calibrated in another scenario: days 200"):
+        fr.load(experiment_file(other, config=path, train={**SCENARIO, "seasons": "n", "days": 200}))
+
+
 def _train(calibrated, **changes):
     flags = {**SCENARIO, "agent_types": "maximin", "learning": calibrated["learning"], "rewards": calibrated["rewards"],
              "sanction": calibrated["per_setup"], **changes}

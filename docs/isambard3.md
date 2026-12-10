@@ -193,11 +193,11 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
 6. **Stage 3** (every setup at λ = 1 with each rule's f), as in step 3 with `--stage 3`. It needs the artefact with both rules' shared
    f. The rules are then compared by the criterion in the plan's §6.3 (`criterion.py`, not built yet).
 
-7. **Commit the artefact,** `calibration/<environment>.json`. A training run takes f from it through a sanction part with
-   `mode: calibrated` (README).
+7. **Commit the artefact,** `calibration/<environment>.json`.
 
-**Not yet possible:** a final experiment (§4) accepts only a training config marked final by `--write-final`, which marks only the
-learning part, so it refuses a composed config with a calibrated sanction.
+8. **Write the final training config** with the chosen rule and scope: a calibrated sanction part, and a composed config of the
+   learning, rewards and that sanction part, for example `configs/training/harvest_calibrated_A.yaml` (the plan's "Step by step",
+   steps 8–9, shows both files). Commit them. §4 trains the societies with it.
 
 ## 4. Train the societies
 
@@ -210,7 +210,9 @@ Harvest's societies are trained by a final experiment (`docs/final_training.md`)
 - the test conditions.
 
 1. **Write the experiment file.** Copy `configs/experiments/harvest_final.yaml` to a new file with a new `name` (`harvest_<purpose>`).
-   Set `training_config` to the file step 2 wrote. Commit it.
+   Set `training_config` to the final training config §3 step 8 wrote (learning, rewards and the calibrated sanction). Commit it.
+   Loading it checks the config is final (its learning part marked final by `--write-final`), its artefact, and that the experiment
+   trains in the scenario it was calibrated in. Freezing writes the whole config, f included, to the experiment's `training_config.yaml`.
 
 2. **Freeze it** on Isambard 3, where it will run. Freezing records the commit, the package versions and the machine, and every
    later launch refuses a difference:

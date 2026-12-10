@@ -15,8 +15,11 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
 - a seed list isn't exactly 1–5 (the tuning seeds 101–103 and 201–203 are named), or the test seed was used for tuning (1000, 2000, 3000);
 - a society, scenario or setting is unknown, or a setting doesn't apply (e.g. `groups` outside allotment and capabilities,
   `season_length` without seasons);
-- the training config isn't marked final by `python run.py sweep --harvest --write-final` (or, for `harvest_final.yaml`, harvest's earlier sweep steps, since removed), or has been edited since (its header records
-  the SHA-256 of its body).
+- the training config isn't final. It is final if either:
+  - it is marked final by `python run.py sweep --harvest --write-final` (or, for `harvest_final.yaml`, harvest's earlier sweep steps,
+    since removed) and hasn't been edited since (its header records the SHA-256 of its body); or
+  - it is a composed config (`compose: {learning, rewards, sanction}`) whose learning part is marked final in that way, and whose parts
+    load. A calibrated sanction part (docs/sanction_calibration_plan.md, "Step by step") is checked against its artefact as it loads.
 
 ## 2. Freeze
 
@@ -24,7 +27,8 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
 
 Validates the file, then, once: copies it to `<output_root>/<environment>/<name>/run.yaml` (the name is `<environment>_<purpose>`,
 e.g. `harvest_final`; docs/data_layout.md) and the training config to `training_config.yaml`, with
-their hashes; records the git commit (refusing uncommitted changes to `src/`, `run.py` or `configs/training/` unless `--allow-dirty`,
+their hashes (a composed config is written as the whole config it gives, so the runs never read its parts or a calibration artefact
+again; the manifest records each of those files' path and hash under `composed_from`); records the git commit (refusing uncommitted changes to `src/`, `run.py` or `configs/training/` unless `--allow-dirty`,
 which is recorded), the Python and package versions and the machine; and writes `manifest.json` (every run, its folder and its exact
 command) and `README.md`. From then on every launch refuses to start if the commit, `run.yaml`, `training_config.yaml`, the
 experiment file or the package versions (Python, NumPy, TensorFlow, Keras ...) differ from the frozen ones, or, frozen with

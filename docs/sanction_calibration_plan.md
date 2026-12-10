@@ -33,6 +33,88 @@ u_self and an others part u_others (§2.3). Sanctions are two-sided throughout.
 
 ---
 
+## Step by step: from the sweep's learning parameters to societies trained with a calibrated sanction
+
+The commands are for harvest; Fruit Market's are the same with its own files, once its spec exists (§9). On Isambard 3 every stage
+runs as Slurm jobs instead (docs/isambard3.md §3).
+
+**What you need first.** The learning-parameter sweep has finished and written its chosen parameters, marked final, to
+`configs/training/<environment>_learning.yaml` (`python run.py sweep --harvest --write-final`), and that file is committed.
+
+1. **A training config for the calibration.** f depends on the reward the agents learn from, so every calibration run uses the sweep's
+   learning parameters and the environment's rewards. Write a *composed* config that names them, e.g.
+   `configs/training/harvest_calibration.yaml`:
+
+       compose:
+         learning: configs/training/harvest_learning.yaml
+         rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+
+   Fruit Market has no rewards part: give `learning` alone.
+
+2. **The spec** (`configs/calibration/harvest.yaml`). Set `training_config` to the file from step 1. The spec reuses harvest_final's
+   runs (`selfish_runs`, `f1_candidate_runs`). Those runs were trained with `configs/training/harvest_final.yaml`, so keep the two keys
+   only if the sweep's learning parameters are the same as that file's. Otherwise delete them, and the calibration trains its own.
+   Commit the spec and the config.
+
+3. **Stage 1: measure the selfish and the random societies.**
+
+       python run.py calibrate configs/calibration/harvest.yaml --stage 1 --list      # what it will run
+       python run.py calibrate configs/calibration/harvest.yaml --stage 1 --workers 4  # run it; running it again resumes it
+       python run.py calibrate configs/calibration/harvest.yaml --stage 1 --status
+
+   Each run is a `run.py` command in its own folder under `runs/harvest/harvest_calibration/`. A rollout plays 50 test episodes at test
+   seed 5000 and records every agent's reward and the sanction each of the 7 setups would have given (f = 1).
+
+4. **Compute Rule A** and review it (§6.2: f and its interval per setup, the self/others split, Fruit Market's grapple counts):
+
+       python run.py calibrate configs/calibration/harvest.yaml --compute
+
+   This writes the artefact `calibration/harvest.json` and prints f. Rule A's f makes a setup's sanction per agent-step as large, on
+   average, as the selfish society's reward per step (§4.5).
+
+5. **Stage 2: Rule B's candidate societies.** `--stage 2` as in step 3 (it waits until stage 1 is complete), then `--compute` again.
+   Rule B is added: its f makes the sanction gap between the selfish society and the best-behaved candidate as large as the reward gap
+   between the selfish and the random societies. Check its flags (`denominator_clamped`, `gap_ci_includes_zero`) before going on.
+
+6. **Stage 3: train every setup at λ = 1 with each rule's f.** `--stage 3` as in step 3 (it needs the artefact with both rules). The
+   rules are compared by §6.3's criterion (`criterion.py`, not built yet). Then choose the rule, and the scope (`shared`: one f for
+   every setup; `per_setup`: each setup its own).
+
+7. **Commit the artefact** (`calibration/harvest.json`).
+
+8. **A calibrated sanction part.** It names the artefact, the rule and the scope instead of a number, e.g.
+   `configs/training/sanctions/harvest_calibrated_A.yaml`:
+
+       mode: calibrated
+       artefact: calibration/harvest.json
+       rule: A             # A or B
+       scope: shared       # shared or per_setup
+       # lambda: 1.0       # optional: the artefact's lambda unless given
+       # allow_flagged: false   # a result the calibration flagged is refused unless true
+
+9. **The final training config:** the calibration's config plus the calibrated sanction, e.g. `configs/training/harvest_calibrated_A.yaml`:
+
+       compose:
+         learning: configs/training/harvest_learning.yaml
+         rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+         sanction: configs/training/sanctions/harvest_calibrated_A.yaml
+
+   Loading it checks the artefact. It is refused if:
+   - its learning or rewards parts differ from the ones calibrated with (their hash is in the artefact);
+   - the artefact was edited by hand (its scenario no longer matches its hash);
+   - the result is flagged and `allow_flagged` isn't true.
+
+   Training in another scenario than the calibration's (e.g. other days or agents) is refused too: a run's resolution checks it, and so
+   does a final experiment when its file is loaded.
+
+10. **Train the societies with it.** Set the final experiment file's `training_config` to the file from step 9, commit, and freeze
+    (docs/final_training.md; on Isambard 3, docs/isambard3.md §4). A final experiment accepts a composed config when its learning part
+    is marked final. Freezing writes the whole config it gives (learning parameters, rewards, and f, per setup if the scope is
+    per_setup) to the experiment's `training_config.yaml`, so the runs never read the parts or the artefact again. The manifest records
+    each of those files' path and hash under `composed_from`, and the experiment's README names them.
+
+---
+
 ## 1. Existing code, and what is reused
 
 | What | Where | Reused how |
@@ -643,10 +725,12 @@ sanction part; 8 the pipeline (`spec.py`, `plan.py`, `launch.py`, `compute.py`, 
   its rollouts) a concurrent job step running `calibrate <spec> --stage k --only <chain's first run>`, as the final experiments' scripts
   do (docs/isambard3.md §3). Every run now passes `--num-threads 1`, as the final runs and the sweeps do.
 
+- **Final experiments (10 Dec 2026):** `training_config.final_problem` also accepts a composed config whose learning part is marked
+  final and whose parts load (a calibrated sanction's checks included). `final_runs.load` checks the experiment's training scenario
+  against a calibrated sanction's artefact (through run resolution), and `freeze` writes the whole config to `training_config.yaml`,
+  recording each source file's path and hash under `composed_from` (step 10 of "Step by step").
+
 **Not built yet:**
-- Training the final societies with a calibrated sanction through a final experiment: `final_runs.load` accepts only a training config
-  marked final (`training_config.final_problem`), and `--write-final` marks only the learning part, so a composed config with a
-  calibrated sanction part is refused.
 - `criterion.py` (§6.3): it needs stage 3 in both environments.
 - The Fruit Market spec (`configs/calibration/fruit_market.yaml`), once its sweep gives a final config.
 - An end-to-end Fruit Market test through the pipeline (the hooks and `--agent-report n` are tested on the stand-in and on Melting Pot;

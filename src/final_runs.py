@@ -26,7 +26,8 @@ An experiment file:
     name: harvest_final                 # <environment>_<purpose>: the folder is <output_root>/harvest/<name>/; a changed experiment is a
                                         # new name, never an edited frozen one (but see --relocate)
     output_root: runs                   # relative to the repository, or absolute
-    training_config: configs/training/harvest_final.yaml   # must be marked final by python run.py sweep --harvest --write-final
+    training_config: configs/training/harvest_final.yaml   # marked final by python run.py sweep --harvest --write-final, or a composed
+                                        # config whose learning part is (its sanction part may be calibrated); frozen as the whole config
     train: {scenario: basic, seasons: n, days: 200, num_agents: 4, society_mix: homogeneous}
     societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
     seeds: [1, 2, 3, 4, 5]              # the only seeds allowed (the sweep's and the reward trials' tuning seeds are refused)
@@ -150,6 +151,14 @@ def load(path):
     problem = tc.final_problem(config)
     if problem is not None:
         raise FinalRunError(problem)
+    #a calibrated sanction trains only in the scenario it was calibrated in: checked here, as freezing writes the whole config, which no
+    #longer names the artefact
+    if tc.calibration_of(tc.composed_sanction(config)) is not None:
+        from .run_interface import resolve
+        flags = {**experiment["train"], "agent_types": experiment["societies"][0], "training_config": config}
+        problems = resolve.resolve("train", flags=flags).problems
+        if problems:
+            raise FinalRunError("; ".join(problems))
     if not str(experiment["name"]).startswith(ENVIRONMENT + "_"):
         raise FinalRunError(f"name {experiment['name']}: an experiment is named <environment>_<purpose>, here {ENVIRONMENT}_<purpose> "
                             f"(docs/data_layout.md)")
@@ -282,13 +291,22 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
         os.makedirs(os.path.join(folder, sub), exist_ok=True)
     config_source = _repo_path(experiment["training_config"])
     shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
-    shutil.copyfile(config_source, os.path.join(folder, FROZEN_CONFIG))
+    #a composed config (learning, rewards and sanction parts, the sanction perhaps calibrated) is frozen as the whole config it gives, so
+    #the runs never read the parts or the artefact again; each of those files' hash is recorded with it
+    composed = tc.composed_sources(config_source) if tc.composed_parts(config_source) is not None else None
+    if composed is None:
+        shutil.copyfile(config_source, os.path.join(folder, FROZEN_CONFIG))
+    else:
+        tc.save(tc.load(config_source), os.path.join(folder, FROZEN_CONFIG))
     try:
         state = freezing.frozen_state({name: os.path.join(folder, name) for name in [FROZEN_EXPERIMENT, FROZEN_CONFIG]}, repo, allow_dirty)
     except freezing.FreezeError as error:
         raise FinalRunError(str(error)) from None
     state["files"][FROZEN_EXPERIMENT]["source"] = os.path.relpath(experiment["path"], repo)
     state["files"][FROZEN_CONFIG]["source"] = os.path.relpath(config_source, repo)
+    if composed is not None:
+        state["files"][FROZEN_CONFIG]["composed_from"] = {part: {"source": source, "sha256": sha256(tc.repo_path(source))}
+                                                          for part, source in composed.items()}
     manifest = {
         "experiment": experiment["name"], "kind": KIND, "frozen": datetime.datetime.now().isoformat(timespec="seconds"), **state,
         "paths": "relative to the experiment folder; in commands {python}, {repo} and {experiment} are the running machine's",
@@ -912,6 +930,11 @@ def write_readme(experiment, manifest):
     config = tc.load(os.path.join(experiment["folder"], FROZEN_CONFIG))
     file = os.path.relpath(experiment["path"], REPO)
     tests = [test_condition(t) for t in experiment["tests"]]
+    frozen = manifest["files"][FROZEN_CONFIG]
+    how = (f"the whole config given by the composed `{frozen['source']}`, from " + ", ".join(f"{part} `{f['source']}`" for part, f in
+           frozen["composed_from"].items()) if "composed_from" in frozen else f"frozen copy of `{frozen['source']}`")
+    sanction = (f"sanction {config.sanction}" + (f" ({', '.join(f'{s} {v:g}' for s, v in config.sanction_by_setup.items())})"
+                                                 if config.sanction_by_setup else ""))
     lines = [
         f"# {experiment['name']}", "",
         "Generated when the experiment was frozen (src/final_runs.py); see docs/final_training.md for the procedure.", "",
@@ -920,10 +943,9 @@ def write_readme(experiment, manifest):
         f"{len(experiment['societies']) * len(experiment['seeds'])} training runs.",
         f"- Scenario: {train['scenario']}, {train['num_agents']} agents, {train['days']} days, "
         f"{'seasons' if _yes(train['seasons']) else 'no seasons'}.",
-        f"- Training config: `{FROZEN_CONFIG}` (frozen copy of `{manifest['files'][FROZEN_CONFIG]['source']}`, sha256 "
-        f"{manifest['files'][FROZEN_CONFIG]['sha256'][:16]}...): learning rate {config.learning_rate}, gamma {config.gamma}, epsilon "
+        f"- Training config: `{FROZEN_CONFIG}` ({how}, sha256 {frozen['sha256'][:16]}...): learning rate {config.learning_rate}, gamma {config.gamma}, epsilon "
         f"decay {config.epsilon_decay}, target update every {config.target_update_interval} steps, replay buffer "
-        f"{config.max_experiences}, batch {config.batch_size}, {config.hidden_units} hidden units, sanction {config.sanction}.",
+        f"{config.max_experiences}, batch {config.batch_size}, {config.hidden_units} hidden units, {sanction}.",
         f"- Training stops when learning has converged (src/convergence.py), or at episode {experiment['convergence_max_episodes']}; "
         f"checkpoints every {experiment['checkpoint_every']} episodes; {experiment['num_threads']} thread per run.",
         f"- Tests (after training is verified): {', '.join(tests)}; test seed {experiment['test_seed']}, "

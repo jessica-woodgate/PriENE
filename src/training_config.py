@@ -210,11 +210,23 @@ def calibration_of(source):
         return None
     return values["artefact"], _calibrated(values, source)[1]
 
+def composed_parts(path):
+    """The parts a composed config file names ({learning: file, rewards: file, sanction: file or number}), or None for any other file"""
+    parts = _read(repo_path(path)).get(COMPOSE)
+    return parts if isinstance(parts, dict) else None
+
 def composed_sanction(path):
     """The sanction part a composed config file names (None for any other config file)"""
-    values = _read(repo_path(path))
-    parts = values.get(COMPOSE)
-    return parts.get("sanction") if isinstance(parts, dict) else None
+    return (composed_parts(path) or {}).get("sanction")
+
+def composed_sources(path):
+    """Every file a composed config is read from, by part, as given in it: its part files and a calibrated sanction's artefact"""
+    parts = composed_parts(path) or {}
+    found = {part: source for part, source in parts.items() if isinstance(source, str) and os.path.exists(repo_path(source))}
+    calibration = calibration_of(found.get("sanction"))
+    if calibration is not None:
+        found["artefact"] = calibration[0]
+    return found
 
 def calibration_hash(config):
     """What a calibration's f depends on besides the scenario: the hash of the learning and rewards parts it was calibrated with"""
@@ -330,9 +342,23 @@ def mark_final(path):
         file.write("".join(lines))
 
 def final_problem(path):
-    """Why the config in path isn't a final config written by the sweep and unedited since, or None if it is one"""
+    """
+    Why the config in path isn't a final config, or None if it is one: a config written by the sweep and unedited since, or a composed
+    config whose learning part is one (its rewards and sanction parts, a calibrated sanction's artefact included, as they load)
+    """
     if not os.path.exists(path):
         return f"{path} doesn't exist"
+    parts = composed_parts(path)
+    if parts is not None:
+        learning = parts.get("learning")
+        problem = final_problem(repo_path(learning)) if isinstance(learning, str) else f"{path} names no learning part"
+        if problem is not None:
+            return f"{path}: its learning part isn't final: {problem}"
+        try:
+            load(path)
+        except TrainingConfigError as error:
+            return str(error)
+        return None
     with open(path) as file:
         text = file.read()
     marks = [line[len(FINAL_MARKER):].strip() for line in text.splitlines() if line.startswith(FINAL_MARKER)]
