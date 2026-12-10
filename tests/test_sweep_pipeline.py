@@ -229,6 +229,9 @@ class DummyRun:
         if command[2] == "train":
             pd.DataFrame({"episode": range(1, 41), "mean_reward": 1.0, "mean_loss": 0.1}).to_csv(
                 os.path.join(reports, "model_episode_reports_train_toy.csv"), index=False)
+            if "--until-converged" in command:
+                with open(os.path.join(reports, "convergence_train_toy.json"), "w") as file:
+                    json.dump({"converged": True, "after_episode": 40}, file)
         else:
             pd.DataFrame({"episode": range(1, 6), "score": 1000 * rate}).to_csv(os.path.join(reports, "toy_validation.csv"), index=False)
         write_status(folder, "complete")
@@ -241,8 +244,9 @@ class DummyRun:
         return self.returncode
 
 
-def toy_sweep(tmp_path, monkeypatch):
-    """A sweep of a toy environment (budgeted, 40 episodes) added through its plugin alone: (its spec, the repository)"""
+def toy_sweep(tmp_path, monkeypatch, confirmation=None):
+    """A sweep of a toy environment (budgeted, 40 episodes; with confirmation, an A3) added through its plugin alone: (its spec, the
+    repository)"""
     from src.sweep import environments
     from src.sweep.environments.base import Environment
     learning, _, _ = tc.split(tc.load(os.path.join(tc.CONFIG_DIR, "fruit_market.yaml")))
@@ -270,6 +274,7 @@ def toy_sweep(tmp_path, monkeypatch):
         def measures(self, validate_folder):
             return {"max_action_share": 0.5}
 
+    Toy.confirmation = confirmation
     monkeypatch.setitem(environments.ENVIRONMENTS, "toy", Toy())
     repo = git_repo(tmp_path)
     return sweep_spec.load(sweep_file(tmp_path, environment="toy")), repo
@@ -285,6 +290,38 @@ def test_a_new_environment_needs_only_its_plugin(tmp_path, monkeypatch):
     a2 = pd.read_csv(os.path.join(spec["folder"], "A2", "ranking.csv"))
     assert a2.iloc[0]["learning_rate"] == a2["learning_rate"].max()
     assert yaml.safe_load(open(out))["learning_rate"] == pytest.approx(pipeline.describe(spec["environment"], values)["learning_rate"])
+
+
+def test_only_an_environment_with_a_confirmation_has_a3():
+    from src.sweep.environments import ENVIRONMENTS
+    assert pipeline.environment_steps(ENVIRONMENTS["harvest"]) == ["A1", "A2"]
+    assert pipeline.environment_steps(ENVIRONMENTS["fruit_market"]) == ["A1", "A2", "A3"]
+
+
+def test_a3_trains_a2s_winner_and_runner_up_again_until_converged_and_its_winner_is_chosen(tmp_path, monkeypatch):
+    spec, repo = toy_sweep(tmp_path, monkeypatch, confirmation={"configurations": 2, "budget": {"until_converged": True, "cap": 100}})
+    state = pipeline.run(spec, poll_seconds=0, popen=DummyRun, repo=repo, plots=False, log=lambda *a: None)
+    assert all(state["steps"][step]["finished"] for step in ["A1", "A2", "A3"])
+    #A3's configurations are A2's two best, by A2's ranking, trained again in A3's own folders
+    a2 = pd.read_csv(os.path.join(spec["folder"], "A2", "ranking.csv"))
+    best = list(a2[a2["rank"].notna()].sort_values("rank")["label"])[:2]
+    with open(os.path.join(spec["folder"], "A3", "configurations.json")) as file:
+        records = json.load(file)
+    assert [r["id"] for r in records] == ["c01", "c02"] and [r["from"] for r in records] == [f"A2:{label}" for label in best]
+    #until converged, capped: no episode budget in their training configs, and run.py told to train until converged
+    a3 = pipeline.step_configurations(spec, "A3", pipeline.read_state(spec))
+    for run in pipeline.runs_of(spec, "A3", a3):
+        assert run.folder.startswith(os.path.join(spec["folder"], "A3"))
+        assert tc.load(run.config_path()).max_training_episodes is None
+        command = run.train_command()
+        assert "--until-converged" in command and option(command, "--convergence-max-episodes") == "100"
+    #A1's and A2's runs had the plug-in's budget
+    assert tc.load(os.path.join(spec["folder"], "A1", "config_c00", "training_config.yaml")).max_training_episodes == 40
+    #the chosen configuration is A3's winner, and its summary says where each came from
+    label, _ = pipeline.chosen_values(spec)
+    assert label.startswith("A3:")
+    with open(os.path.join(spec["folder"], "A3", "summary.md")) as file:
+        assert f"c01 = A2:{best[0]}" in file.read()
 
 
 class ShortRun(DummyRun):

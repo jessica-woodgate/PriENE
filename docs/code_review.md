@@ -217,6 +217,8 @@ reported unless confirmed.
   `--until-converged` counts as unconverged, and every relaunch continues it.
 - **Fix:** refuse `--until-converged` for Fruit Market, or support it. Pass the report prefix to `training_finished`.
 - **Effort:** S. **EXACT.**
+- **Status (9 Dec 2026):** supported. Fruit Market has its own convergence criterion (`src/convergence.py` `CRITERIA`), which
+  `execute_fruit_market` runs with `--until-converged`, and `training_finished` finds `fm_` reports.
 
 **B24 | low | `execute.py:393`, `naming.py:180-181`**
 - **What:** a Fruit Market run's condition never includes the training config's name. Two Fruit Market training runs with different

@@ -133,6 +133,12 @@ Market. The sweep file is `configs/sweeps/<environment>_learning.yaml`.
        python run.py sweep --harvest --summarise
        python run.py sweep --harvest --write-final
 
+   **Fruit Market has a step A3 first** (the confirmation): A2's winner and runner-up trained again until converged (at least 280
+   episodes at the exploration floor, capped at 2,000), so the chosen configuration is the best after full-length training. After
+   A2's `--summarise`, `--list` writes `jobs/A3_config_c01.sh` and `c02.sh`; submit them as in step 4. A run of up to 2,000 episodes
+   at about a minute each needs several 12-hour jobs: resubmit each script when it reaches its time limit, until `--status` shows
+   training done (it continues from its checkpoint). Then `--summarise` and `--write-final`, which writes A3's winner.
+
    - This writes `configs/training/<environment>_learning.yaml`.
    - Check each step's `summary.md` first: the ranking, the excluded and degenerate runs, and the learning curves in `curves/`.
    - To choose another configuration, use `--write-final --config A2:c03 --force`.

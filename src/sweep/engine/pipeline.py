@@ -20,6 +20,7 @@ from ...run_record import _read_json, _write_json
 from . import SweepError
 from .configurations import (Configuration, PARAMETERS, REPO, STEPS, a1_configurations, base_parts, changes, config_id,
                              describe, reference, refine, step_configurations, step_folder, training_config, write_configurations)
+from .configurations import steps as environment_steps
 from .runs import (Run, early_stop_reason, expand, pending, run_runs, runs_of, train, train_state, validate,
                    validation_state, POLL_SECONDS)
 from .states import DONE, NOT_CONVERGED, STOPPED_EARLY
@@ -28,7 +29,7 @@ from .summary import collect, finished, rank_step, summarise_step, winner, write
 #the engine's entry point: these, and the parts' names the command line and tests use
 __all__ = ["run", "run_step", "record_step", "read_state", "write_state", "freeze_or_check", "chosen_values", "write_final",
            "Configuration", "PARAMETERS", "STEPS", "a1_configurations", "base_parts", "changes", "config_id", "describe", "reference",
-           "refine", "step_configurations", "step_folder", "training_config", "Run", "early_stop_reason", "expand", "pending", "runs_of",
+           "refine", "step_configurations", "step_folder", "environment_steps", "training_config", "Run", "early_stop_reason", "expand", "pending", "runs_of",
            "train", "train_state", "validate", "validation_state", "DONE", "NOT_CONVERGED", "STOPPED_EARLY", "collect", "finished",
            "rank_step", "summarise_step", "winner", "write_pipeline_summary"]
 
@@ -39,12 +40,13 @@ def run_step(spec, step, configurations, workers=1, log=print, poll_seconds=POLL
     return run_runs(spec, step, runs_of(spec, step, configurations), workers, log, poll_seconds, popen)
 
 
-def run(spec, workers=1, steps=STEPS, log=print, poll_seconds=POLL_SECONDS, popen=None, allow_dirty=False, allow_changed=False,
+def run(spec, workers=1, steps=None, log=print, poll_seconds=POLL_SECONDS, popen=None, allow_dirty=False, allow_changed=False,
         repo=REPO, plots=True):
-    """Run or resume the pipeline: each step's runs, its summary and winner; A2 from A1's winner. Returns the pipeline state"""
+    """Run or resume the pipeline: each step's runs, its summary and winner; A2 from A1's winner, A3 (if the environment has one) from
+    A2's ranking. steps: those to run (default: the environment's). Returns the pipeline state"""
     freeze_or_check(spec, allow_dirty, allow_changed, repo)
     state = read_state(spec)
-    for step in steps:
+    for step in steps or environment_steps(spec["environment"]):
         configurations = step_configurations(spec, step, state)
         run_step(spec, step, configurations, workers, log, poll_seconds, popen)
         results, best = record_step(spec, step, configurations, state, plots)
@@ -130,8 +132,9 @@ def freeze_or_check(spec, allow_dirty=False, allow_changed=False, repo=REPO):
 def chosen_values(spec, label=None):
     """A configuration's values from its label (A1:c03, A2:c05, or c05 for the last step summarised); default: the last step's winner"""
     state = read_state(spec)
+    all_steps = environment_steps(spec["environment"])
     if label is None:
-        for step in reversed(STEPS):
+        for step in reversed(all_steps):
             info = state["steps"].get(step)
             if info and info.get("finished") and info.get("winner_label"):
                 label = info["winner_label"] if ":" in info["winner_label"] else f"{step}:{info['winner_label']}"
@@ -140,9 +143,9 @@ def chosen_values(spec, label=None):
             raise SweepError("no step has a winner yet")
     #<step>:<id>, <step>:<label of a carried configuration> (A2:A1:c03, as A2's ranking names it), or an id or label in the last step
     first, _, rest = label.partition(":")
-    step, chosen = (first, rest) if first in STEPS else (max(state["steps"]) if state["steps"] else STEPS[0], label)
-    if ":" in first or (rest and first not in STEPS):
-        raise SweepError(f"{label}: no such step {first} (the steps are {', '.join(STEPS)})")
+    step, chosen = (first, rest) if first in all_steps else (max(state["steps"]) if state["steps"] else all_steps[0], label)
+    if ":" in first or (rest and first not in all_steps):
+        raise SweepError(f"{label}: no such step {first} (the steps are {', '.join(all_steps)})")
     records = _read_json(os.path.join(step_folder(spec, step), "configurations.json")) or []
     found = [c for c in records if chosen in (c["id"], c.get("label"))]
     if not found:

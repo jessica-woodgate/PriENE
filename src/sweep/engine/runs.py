@@ -11,7 +11,7 @@ import sys
 from ... import process_pool
 from ...run_record import read_status, write_status
 from . import metrics
-from .configurations import REPO, describe
+from .configurations import REPO, describe, step_budget
 from .states import DONE, NOT_CONVERGED, SHORT_OF_BUDGET, STOPPED_EARLY
 
 CHECKPOINT_EVERY = 10
@@ -37,12 +37,17 @@ class Run:
     def config_path(self):
         return os.path.join(self.spec["folder"], self.step, f"config_{self.config_id}", "training_config.yaml")
 
+    @property
+    def budget(self):
+        """Its training length: its step's (step_budget; A3's is the confirmation's)"""
+        return step_budget(self.spec["environment"], self.step)
+
     def _relative(self, path):
         return "{sweep}/" + os.path.relpath(path, self.spec["folder"])
 
     def train_command(self):
         environment = self.spec["environment"]
-        budget = environment.budget
+        budget = self.budget
         converging = (["--until-converged", "--convergence-max-episodes", str(budget["cap"])] if budget.get("until_converged") else [])
         return ["{python}", "{repo}/run.py", "train", "--run-folder", self._relative(self.train_folder), "--experiment",
                 f"{environment.name}_{self.spec['name']}", "--seed", str(self.seed), "--checkpoint-every", str(CHECKPOINT_EVERY),
@@ -71,7 +76,7 @@ def train_state(run):
     if status == STOPPED_EARLY:
         return STOPPED_EARLY
     if status == "complete":
-        budget = run.spec["environment"].budget
+        budget = run.budget
         if not budget.get("until_converged"):
             report = run.training_report()
             return DONE if report is not None and report["episode"].max() >= budget["episodes"] else SHORT_OF_BUDGET

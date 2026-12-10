@@ -48,6 +48,9 @@ class Environment:
     fine = {"hidden_units": [64, 128, 256], "batch_size": [32, 64, 128]}
     #training length: {until_converged: true, cap: n} (src/convergence.py), or {episodes: n} for a fixed budget
     budget = {"until_converged": True, "cap": 10000}
+    #the confirmation step A3 (src/sweep/engine/configurations.py): None, or A2's best configurations (configurations: how many) trained
+    #again with budget, e.g. until converged when A1 and A2 had a fixed budget
+    confirmation = None
     validation_episodes = 500
     #early stopping: the check is after_floor episodes after epsilon reaches its floor (check_episode); window: the episodes before the
     #check the plug-in's own test looks at (failure_of)
@@ -126,6 +129,8 @@ class Environment:
         tiny = copy.copy(self)
         tiny.training_settings = {**self.training_settings, **self.smoke_settings}
         tiny.budget = {"episodes": 30}
+        if self.confirmation:
+            tiny.confirmation = {**self.confirmation, "budget": {"until_converged": True, "cap": 40}}
         tiny.validation_episodes = 5
         tiny.ranges = {"learning_rate": {"log_uniform": [1.0e-4, 1.0e-3]}, "gamma": [0.9, 0.95], "exploration_episodes": [10, 20],
                        "target_update_interval": [50, 100], "max_experiences": [25000, 100000]}

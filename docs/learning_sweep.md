@@ -648,3 +648,27 @@ until converged and wasn't affected. Now a budgeted run trains on greedily to it
 continues it, `naming.on_complete`), and its earlier validation is moved to `validate_short_of_budget/` and run again; until then
 that validation doesn't count, so the step isn't finished. Fruit Market's A1 runs were continued this way, under a new freeze.
 `tests/test_training_budget.py` and `tests/test_sweep_pipeline.py` cover it.
+
+**Fruit Market's convergence monitor and step A3 (9 Dec 2026).** A1 and A2 rank Fruit Market's configurations after 300 episodes,
+which may not be their ranking after full-length training (§C.3.1 planned an A3 of 600 episodes for
+this, which the engine didn't build).
+- **The monitor:** `run.py train --until-converged` now works for Fruit Market, with its own criterion (`src/convergence.py`
+  `CRITERIA["fruit_market"]`): its substrate reward and hungry steps (the sweep's primary metrics, `not_hungry` being a linear
+  function of `steps_hungry`) over windows of 100 episodes, checked every 20, under 2 standard errors at 5 checks in a row. Harvest's
+  windows are 500, 100 and 5; a Fruit Market episode is 1,000 steps of 16 agents, so its means are far less noisy, and it takes about
+  a minute on Isambard 3. It needs 280 episodes at the floor before it can converge. Harvest's criterion is unchanged.
+- **A3:** a plug-in may set `confirmation` (Fruit Market's: `{configurations: 2, budget: {until_converged: true, cap: 2000}}`).
+  Its pipeline then has a step A3 (`configurations.steps`): A2's two best configurations by A2's ranking, trained again from
+  scratch in A3's folders as c01 (A2's winner) and c02, until converged or the cap, then validated as before. Each records its A2
+  label (`from` in `A3/configurations.json`, and in `A3/summary.md`). Scores are relative to c01; the ranking's rules are A1's and
+  A2's (fewer training episodes, here earlier convergence, breaks a tie). `--write-final` writes A3's winner, so if the runner-up
+  wins after full-length training, it is chosen and the summary says so. Early stopping is at the same check episode as A1's.
+  Harvest has no A3: its runs already train until converged.
+- **Tests:** `tests/fruit_market/test_fruit_market_convergence.py` (the criterion; a Fruit Market run until its cap through
+  `run.py`), `tests/test_sweep_pipeline.py` (A3 made from A2's ranking, trained until converged, its winner chosen; only Fruit
+  Market has A3). `tests/test_run_resolution.py`'s test that refused `--until-converged` for Fruit Market now checks it's accepted.
+- **The cap during exploration (10 Dec 2026).** The smoke run found that a convergence monitor's cap (`--convergence-max-episodes`)
+  was only checked once exploration reached its floor (`execute.keeps_training`), so a cap below the floor episode was overrun: the
+  smoke's A3 (cap 40, E 4,606) trained to episode 4,605 while its record said it stopped at 40. The cap now holds during exploration
+  too (`tests/test_training_budget.py`). Real runs are unaffected: their caps (2,000 for Fruit Market's A3, 10,000 for harvest) are
+  past every floor. All 1263 reference output hashes match.

@@ -28,6 +28,19 @@ def test_a_budgeted_run_trains_on_after_exploration_to_its_budget_and_an_unbudge
     assert not keeps_training(model(5, 0.01, None))
 
 
+class Monitor:
+    """A ConvergenceMonitor stand-in that never converges, with max_episodes 3"""
+    max_episodes = 3
+
+    def keep_training(self, episode):
+        return episode <= self.max_episodes
+
+
+def test_a_convergence_monitors_cap_holds_while_still_exploring():
+    assert keeps_training(model(3, 0.5, None), Monitor())
+    assert not keeps_training(model(4, 0.5, None), Monitor())
+
+
 def last_episode(folder):
     reports = glob.glob(os.path.join(folder, "reports", "model_episode_reports_*.csv"))
     assert len(reports) == 1, reports

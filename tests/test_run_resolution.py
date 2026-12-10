@@ -90,10 +90,11 @@ def test_every_problem_is_found_at_once():
     assert r.config is None and len(r.problems) == 5
 
 
-def test_until_converged_is_refused_for_fruit_market_which_has_no_convergence_monitor():
+def test_until_converged_is_accepted_for_fruit_market_which_has_its_own_convergence_criterion():
+    #refused until 9 Dec 2026, when Fruit Market had no convergence monitor (src/convergence.py CRITERIA now has its criterion)
     r = rs.resolve("train", flags={"scenario": "fruit_market", "until_converged": True, "society_mix": "homogeneous",
                                    "agent_type": "baseline", "write_data": "y"})
-    assert any("--until-converged: Fruit Market has no convergence monitor" in p for p in r.problems) and r.config is None
+    assert not r.problems and r.config.training_options.until_converged
 
 
 def test_a_fruit_market_runs_reports_are_found_when_checking_its_training_is_finished(tmp_path):

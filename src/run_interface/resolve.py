@@ -244,9 +244,6 @@ def _mode_rules(mode, values):
     problems = []
     if mode == "train" and values.get("until_converged") and values.get("write_data") is False:
         problems.append("--until-converged: needs the run's data written (convergence is assessed from its episode report); drop --write-data n")
-    if mode == "train" and values.get("until_converged") and values.get("scenario") == "fruit_market":
-        problems.append("--until-converged: Fruit Market has no convergence monitor; train it for a set number of episodes "
-                        "(its training config's max_training_episodes)")
     if values.get("output_root") and values.get("run_folder"):
         problems.append("--run-folder and --output-root: give one (the run folder is named outright, or made under the output root)")
     return problems

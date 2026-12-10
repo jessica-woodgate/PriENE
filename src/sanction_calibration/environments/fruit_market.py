@@ -1,7 +1,8 @@
 """
 The Fruit Market adapter (docs/sanction_calibration_plan.md §2.1): the substrate's defaults as the learning-parameter sweep trains them
 (16 players, 1,000 steps, grappling on, need well-being, attributed sanction, global observation, homogeneous;
-src/sweep/environments/fruit_market.py). Training runs for its config's episodes (Fruit Market has no convergence monitor). The substrate
+src/sweep/environments/fruit_market.py). Training runs for its config's episodes (as planned when Fruit Market had no convergence monitor;
+it has one since 9 Dec 2026, src/convergence.py CRITERIA, which calibration doesn't use yet). The substrate
 isn't reproducible from its seed (B31, docs/code_review.md), so episodes aren't paired across societies. The observer's hook is
 FruitMarketModel.step (model.sanction_observer), which also counts grapples.
 """

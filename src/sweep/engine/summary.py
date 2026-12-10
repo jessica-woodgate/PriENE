@@ -11,7 +11,7 @@ import os
 import pandas as pd
 from ...run_record import _read_json
 from . import degeneracy, metrics, selection
-from .configurations import PARAMETERS, STEPS, changes, describe, step_folder
+from .configurations import PARAMETERS, changes, describe, step_folder, steps
 from .report import markdown_table
 from .runs import runs_of, train_state, validation_state
 from .states import DONE, STOPPED_EARLY
@@ -23,9 +23,9 @@ FINAL_EPISODES = 500
 def collect(spec, step, configurations):
     """One row per run: its configuration, training, validation measures and metrics; with each run's degenerate reasons"""
     environment = spec["environment"]
-    budget = environment.budget
     rows = []
     for run in runs_of(spec, step, configurations):
+        budget = run.budget
         state = train_state(run)
         status = _read_json(os.path.join(run.train_folder, "status.json")) or {}
         final = FINAL_EPISODES if budget.get("until_converged") else max(1, budget["episodes"] // 5)
@@ -88,8 +88,13 @@ def write_step_summary(spec, step, results, ranking, reference):
              f"{int(results['validated'].sum())} validated ({environment.validation_episodes} episodes at validation seed "
              f"{spec['validation_base_seed']}).", "",
              f"Score: the mean of {', '.join(environment.primary_metrics)}, each relative to {reference}'s mean over its seeds; a "
-             "configuration's score is the mean over its seeds (docs/learning_sweep.md §1).", "",
-             f"**{'Best: ' + best if best else 'No configuration can be ranked yet'}.**", "", "## Ranking", "", markdown_table(ranking)]
+             "configuration's score is the mean over its seeds (docs/learning_sweep.md §1).", ""]
+    #A3's configurations are A2's best, trained again: which each is
+    sources = [f"{r['id']} = {r['from']}" for r in _read_json(os.path.join(step_folder(spec, step), "configurations.json")) or [] if r.get("from")]
+    if sources:
+        lines += [f"Confirmation: A2's best configurations trained again ({', '.join(sources)}); episodes is training's length, until "
+                  "converged or the cap (all_converged says which).", ""]
+    lines += [f"**{'Best: ' + best if best else 'No configuration can be ranked yet'}.**", "", "## Ranking", "", markdown_table(ranking)]
     degenerate = results[results["degenerate"] != ""]
     if len(degenerate):
         lines += ["", "## Degenerate or diverged runs", ""] + [f"- {r['label']}/seed_{r['seed']}: {r['degenerate']}" for _, r in degenerate.iterrows()]
@@ -127,7 +132,7 @@ def plot_curves(spec, step, configurations):
 
 def write_pipeline_summary(spec, state):
     lines = [f"# {spec['environment'].name} learning-parameter sweep {spec['name']}", ""]
-    for step in STEPS:
+    for step in steps(spec["environment"]):
         info = state["steps"].get(step)
         lines.append(f"- {step}: " + ("not started" if info is None else
                                       f"{'finished' if info['finished'] else 'in progress'}; best {info.get('winner_label') or '-'} "

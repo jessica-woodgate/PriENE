@@ -46,6 +46,9 @@ class FruitMarket(Environment):
     ranges = {"learning_rate": {"log_uniform": [3.0e-5, 1.0e-3]}, "gamma": [0.9, 0.95, 0.99], "exploration_episodes": [150, 210],
               "target_update_interval": [50, 200, 1000], "max_experiences": [100000, 300000]}
     budget = {"episodes": 300}
+    #A3, the confirmation (9 Dec 2026; docs/learning_sweep.md §C.3.1 planned it as 600 episodes): A2's winner and runner-up trained
+    #again until converged (src/convergence.py CRITERIA, at least 280 episodes at the floor), capped at 2,000 episodes
+    confirmation = {"configurations": 2, "budget": {"until_converged": True, "cap": 2000}}
     validation_episodes = 100
     data_file = DATA_FILE
     primary_metrics = ["env_reward", "not_hungry"]

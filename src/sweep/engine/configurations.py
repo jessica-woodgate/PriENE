@@ -1,6 +1,6 @@
 """
 A sweep's configurations (docs/learning_sweep.md §1): A1's sampled from the plug-in's ranges (c00 today's values), A2's made around A1's
-winner (with A1's c00 and winner carried in); each configuration's training config (c00's learning parameters with its values, the
+winner (with A1's c00 and winner carried in), and, for an environment with a confirmation, A3's from A2's ranking; each configuration's training config (c00's learning parameters with its values, the
 environment's budget, and its fixed rewards and sanction), and how it is described in rankings.
 
     <step>/configurations.json            the step's configurations (written before anything runs)
@@ -21,6 +21,19 @@ from .exploration import exploration_decay, exploration_episodes
 
 REPO = tc.REPO
 STEPS = ["A1", "A2"]
+#the confirmation step (docs/learning_sweep.md §13), for an environment whose plug-in sets confirmation: A2's best configurations trained
+#again with the confirmation's budget (Fruit Market: until converged), so the chosen one is the best after full-length training
+CONFIRMATION = "A3"
+
+
+def steps(environment):
+    """An environment's steps: A1 and A2, then A3 if its plug-in sets confirmation"""
+    return STEPS + ([CONFIRMATION] if environment.confirmation else [])
+
+
+def step_budget(environment, step):
+    """A step's training length: the confirmation's budget in A3, otherwise the plug-in's"""
+    return environment.confirmation["budget"] if step == CONFIRMATION else environment.budget
 #the parameters a configuration is described by (exploration_episodes stands for epsilon_decay)
 PARAMETERS = ["learning_rate", "gamma", "exploration_episodes", "target_update_interval", "max_experiences", "hidden_units", "batch_size"]
 
@@ -34,6 +47,8 @@ class Configuration:
     id: str
     values: dict = field(default_factory=dict)
     carried_from: str = None
+    #where an A3 configuration comes from: its label in A2's ranking, as A2:c03 or A2:A1:c04
+    source: str = None
 
     @property
     def carried(self):
@@ -51,7 +66,9 @@ class Configuration:
 
 
 def reference(step):
-    """The configuration a step's scores are relative to: c00, A1's (carried into later steps as A1:c00)"""
+    """The configuration a step's scores are relative to: c00, A1's (carried into A2 as A1:c00); in A3, its c01 (A2's winner)"""
+    if step == CONFIRMATION:
+        return "c01"
     return "c00" if step == STEPS[0] else f"{STEPS[0]}:c00"
 
 
@@ -81,9 +98,9 @@ def _repo(path):
     return path if os.path.isabs(path) else os.path.join(REPO, path)
 
 
-def training_config(environment, values):
+def training_config(environment, values, budget=None):
     """A configuration's full training config: c00's learning parameters with values (exploration_episodes sets epsilon_decay), the
-    environment's budget, and its fixed rewards and sanction"""
+    budget's episodes (default: the environment's budget), and its fixed rewards and sanction"""
     learning, rewards, sanction = base_parts(environment)
     learning = dict(learning)
     for name, value in values.items():
@@ -91,7 +108,7 @@ def training_config(environment, values):
             learning["epsilon_decay"] = exploration_decay(tc.compose(learning, rewards, sanction), value)
         else:
             learning[name] = value
-    learning["max_training_episodes"] = environment.budget.get("episodes")
+    learning["max_training_episodes"] = (budget or environment.budget).get("episodes")
     return tc.compose(learning, rewards, sanction)
 
 
@@ -131,9 +148,11 @@ def step_folder(spec, step):
 
 def step_configurations(spec, step, state):
     """A step's configurations: A1's sampled; A2's from A1's winner (state: the pipeline's), with A1's c00 and winner carried in (their
-    runs reused)"""
+    runs reused); A3's from A2's ranking"""
     if step == "A1":
         return a1_configurations(spec)
+    if step == CONFIRMATION:
+        return a3_configurations(spec, state)
     a1 = state["steps"].get("A1", {})
     if not a1.get("winner"):
         raise SweepError("A2 is made from A1's winner: A1 isn't finished")
@@ -143,14 +162,30 @@ def step_configurations(spec, step, state):
     return carried + refine(spec["environment"], a1_configs[winner_id]["values"])
 
 
+def a3_configurations(spec, state):
+    """
+    A3 (the confirmation): A2's best configurations (its plug-in's confirmation["configurations"], 2: the winner and the runner-up, by A2's
+    ranking), trained again from scratch with the confirmation's budget as c01 (A2's winner), c02, ...; each records its A2 label
+    """
+    import pandas as pd
+    if not state["steps"].get("A2", {}).get("winner"):
+        raise SweepError("A3 is made from A2's ranking: A2 isn't finished")
+    ranking = pd.read_csv(os.path.join(step_folder(spec, "A2"), "ranking.csv"))
+    labels = list(ranking[ranking["rank"].notna()].sort_values("rank")["label"])[:spec["environment"].confirmation["configurations"]]
+    records = _read_json(os.path.join(step_folder(spec, "A2"), "configurations.json"))
+    values = {r.get("label", r["id"]): r["values"] for r in records}
+    return [Configuration(f"c{i:02d}", values[label], source=f"A2:{label}") for i, label in enumerate(labels, start=1)]
+
+
 def write_configurations(spec, step, configurations):
     """The step's configurations, once: a later run must have the same ones"""
     for c in configurations:
         sweep_spec.check_values(c.values, f"{step} {c.label}")
     os.makedirs(step_folder(spec, step), exist_ok=True)
     path = os.path.join(step_folder(spec, step), "configurations.json")
-    records = [{"id": c.key, "values": c.values, **({"label": c.label} if c.carried else {}),
-                "training_config": training_config(spec["environment"], c.values).to_dict()} for c in configurations]
+    budget = step_budget(spec["environment"], step)
+    records = [{"id": c.key, "values": c.values, **({"label": c.label} if c.carried else {}), **({"from": c.source} if c.source else {}),
+                "training_config": training_config(spec["environment"], c.values, budget).to_dict()} for c in configurations]
     existing = _read_json(path)
     if existing is not None and existing != json.loads(json.dumps(records)):
         raise SweepError(f"{path} lists other configurations: the sweep changed after this step started")
@@ -162,5 +197,5 @@ def write_configurations(spec, step, configurations):
         config_path = os.path.join(step_folder(spec, step), f"config_{c.id}", "training_config.yaml")
         if not os.path.exists(config_path):
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
-            tc.save(training_config(spec["environment"], c.values), config_path)
+            tc.save(training_config(spec["environment"], c.values, budget), config_path)
     return records

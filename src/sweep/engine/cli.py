@@ -41,10 +41,10 @@ def sweep_path(args, name):
 
 
 def known_steps(spec):
-    """The steps whose configurations can be listed now: A1 always; A2 once A1 has a winner"""
+    """The steps whose configurations can be listed now: A1 always; A2 once A1 has a winner; A3 (if the environment has one) once A2 has"""
     state = pipeline.read_state(spec)
     steps = []
-    for step in pipeline.STEPS:
+    for step in pipeline.environment_steps(spec["environment"]):
         try:
             steps.append((step, pipeline.step_configurations(spec, step, state)))
         except SweepError:
@@ -151,7 +151,7 @@ def main(args, log=print, repo=tc.REPO):
         elif args.summarise:
             #each step's state recorded as the pipeline records it, so the next step (A2, from A1's winner) can be listed
             state = pipeline.read_state(spec)
-            for step in pipeline.STEPS:
+            for step in pipeline.environment_steps(spec["environment"]):
                 try:
                     configurations = pipeline.step_configurations(spec, step, state)
                 except SweepError:
@@ -165,10 +165,11 @@ def main(args, log=print, repo=tc.REPO):
         elif args.run:
             log(f"{args.run}: {run_one(spec, args.run, log, repo, args.allow_changed)}")
         else:
-            state = pipeline.run(spec, workers=args.workers or spec.get("workers", 1), steps=[args.step] if args.step else pipeline.STEPS,
+            all_steps = pipeline.environment_steps(spec["environment"])
+            state = pipeline.run(spec, workers=args.workers or spec.get("workers", 1), steps=[args.step] if args.step else all_steps,
                                  log=log, allow_dirty=args.allow_dirty, allow_changed=args.allow_changed)
-            finals = [s for s in pipeline.STEPS if state["steps"].get(s, {}).get("finished")]
-            if not args.step and finals == pipeline.STEPS:
+            finals = [s for s in all_steps if state["steps"].get(s, {}).get("finished")]
+            if not args.step and finals == all_steps:
                 log(f"written: {pipeline.write_final(spec, force=args.force)}")
         return 0
     except (SweepError, tc.TrainingConfigError, freezing.FreezeError) as error:

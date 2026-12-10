@@ -22,7 +22,7 @@ from src import training_config as tc
 from src.checkpoints import (CheckpointExistsException, checkpoint_in_run_folder, checkpoint_max_days, checkpoint_training_config,
                              finished_episode, loading_checkpoint_path, prepare_training_checkpoints, record_agent_types,
                              resolve_checkpoint, society_checkpoint_path, training_folder)
-from src.convergence import CONVERGENCE_PREFIX, ConvergenceMonitor
+from src.convergence import CONVERGENCE_PREFIX, CRITERIA, ConvergenceMonitor
 from src.output_paths import RUN_FOLDER_CHECKPOINT_DIR, RUN_FOLDER_RESULTS_DIR, results_dir, run_folder_layout, use_run_folder_layout
 #STOPPED_EXIT_CODE: run.py's exit code for a run that stopped when asked to, as the runners read it
 from src.process_pool import STOPPED_EXIT_CODE
@@ -72,7 +72,8 @@ def within_training_budget(model_inst):
 
 def keeps_training(model_inst, convergence=None, stop=None):
     """
-    Whether a training run trains on: until exploration has decayed to its floor (within its training config's budget), and then, given a
+    Whether a training run trains on: until exploration has decayed to its floor (within its training config's budget, and a monitor's
+    max_episodes), and then, given a
     ConvergenceMonitor (--until-converged), until its learning has converged or it reaches the monitor's max_episodes; without one, a
     run with a budget (max_training_episodes) trains on greedily to it, and a run without one stops; or until it is asked to stop
     (checked only between episodes, so it stops as a run does at its end)
@@ -81,7 +82,10 @@ def keeps_training(model_inst, convergence=None, stop=None):
         return False
     if not within_training_budget(model_inst):
         return False
-    if round(model_inst.epsilon, 5) > model_inst.min_epsilon:
+    #the monitor's max_episodes is a cap during exploration too (until 9 Dec 2026 it was only checked at the floor, so a cap below the
+    #floor episode, as in a smoke run, was overrun; real runs' caps, 2000 and 10000, are past every floor)
+    exploring = round(model_inst.epsilon, 5) > model_inst.min_epsilon
+    if exploring and (convergence is None or model_inst.episode <= convergence.max_episodes):
         return True
     if convergence is not None:
         return convergence.keep_training(model_inst.episode)
@@ -391,7 +395,8 @@ FRUIT_MARKET_TEST_EPISODES = 100
 
 
 def execute_fruit_market(config, checkpoint=None, ask_continue=None):
-    """Run a Fruit Market RunConfig: as run.py's Fruit Market flow did (no convergence, no rendering, its own names and settings)"""
+    """Run a Fruit Market RunConfig: as run.py's Fruit Market flow did (no rendering, its own names and settings); with
+    --until-converged, Fruit Market's convergence criterion (src/convergence.py CRITERIA)"""
     from src.checkpoints import recorded_settings
     from src.fruit_market.backend import INSTALL_HINT, meltingpot_available
     if not meltingpot_available():
@@ -460,7 +465,15 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
                 print(f"Continuing {this_type}'s training from episode {start_episode}")
             if training and mix != "homogeneous":
                 record_agent_types(path, model_inst.get_living_agents())
-            run_simulation(model_inst, False, config.outputs.wandb_project, None, stop)
+            convergence = None
+            if training and config.training_options.until_converged:
+                #Fruit Market's criterion (src/convergence.py CRITERIA), from its own episode report, which must be written
+                if not config.outputs.write_data:
+                    raise SystemExit("--until-converged needs the run's data written (--write-data y): convergence is assessed from its model episode report")
+                convergence = ConvergenceMonitor(results_dir()+"fm_model_episode_reports_"+file_string+".csv",
+                                                 results_dir()+CONVERGENCE_PREFIX+file_string+".json", model_inst.min_epsilon,
+                                                 max_episodes=config.training_options.convergence_max_episodes, **CRITERIA["fruit_market"])
+            run_simulation(model_inst, False, config.outputs.wandb_project, convergence, stop)
             save_observations(observer, file_string, stop)
             model_inst.backend.close()
             if stop.requested:

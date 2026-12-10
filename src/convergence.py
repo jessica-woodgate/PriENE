@@ -3,7 +3,8 @@ When a training run's learning has converged, for training on past the end of ex
 at the exploration floor (epsilon_min) count, so falling exploration isn't mistaken for learning. Every CHECK_EVERY episodes, the mean
 of each of METRICS over the last WINDOW episodes is compared with its mean over the WINDOW before; learning has converged once every
 metric's difference is under THRESHOLD standard errors at CONSECUTIVE checks in a row (so a single quiet stretch isn't enough). Training
-also stops at max_episodes, converged or not. Each check's outcome is written to the run's convergence file.
+also stops at max_episodes, converged or not. Each check's outcome is written to the run's convergence file. Those are harvest's; each
+environment has its own (CRITERIA: harvest's and Fruit Market's)
 """
 import glob
 import json
@@ -18,6 +19,14 @@ CONSECUTIVE = 5
 THRESHOLD = 2.0
 #training stops at this episode whether or not learning has converged (about twice the ~4,600 episodes exploration takes to decay)
 MAX_EPISODES = 10000
+
+#each environment's criterion (assess's metrics, window, check_every, consecutive, threshold): harvest's the constants above; Fruit Market's
+#(9 Dec 2026) its substrate reward and hungry steps (the sweep's primary metrics: env_reward, and not_hungry, a linear function of
+#steps_hungry), over shorter windows: an episode is 1,000 steps of 16 agents, so its means are far less noisy than a harvest episode's,
+#and one takes about a minute on Isambard 3. It needs 2 x 100 + 4 x 20 = 280 episodes at the floor before it can converge
+CRITERIA = {"harvest": {"metrics": METRICS, "window": WINDOW, "check_every": CHECK_EVERY, "consecutive": CONSECUTIVE, "threshold": THRESHOLD},
+            "fruit_market": {"metrics": ["mean_env_reward", "steps_hungry"], "window": 100, "check_every": 20, "consecutive": 5,
+                             "threshold": THRESHOLD}}
 
 
 def window_statistics(report, end, window=WINDOW, metrics=METRICS):
