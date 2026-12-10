@@ -212,6 +212,89 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
   then Powell, and Powell alone) and the better likelihood kept: with the run term, L-BFGS alone can stop at a far worse fit.
 - Consistency: in how many of the 5 seeds society A beats society B.
 
+## Other ways of computing the metrics (sensitivity analysis)
+
+The main metrics (step 0) summarise each agent's whole episode first and then compare the agents once per episode. That is one of
+several reasonable orders. These analyses compute the same kinds of metric in other orders, to see whether the conclusions depend on
+it. They were added after the results had been seen (see *Deviations*). **They don't replace the main analysis**: claims come from
+steps 1–4, and these show whether those claims hold when the metrics are defined another way.
+
+`python -m src.data_analysis.alt_metrics configs/experiments/harvest_final.yaml` reads the same agent reports and writes to
+`analysis_alt_metrics/`, never to `analysis/`.
+
+### Per-step variables
+
+Each agent's row in the agent report gives, at the end of each step it is alive:
+
+- `days_left_to_live`;
+- **berries so far**: all it has eaten up to and including that step plus any it is carrying. At its last step this equals the main
+  analysis's `berries`.
+
+Days alive has no per-step value (it is only alive or dead), so it is not used in A or D.
+
+**Dead agents are left out.** At a step, only the agents alive at the end of it count. An agent that has died is not counted as 0.
+So the per-step metrics describe the living society; deaths are measured by days alive and M5 in the main analysis. A step with one
+living agent has no M1 (a Gini coefficient needs at least two agents) but does have M2–M4.
+
+### A. Metrics at every step
+
+1. At each step of an episode, over the living agents, compute M1 inequality (Gini), M2 minimum, M3 maximum and M4 total of
+   `days_left_to_live` and of berries so far.
+2. Summarise each over the episode by its **average over steps** (the main version) and its **total over steps**. The average
+   describes how unequal, or how well off the worst agent was, at a typical moment, whatever the episode's length; the total also
+   grows with the episode's length, which M5 already measures.
+3. Average over the 500 episodes to give one number per run, as in step 0. (A total over episodes would be 500 × the average,
+   since every run has 500 episodes, and would give identical tests; it is not computed.)
+
+Check: the total over steps of M4 of `days_left_to_live` is the main analysis's M4 total days left. The code checks this.
+
+### B. Each agent's average and total over the episode, then the metrics
+
+1. For each agent, over the steps it was alive:
+   - `days_left_to_live`: its **average** (how well off it was while alive, apart from how long it lived) and its **total** (the
+     main analysis's `days_left`);
+   - berries so far: its **average** (how many berries it had gathered, on average, while alive) and its value at its last step (the
+     main analysis's `berries`). This is used rather than a sum over steps, which would count the same berry once for every step after
+     it was gathered.
+2. Compute M1–M4 across the 4 agents for each, once per episode.
+3. Average over the 500 episodes to give one number per run.
+
+The totals reproduce the main analysis's metrics exactly; the code checks this. The new metrics are the averages.
+
+### C. The 10th percentile over a run's agents
+
+The main M2 takes the worst of 4 agents in each episode, which depends a lot on single episodes. Here each run's 4 × 500 agent-episodes
+are pooled, and the run's value is the 10th percentile: the outcome of the agents who do worst across the run, rather than of the
+worst agent in each episode. It is computed for `days_left`, `days_alive` and `berries` (the main analysis's per-agent values) and for
+B's two averages. Higher is better.
+
+This gives one number per run directly, with no average over episodes. Its d (`d_agent`) and equivalence margin use the within-run sd
+of the agent-episode values, pooled over runs, in place of the sd of episode values.
+
+### Testing A, B and C
+
+Each new metric goes through steps 2 and 4 unchanged: the main test on the 40 run means with seed as a block, Holm over the 16
+comparisons, and the equivalence test with a margin of ±0.2 sds. PriENE is held at step 1's choice, so differences come from the
+metric definitions only. (Step 1 is not re-run on the new metrics.) Step 3 is run for A and B as well.
+
+`summary.md` cross-tabulates each new metric's verdicts against the matching main metric's (for example, A's average-over-steps M1
+of days left against the main M1 of days left), condition by condition and over all conditions, and lists every case where they
+disagree in direction or significance.
+
+These add 29 metrics (A: 16, B: 8 new averages, C: 5) to the 14 main ones, so more results will be significant by chance. Base any
+claim on a pattern that holds across the definitions, not on a single new metric.
+
+### D. Per-step metrics over the episode (description, not tested)
+
+For each society, condition and day of the episode: A's step-level M1–M4 of `days_left_to_live` and berries so far, averaged over
+the episodes still running on that day, then over each run, then over the 5 runs (mean ± sd across runs). This shows when societies
+pull apart, recover or decline, which no single number per episode can show.
+
+Two cautions. Later days include only episodes that are still running, and only agents still alive, so a society whose weakest
+agents die early can look more equal late in the episode (survivorship). The number of episodes and of living agents behind each
+day's value is reported next to it, and days with fewer than 50 episodes in a run are not drawn. These curves describe; they are
+not tested.
+
 ## Comparison with the earlier paper's procedure (supplement)
 
 This shows how the conclusions change from the earlier paper's statistics (Woodgate & Ajmeri 2025, AAMAS) to this plan's.
@@ -265,6 +348,9 @@ plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often
   cells are grey (=); inconclusive cells are outlined and marked `?`. Several metrics (e.g. M2 minimum berries and days alive) are
   inconclusive in every condition: no pair differs, and with 5 seeds the intervals are too wide to show equivalence.
 - The descriptive results (step 0), as description only.
+- The other metric definitions (*Other ways of computing the metrics*): A, B and C's tables and their cross-tabulation
+  against the main metrics, as a sensitivity analysis; D's curves (`analysis_alt_metrics/trajectories/<condition>_<variable>.png`,
+  one panel per metric, one line per society, with a band of ± 1 sd across runs), as description only.
 
 ## Reproduce
 
@@ -291,3 +377,7 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
 - **9 Dec 2026: a supplementary analysis was added.** It runs the earlier paper's procedure (ANOVA, Tukey's HSD, Cohen's d on
   episodes) next to this one, to show how the conclusions change (*Comparison with the earlier paper's procedure*). It is for
   comparison only. It changes nothing in steps 0–4 or their outputs, and nothing is inferred from it.
+- **10 Dec 2026: other metric definitions were added as a sensitivity analysis** (*Other ways of computing the metrics*). They
+  were chosen after the results had been seen, to check whether the conclusions depend on the order in which the metrics are
+  computed: per step (A), from each agent's episode average (B), as the 10th percentile of a run's agents (C), and as curves over the
+  episode (D, description only). Dead agents are left out of the per-step metrics. They change nothing in steps 0–4 or their outputs.
