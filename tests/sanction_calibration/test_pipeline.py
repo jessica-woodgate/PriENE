@@ -96,6 +96,36 @@ def test_a_stage_waits_for_the_one_before_and_stage_3_for_the_artefact(tmp_path)
         launch.run_stage(spec, 2)
 
 
+def test_only_runs_the_chains_named(tmp_path):
+    spec = _spec(tmp_path)
+    started = []
+
+    def launch_run(command, folder, log_path):
+        started.append(os.path.relpath(folder, spec.folder))
+        return "complete"
+
+    launch.run_stage(spec, 1, launch=launch_run, log=lambda line: None, only=["train/selfish/seed_2"])
+    assert started == ["train/selfish/seed_2", "rollouts/selfish/seed_2"]
+    with pytest.raises(plan.PlanError, match="not the first run of a chain"):
+        launch.run_stage(spec, 1, launch=launch_run, only=["rollouts/selfish/seed_2"])
+
+
+def test_job_scripts_run_each_societys_chains_as_job_steps(tmp_path):
+    spec = _spec(tmp_path)
+    paths = launch.job_scripts(spec, 1, time_limit="12:00:00", setup=["source activate prenv"], python="/env/bin/python")
+    assert [os.path.relpath(p, spec.folder) for p in paths] == ["jobs/stage1_selfish.sh"]
+    script = open(paths[0]).read()
+    assert "#SBATCH --ntasks=2" in script and "#SBATCH --time=12:00:00" in script and "source activate prenv" in script
+    assert f"SPEC={spec.path}" in script and "PYTHON=/env/bin/python" in script
+    steps = [line for line in script.splitlines() if line.startswith("srun ")]
+    assert [step.split("--only ")[1] for step in steps] == ["train/selfish/seed_1 &", "train/selfish/seed_2 &"]
+    assert all('calibrate "$SPEC" --stage 1' in step for step in steps)
+    with pytest.raises(ValueError, match="over"):
+        launch.job_scripts(spec, 1, time_limit="25:00:00")
+    with pytest.raises(plan.PlanError, match="can't start"):
+        launch.job_scripts(spec, 2)
+
+
 def test_a_harvest_calibration_end_to_end(tmp_path):
     #after 2 training episodes a greedy society never forages, so no sanction fires and Rule A's f is inf (never_fires, refused for
     #training); half-random trained societies give every rule something to measure

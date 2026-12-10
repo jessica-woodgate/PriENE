@@ -348,7 +348,8 @@ parser.add_argument("option", choices=["test", "train", "graphs", "experiments",
                          "docs/sanction_calibration_plan.md)")
 parser.add_argument("experiment_file", nargs="?", default=None,
                     help="experiments: the experiment file (configs/experiments/*.yaml); calibrate: the spec (configs/calibration/*.yaml)")
-#the sanction calibration (src/sanction_calibration/cli.py); --list, --status, --retry-failed and --workers are shared
+#the sanction calibration (src/sanction_calibration/cli.py); --list, --status, --retry-failed, --workers, --only and the job scripts'
+#options (--job-scripts, --time, --cpus-per-task, --mem-per-cpu, --account, --partition, --setup) are shared
 calibration = parser.add_argument_group("calibrate", "python run.py calibrate <spec>: the sanction calibration")
 calibration.add_argument("--stage", type=int, choices=[1, 2, 3], default=None, help="The stage to run, list or show")
 calibration.add_argument("--compute", action="store_true", help="Compute both rules' f from the complete rollouts and write the artefact")
@@ -373,7 +374,7 @@ final.add_argument("--amend-tests", metavar="REASON", default=None,
 final.add_argument("--preflight", action="store_true", help="Check determinism and exact continuation, and time the runs, in a scratch folder")
 final.add_argument("--preflight-episodes", type=int, default=40, help="Episodes in each preflight run")
 final.add_argument("--verify", action="store_true", help="After training: check every run, record checkpoint checksums, mark training complete")
-final.add_argument("--job-scripts", action="store_true", help="Write one Slurm script per society to the experiment's jobs/")
+final.add_argument("--job-scripts", action="store_true", help="Write one Slurm script per society to the experiment's (or, with calibrate --stage k, the calibration's) jobs/")
 final.add_argument("--time", default="24:00:00", help="Job scripts: --time (at most 24:00:00)")
 final.add_argument("--cpus-per-task", type=int, default=1, help="Job scripts: CPUs for each seed's run")
 final.add_argument("--mem-per-cpu", default="4G", help="Job scripts: memory for each CPU (Slurm --mem-per-cpu)")
@@ -381,7 +382,7 @@ final.add_argument("--account", default=None, help="Job scripts: Slurm account")
 final.add_argument("--partition", default=None, help="Job scripts: Slurm partition")
 final.add_argument("--setup", default=None, help="Job scripts: a file of lines to run first (e.g. module load cray-python, activating an environment)")
 final.add_argument("--retry-failed", action="store_true", help="Also retry failed runs (their earlier log is kept)")
-final.add_argument("--only", nargs="+", default=None, help="Only these runs (ids as the manifest gives them, e.g. train/baseline/seed_1)")
+final.add_argument("--only", nargs="+", default=None, help="Only these runs (ids as the manifest gives them, e.g. train/baseline/seed_1; calibrate: a chain's first run, as --list orders them)")
 final.add_argument("--phase", choices=["train", "test", "all"], default="all", help="Training, testing (once training is verified), or both")
 #the learning-parameter sweep (src/sweep/engine/cli.py, docs/learning_sweep.md); --list, --status, --allow-dirty and the job script options
 #(--time, --account, --partition, --setup) are shared with the experiments
@@ -496,8 +497,17 @@ if args.option == "calibrate":
     from src.sanction_calibration.cli import main as calibrate
     if args.experiment_file is None:
         raise SystemExit("calibrate: give the spec, e.g. python run.py calibrate configs/calibration/harvest.yaml --stage 1")
+    slurm = None
+    if args.job_scripts:
+        setup = []
+        if args.setup:
+            with open(args.setup) as file:
+                setup = [line.rstrip("\n") for line in file]
+        slurm = dict(time_limit=args.time, cpus_per_task=args.cpus_per_task, mem_per_cpu=args.mem_per_cpu, account=args.account,
+                     partition=args.partition, setup=setup)
     raise SystemExit(calibrate(args.experiment_file, stage=args.stage, list_runs=args.list, status=args.status, compute=args.compute,
-                               lam=args.calibration_lambda, workers=args.workers or 1, retry_failed=args.retry_failed))
+                               lam=args.calibration_lambda, workers=args.workers or 1, retry_failed=args.retry_failed, only=args.only,
+                               job_scripts=slurm))
 
 if args.option == "experiments":
     #every run of an experiment, each a run.py train or test command in a process of its own

@@ -90,8 +90,9 @@ def _part(spec, name):
 # ── commands ────────────────────────────────────────────────────
 
 def _common(spec):
+    #one TensorFlow thread a run, as the final runs and the sweeps (a job step has one CPU)
     from src.sweep.environments.base import run_flags
-    return ["--yes", "--purpose", "calibration", "--write-data", "y", *run_flags(spec.scenario_settings())]
+    return ["--yes", "--purpose", "calibration", "--write-data", "y", "--num-threads", "1", *run_flags(spec.scenario_settings())]
 
 
 def train_command(spec, adapter, run_id, agent_type, seed, sanction, sanction_only=False):

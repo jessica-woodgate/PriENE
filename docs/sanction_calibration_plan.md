@@ -639,10 +639,15 @@ sanction part; 8 the pipeline (`spec.py`, `plan.py`, `launch.py`, `compute.py`, 
   are all complete. The random society Rule B uses is the spec's `random_actions`; the other is reported only.
 - **Stages** (§4.3): `--stage k` runs, lists (`--list`) or shows (`--status`) one stage; stage k waits for stage k−1's runs to be
   complete, and stage 3 for an artefact with both rules' shared results. Stage 4 isn't planned (decided at gate 3).
+- **Slurm (9 Dec 2026):** `--stage k --job-scripts` writes one script per society to `<folder>/jobs/`, each chain (a training run and
+  its rollouts) a concurrent job step running `calibrate <spec> --stage k --only <chain's first run>`, as the final experiments' scripts
+  do (docs/isambard3.md §3). Every run now passes `--num-threads 1`, as the final runs and the sweeps do.
 
 **Not built yet:**
+- Training the final societies with a calibrated sanction through a final experiment: `final_runs.load` accepts only a training config
+  marked final (`training_config.final_problem`), and `--write-final` marks only the learning part, so a composed config with a
+  calibrated sanction part is refused.
 - `criterion.py` (§6.3): it needs stage 3 in both environments.
-- Slurm job scripts for the calibration's runs (`launch.py` runs them on this machine only); Isambard 3 needs them for stages 2–3.
 - The Fruit Market spec (`configs/calibration/fruit_market.yaml`), once its sweep gives a final config.
 - An end-to-end Fruit Market test through the pipeline (the hooks and `--agent-report n` are tested on the stand-in and on Melting Pot;
   the pipeline itself only on harvest).

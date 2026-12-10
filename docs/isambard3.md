@@ -11,7 +11,7 @@ sbatch asks for one.
 The steps, in order:
 1. [Set up](#1-set-up-once) (once).
 2. [Run a learning-parameter sweep](#2-a-learning-parameter-sweep).
-3. [Set the ethics sanction](#3-the-ethics-sanction) (to be completed).
+3. [Calibrate the ethics sanction](#3-the-ethics-sanction).
 4. [Train the societies](#4-train-the-societies).
 5. [Test them](#5-test-the-societies).
 6. [Analyse the results](#6-analyse-the-results).
@@ -146,7 +146,58 @@ Market. The sweep file is `configs/sweeps/<environment>_learning.yaml`.
 
 ## 3. The ethics sanction
 
-*To be completed.*
+The sanction's size f is calibrated per environment (`docs/sanction_calibration_plan.md`; the README's "Sanction calibration" gives
+the commands). Each step is shown for harvest; Fruit Market's spec is `configs/calibration/fruit_market.yaml`, which doesn't exist yet
+(§9 of the plan).
+
+1. **The training config.** Calibration uses the learning parameters step 2 wrote, with the environment's rewards. Write a composed
+   config naming them, for example `configs/training/harvest_calibration.yaml`:
+
+       compose:
+         learning: configs/training/harvest_learning.yaml
+         rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+
+   (Fruit Market has no rewards part: `learning` alone.) Set the spec's `training_config` to it.
+
+   `configs/calibration/harvest.yaml` reuses harvest_final's runs (`selfish_runs`, `f1_candidate_runs`), which were trained with
+   `configs/training/harvest_final.yaml`. Keep them only if the sweep's learning parameters are the same. Otherwise delete both keys,
+   so the calibration trains its own selfish and f_c = 1 societies.
+
+2. **Commit the code, the spec and the config.** The calibration doesn't freeze a commit as the sweep and the final experiments do.
+   The artefact records the commit it was computed at, so don't change the code between stages.
+
+3. **Stage 1.** Check its runs, then write its job scripts (one per society; each seed's training run and its rollouts are one job
+   step) and submit them from the calibration's folder:
+
+       python run.py calibrate configs/calibration/harvest.yaml --stage 1 --list
+       python run.py calibrate configs/calibration/harvest.yaml --stage 1 --job-scripts --time 24:00:00 --setup configs/slurm/isambard3_setup.sh
+       cd runs/harvest/harvest_calibration
+       for script in jobs/stage1_*.sh; do sbatch "$script"; done
+       cd -
+
+   - Harvest's stage 1 is rollouts only (under a minute each), so `--time 01:00:00` is enough. Fruit Market's trains its selfish
+     society first.
+   - `--stage 1 --status` gives each run's state; each job's log is in the calibration's `jobs/logs/`.
+   - A job that reaches its time limit saves a checkpoint and stops; resubmitting its script continues its runs and skips the complete
+     ones. A failed run is retried only with `--retry-failed` (add it to the script's lines, or run that chain by hand with
+     `--only <run>`).
+
+4. **Compute Rule A** in an interactive session, and review it (the plan's §6.2: f and its interval per setup, the self/others split,
+   and in Fruit Market the grapple counts):
+
+       python run.py calibrate configs/calibration/harvest.yaml --compute
+
+5. **Stage 2** (Rule B's candidates), as in step 3 with `--stage 2` and `jobs/stage2_*.sh`. It refuses to start until every stage-1
+   run is complete. Then `--compute` again, which adds Rule B, and review its flags (`denominator_clamped`, `gap_ci_includes_zero`).
+
+6. **Stage 3** (every setup at λ = 1 with each rule's f), as in step 3 with `--stage 3`. It needs the artefact with both rules' shared
+   f. The rules are then compared by the criterion in the plan's §6.3 (`criterion.py`, not built yet).
+
+7. **Commit the artefact,** `calibration/<environment>.json`. A training run takes f from it through a sanction part with
+   `mode: calibrated` (README).
+
+**Not yet possible:** a final experiment (§4) accepts only a training config marked final by `--write-final`, which marks only the
+learning part, so it refuses a composed config with a calibrated sanction.
 
 ## 4. Train the societies
 
