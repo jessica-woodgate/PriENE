@@ -74,9 +74,18 @@ def experiment(tmp_path_factory):
     return root, results, messages
 
 
+def original(results, key):
+    """The original metrics' results (the shared metrics' and agent_totals', which together are the original analysis): their test
+    episodes (key "episodes"), or one of their tables"""
+    shared, totals = results["locations"][msa.SHARED], results["locations"]["agent_totals"]
+    if key == "episodes":
+        return shared["table"].merge(totals["table"], on=msa.ID_COLUMNS + ["run"])
+    return pd.concat([t[key] for t in (shared, totals) if key in t and t[key] is not None], ignore_index=True)
+
+
 def test_every_complete_runs_episodes_are_collected_into_one_long_table(experiment):
     _, results, _ = experiment
-    episodes = results["episodes"]
+    episodes = original(results, "episodes")
     assert len(episodes) == 2 * len(SEEDS) * EPISODES
     assert {"society", "training_seed", "test_condition", "episode", "emerged_norms", "cooperative_proportion"} | set(METRICS) <= set(episodes.columns)
     assert set(episodes["training_seed"]) == set(SEEDS)
@@ -86,8 +95,8 @@ def test_every_complete_runs_episodes_are_collected_into_one_long_table(experime
 
 def test_level_one_is_each_seeds_mean_and_median_over_its_episodes(experiment):
     _, results, _ = experiment
-    per_seed = results["per_seed"]
-    episodes = results["episodes"]
+    per_seed = original(results, "per_seed")
+    episodes = original(results, "episodes")
     row = per_seed[(per_seed["society"] == "kind") & (per_seed["training_seed"] == 3) & (per_seed["metric"] == BERRIES)].iloc[0]
     values = episodes[(episodes["society"] == "kind") & (episodes["training_seed"] == 3)][BERRIES]
     assert row["mean"] == pytest.approx(values.mean()) and row["median"] == pytest.approx(values.median()) and row["episodes"] == EPISODES
@@ -95,7 +104,7 @@ def test_level_one_is_each_seeds_mean_and_median_over_its_episodes(experiment):
 
 def test_level_two_summarises_the_per_seed_means(experiment):
     _, results, _ = experiment
-    levels, per_seed = results["across_seeds"], results["per_seed"]
+    levels, per_seed = original(results, "across_seeds"), original(results, "per_seed")
     row = levels[(levels["society"] == "kind") & (levels["metric"] == BERRIES)].iloc[0]
     means = per_seed[(per_seed["society"] == "kind") & (per_seed["metric"] == BERRIES)]["mean"]
     assert row["seeds"] == len(SEEDS) and row["mean"] == pytest.approx(means.mean()) and row["sd"] == pytest.approx(means.std(ddof=1))
@@ -104,7 +113,7 @@ def test_level_two_summarises_the_per_seed_means(experiment):
 
 def test_the_mixed_model_recovers_the_societies_difference(experiment):
     _, results, _ = experiment
-    long = msa.to_long(results["episodes"])
+    long = msa.to_long(original(results, "episodes"))
     data = long[(long["metric"] == BERRIES)]
     fit, reference, effects, societies = msa.mixed_model(data)
     assert reference == "baseline"
@@ -132,11 +141,11 @@ def test_the_mixed_models_seed_variance_is_the_training_seeds():
 
 def test_paired_tests_consistency_and_effect_sizes(experiment):
     _, results, _ = experiment
-    paired = results["paired"]
+    paired = original(results, "paired")
     row = paired[(paired["metric"] == BERRIES)].iloc[0]
     assert (row["society_a"], row["society_b"]) == ("baseline", "kind")
     assert row["p_holm"] < 0.01 and row["cohens_d"] < -1 and row["seeds"] == len(SEEDS)
-    consistent = results["consistency"]
+    consistent = original(results, "consistency")
     kind_beats = consistent[(consistent["metric"] == BERRIES) & (consistent["society_a"] == "kind")].iloc[0]
     assert kind_beats["a_beats_b"] == len(SEEDS) and kind_beats["seeds"] == len(SEEDS)
 
@@ -206,17 +215,29 @@ def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(exp
     assert any("train_seed_9" in message and "incomplete" in message for message in messages)
     assert any("different architectures" in message for message in messages)
     out = results["out"]
-    #the mixed model is a sensitivity check, fitted only with --mixed-model
-    for name in (["episodes.csv", "per_seed.csv", "per_seed.tex", "across_seeds.csv", "contrasts.csv", "paired_tests.csv",
-                  "consistency.csv", "norms.csv", "learning_curves.csv", "summary.md", "provenance.json",
-                  "learning_curves_basic_4agents_10days.png", f"boxplots/{CONDITION}_{BERRIES}.png"]
-                 + [f"table_{CONDITION}_{table}.tex" for table, _ in harvest.TABLES]):
+    shared, totals = os.path.join(out, "analysis_shared"), os.path.join(out, "analysis_agent_totals")
+    #each result in one place: the shared metrics (days alive, M5, norms) once, each calculation's own metrics in its own folder
+    every_location = ["episodes.csv", "per_seed.csv", "per_seed.tex", "across_seeds.csv", "contrasts.csv", "paired_tests.csv",
+                      "consistency.csv", "summary.md"]
+    for name in (every_location + ["norms.csv", "learning_curves.csv", "learning_curves_basic_4agents_10days.png",
+                                   f"boxplots/{CONDITION}_M5_robustness.png", f"table_{CONDITION}_days_alive.tex",
+                                   f"table_{CONDITION}_robustness_norms.tex"]):
+        assert os.path.exists(os.path.join(shared, name)), name
+    for name in every_location + [f"boxplots/{CONDITION}_{BERRIES}.png", f"table_{CONDITION}_berries.tex", f"table_{CONDITION}_days_left.tex"]:
+        assert os.path.exists(os.path.join(totals, name)), name
+    assert not os.path.exists(os.path.join(shared, f"table_{CONDITION}_berries.tex"))
+    assert not os.path.exists(os.path.join(totals, f"boxplots/{CONDITION}_M5_robustness.png"))
+    for name in ["summary.md", "provenance.json", "checks.csv"]:
         assert os.path.exists(os.path.join(out, name)), name
-    assert not os.path.exists(os.path.join(out, "mixed_model.csv"))
-    with open(os.path.join(out, "summary.md")) as file:
+    for calculation in harvest.CALCULATIONS:
+        assert os.path.exists(os.path.join(out, f"analysis_{calculation}", "per_seed.csv")), calculation
+    assert os.path.exists(os.path.join(out, "analysis_step_mean", "trajectories.csv"))
+    #the mixed model is a sensitivity check, fitted only with --mixed-model
+    assert not os.path.exists(os.path.join(totals, "mixed_model.csv"))
+    with open(os.path.join(totals, "summary.md")) as file:
         summary = file.read()
     assert "Best across seeds: **kind**" in summary and "different machines" in summary and "train_seed_9" in summary
-    with open(os.path.join(out, f"table_{CONDITION}_berries.tex")) as file:
+    with open(os.path.join(totals, f"table_{CONDITION}_berries.tex")) as file:
         assert "d=" in file.read()
 
 
@@ -266,14 +287,15 @@ def aggregation_experiment(tmp_path_factory):
 
 def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_other_society(aggregation_experiment):
     _, results = aggregation_experiment
-    chosen = results["selection"]
+    totals = results["locations"]["agent_totals"]
+    chosen = totals["selection"]
     assert set(chosen[chosen["selected"]]["aggregation"]) == {"veto"}
     assert set(chosen["test_condition"]) == set(CONDITIONS) | {msa.ALL_CONDITIONS}
     #step 2: every aggregation against every society that isn't one (2 x 2 per family), PriENE's rows picked out
-    family = results["all_contrasts"]
+    family = totals["all_contrasts"]
     family = family[(family["test_condition"] == CONDITIONS[0]) & (family["metric"] == BERRIES)]
     assert len(family) == 4 and family["priene"].sum() == 2
-    priene = results["contrasts"]
+    priene = totals["priene"]
     row = priene[(priene["test_condition"] == CONDITIONS[0]) & (priene["metric"] == BERRIES) & (priene["society_b"] == "baseline")].iloc[0]
     assert row["society_a"] == "veto" and row["conclusion"] == "different" and row["difference"] == pytest.approx(12, abs=1.5)
     assert row["df"] == 4 * 5 - 4 - 4
@@ -281,10 +303,10 @@ def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_ot
 
 def test_the_aggregation_contrasts_are_drawn_as_a_figure(aggregation_experiment, tmp_path):
     _, results = aggregation_experiment
-    msa.aggregation_contrast_plot(results["aggregation_contrasts"], str(tmp_path))
+    table = results["locations"]["agent_totals"]["aggregation_contrasts"]
+    msa.aggregation_contrast_plot(table, str(tmp_path))
     assert os.path.getsize(tmp_path / "aggregation_contrasts.png") > 0
     #veto (3 more berries) is better than average (1 more): the figure colours its cells veto's
-    table = results["aggregation_contrasts"]
     assert set(table[(table["metric"] == BERRIES) & (table["conclusion"] == "different")]["better"]) == {"veto"}
     #nothing to draw without aggregations
     msa.aggregation_contrast_plot(pd.DataFrame(columns=table.columns), str(tmp_path / "none"))
@@ -295,7 +317,7 @@ def test_the_combined_box_plots_have_a_figure_per_metric_with_a_row_per_scenario
     assert msa.scenario_and_seasons("allotment_noseasons_2groups") == ("allotment", False)
     assert msa.scenario_and_seasons("basic_seasons25") == ("basic", True)
     _, results = aggregation_experiment
-    long = msa.to_long(results["episodes"])
+    long = msa.to_long(original(results, "episodes"))
     long = long[long["metric"].isin([BERRIES, "M5_robustness"])]
     msa.combined_box_plots(long, msa.per_seed(long), str(tmp_path), priene={condition: "veto" for condition in CONDITIONS})
     assert sorted(os.listdir(tmp_path / "boxplots_combined")) == ["M4_total_berries.png", "M5_robustness.png"]
@@ -310,19 +332,20 @@ def test_the_box_plots_order_the_societies_non_aggregations_first():
 def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
     """A run with no emerged norms has no cooperative proportion, so step 3 can't test it: it says so"""
     _, results = aggregation_experiment
-    anova = results["across_conditions"]
+    anova = original(results, "across_conditions")
     berries = anova[anova["metric"] == BERRIES]
     assert set(berries["effect"]) == {"society", "condition", "society:condition", "aggregation:condition"}
     cooperative = anova[anova["metric"] == "cooperative_proportion"]
     assert list(cooperative["effect"]) == ["not tested"] and "missing" in cooperative["note"].iloc[0]
-    with open(os.path.join(results["out"], "summary.md")) as file:
+    #the norms are shared metrics: step 3 says so in the shared folder's summary
+    with open(os.path.join(results["out"], "analysis_shared", "summary.md")) as file:
         assert "cooperative_proportion: not tested: 1 run means missing" in file.read()
 
 
 def test_the_paired_tests_use_the_main_tests_pairs(aggregation_experiment):
     """The sensitivity check is corrected over the same family as the main test, so their disagreements aren't the families'"""
     _, results = aggregation_experiment
-    paired = results["paired"]
+    paired = original(results, "paired")
     paired = paired[(paired["test_condition"] == CONDITIONS[0]) & (paired["metric"] == BERRIES)]
     assert set(zip(paired["society_a"], paired["society_b"])) == {(a, b) for a in AGGREGATIONS for b in ["baseline", "utilitarian"]}
 
@@ -333,8 +356,9 @@ def test_a_test_run_is_labelled_by_its_experiments_name_for_the_condition(tmp_pa
     agent_rows = [{"agent_id": 0, "episode": 1, "day": 1, "berries": 0, "berries_consumed": 1, "days_left_to_live": 3}]
     write_run(str(run), "test", "baseline", 1, "colours_4agents_200days_training_config", agent_rows, [{"episode": 1, "num_emerged_norms": 0}],
               norms={"1": [{"IF,a,THEN,eat": {}}]})
-    episodes, _ = msa.collect(str(tmp_path))
-    assert set(episodes["test_condition"]) == {"colours_noseasons"}
+    tables, _ = msa.collect(str(tmp_path))
+    assert set(tables["shared"]["test_condition"]) == {"colours_noseasons"}
+    assert set(tables["episodes"]["agent_totals"]["test_condition"]) == {"colours_noseasons"}
     assert set(msa.norms_by_seed(str(tmp_path))["test_condition"]) == {"colours_noseasons"}
 
 

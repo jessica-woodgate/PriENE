@@ -7,8 +7,9 @@ every test episode as an independent replicate, which with several trained runs 
 
     python -m src.data_analysis.legacy_analysis configs/experiments/harvest_final.yaml
 
-reads the current analysis's outputs in <experiment folder>/analysis/ (episodes.csv, the episode-level metrics; per_seed.csv;
-selection.csv, the PriENE chosen in each condition; priene_contrasts.csv) and writes into <experiment folder>/analysis_legacy/:
+reads the current analysis's results on the original metrics in <experiment folder>/analysis/ (read_original: analysis_shared/ and
+analysis_agent_totals/'s episodes.csv, the episode-level metrics, and per_seed.csv; analysis_agent_totals/selection.csv, the PriENE
+chosen in each condition; and PriENE's contrasts, priene_contrasts.csv) and writes into <experiment folder>/analysis/analysis_legacy/:
     legacy_anova.csv -- the one-way ANOVA across societies, per variant (and seed), condition, metric and family
     legacy_tukey.csv -- Tukey's HSD on every pair of the family's societies, and the verdict (significant only if the ANOVA is too)
     legacy_cohens_d.csv -- Cohen's d of PriENE against every other society (pooled sd of the episode values) and its label
@@ -27,6 +28,7 @@ Families, as the paper's code tested them: PriENE with the four principles (prin
 the four aggregations (aggregations), and, for the best society of comparison 2, all eight (all).
 """
 import argparse
+import glob
 import json
 import os
 import warnings
@@ -43,7 +45,8 @@ ALPHA = 0.05
 PRINCIPLES = ["baseline", "utilitarian", "egalitarian", "maximin"]
 POOLED, PER_SEED = "A_pooled", "B_per_seed"
 NOTE = ("This procedure treats test episodes as independent replicates (the earlier paper's, Woodgate & Ajmeri 2025, JAIR). It is "
-        "included for comparison only and is not used for inference: the current analysis (analysis/, docs/data_analysis.md) is.")
+        "included for comparison only and is not used for inference: the current analysis (analysis/analysis_agent_totals/ and "
+        "analysis/analysis_shared/, docs/data_analysis.md) is.")
 BETTER, WORSE, NOT_SIGNIFICANT, NOT_TESTABLE = "significantly better", "significantly worse", "not significant", "not testable"
 BEST, JOINT_BEST, WORSE_THAN_BEST = "best", "joint best", "worse than best"
 
@@ -446,25 +449,49 @@ def summary(priene_table, groups_table, variation, seed_choices, headline, check
               "so its mean is the current all_conditions mean (cooperative_proportion's differs by up to 0.002: it is averaged over the "
               "conditions where a norm emerged in the episode); the pairing of episodes across conditions by index is arbitrary, so its "
               "episode-level spread is not meaningful beyond this comparison.",
-              "- The current analysis's outputs (analysis/) are read, not changed."]
+              "- The current analysis's outputs (analysis/analysis_agent_totals/ and analysis/analysis_shared/) are read, not changed."]
     return "\n".join(lines) + "\n"
 
 
 # ── the whole comparison ────────────────────────────────────────
 
+def read_original(analysis):
+    """
+    The current analysis's results on the original metrics (analysis is its folder, <experiment folder>/analysis/): the shared metrics'
+    (analysis_shared/) and the original calculation's (analysis_agent_totals/), which together are the original metrics: their test
+    episodes (one row per episode, every original metric), run means, step 1's choice (the original calculation's), and PriENE's
+    contrasts (the original calculation's own, and the shared metrics' for its PriENE, priene_agent_totals/). Returns them and the
+    paths read
+    """
+    original = msa.environments.ORIGINAL_CALCULATION
+    shared, own = msa.location_folder(analysis, msa.SHARED), msa.location_folder(analysis, original)
+    inputs = {"shared episodes": os.path.join(shared, "episodes.csv"), "episodes": os.path.join(own, "episodes.csv"),
+              "shared per_seed": os.path.join(shared, "per_seed.csv"), "per_seed": os.path.join(own, "per_seed.csv"),
+              "selection": os.path.join(own, "selection.csv"), "priene_contrasts": os.path.join(own, "priene_contrasts.csv"),
+              "shared priene_contrasts": os.path.join(shared, f"priene_{original}", "priene_contrasts.csv")}
+    episodes = pd.read_csv(inputs["shared episodes"]).merge(pd.read_csv(inputs["episodes"]), on=msa.ID_COLUMNS + ["run"])
+    seed_means = pd.concat([pd.read_csv(inputs["shared per_seed"]), pd.read_csv(inputs["per_seed"])], ignore_index=True)
+    contrasts = pd.concat([pd.read_csv(inputs["priene_contrasts"]), pd.read_csv(inputs["shared priene_contrasts"])], ignore_index=True)
+    #in the order the tests write one location's rows (each condition, then all_conditions; metrics in order), so the comparison's
+    #tables list them as they did when one folder held every metric
+    contrasts = (contrasts.assign(_all=contrasts["test_condition"] == msa.ALL_CONDITIONS)
+                 .sort_values(["_all", "test_condition", "metric"], kind="stable").drop(columns="_all").reset_index(drop=True))
+    seed_means = seed_means.sort_values(["test_condition", "metric", "society", "training_seed"], kind="stable").reset_index(drop=True)
+    return {"episodes": episodes, "per_seed": seed_means[seed_means["metric"].isin(msa.MAIN_METRICS)],
+            "selection": pd.read_csv(inputs["selection"]), "priene_contrasts": contrasts}, inputs
+
+
 def analyse(path, analysis=None, out=None, workers=1, log=print):
     folder = msa.experiment_folder(path)
     analysis = analysis or os.path.join(folder, "analysis")
-    out = out or os.path.join(folder, "analysis_legacy")
-    if os.path.abspath(out) == os.path.abspath(analysis):
-        raise ValueError("the comparison is written next to the current analysis, never into it")
+    out = out or os.path.join(analysis, "analysis_legacy")
+    if os.path.abspath(out) in {os.path.abspath(analysis)} | {os.path.abspath(p) for p in glob.glob(os.path.join(analysis, "analysis_*"))
+                                                             if not p.endswith("analysis_legacy")}:
+        raise ValueError("the comparison is written next to the current analysis's results, never into them")
     os.makedirs(out, exist_ok=True)
-    inputs = {name: os.path.join(analysis, name) for name in ["episodes.csv", "per_seed.csv", "selection.csv", "priene_contrasts.csv"]}
-    episodes = pd.read_csv(inputs["episodes.csv"])
-    seed_means = pd.read_csv(inputs["per_seed.csv"])
-    seed_means = seed_means[seed_means["metric"].isin(msa.MAIN_METRICS)]
-    selection = pd.read_csv(inputs["selection.csv"])
-    contrasts = pd.read_csv(inputs["priene_contrasts.csv"])
+    current, inputs = read_original(analysis)
+    episodes, seed_means = current["episodes"], current["per_seed"]
+    selection, contrasts = current["selection"], current["priene_contrasts"]
     chosen = msa.chosen_priene(selection)
     aggregations = sorted(selection["aggregation"].unique())
     data = episode_data(episodes)
@@ -508,7 +535,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment", help="An experiment's folder or its experiment file (as multiseed_analysis takes)")
     parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis)")
-    parser.add_argument("--out", help="Where to write (default <experiment folder>/analysis_legacy; never the analysis folder)")
+    parser.add_argument("--out", help="Where to write (default <experiment folder>/analysis/analysis_legacy; never into the analysis's "
+                                      "results)")
     parser.add_argument("--workers", type=int, default=min(9, os.cpu_count() or 1), help="Conditions tested at once")
     args = parser.parse_args()
     analyse(args.experiment, args.analysis, args.out, args.workers)

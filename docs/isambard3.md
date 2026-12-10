@@ -289,8 +289,11 @@ The multi-seed analysis treats the training seed as the unit of replication. It 
 
       rsync -a <user>.b35t@<login host>:PriENE/runs/harvest/<name> runs/harvest/
 
-- **What it writes:** `docs/data_layout.md` and the module's docstring (`src/data_analysis/multiseed_analysis.py`) list every file.
-  `summary.md` says where results are and aren't consistent across seeds.
+- **What it writes:** the module's docstring (`src/data_analysis/multiseed_analysis.py`) lists every file: `analysis_shared/`,
+  one `analysis_<calculation>/` per way of computing the metrics, and a `summary.md` comparing them. Each folder's `summary.md` says
+  where results are and aren't consistent across seeds. `--workers` sets how many processes read the reports.
+- **The earlier paper's procedure:** afterwards, `python -m src.data_analysis.legacy_analysis configs/experiments/<file>.yaml` writes
+  `analysis/analysis_legacy/`.
 
 ## How the job scripts work
 

@@ -10,8 +10,13 @@ An environment that needs metrics its episode reports don't have declares them i
     SELECTION_METRICS -- those PriENE's aggregation is chosen on (docs/data_analysis.md step 1)
     TABLES -- the paper's tables: (name, its metrics)
     DESCRIPTIVE_METRICS -- metrics of its episode_metrics that are described (summary.md, per_seed.csv, across_seeds.csv), not tested
+    CALCULATIONS, ORIGINAL_CALCULATION, calculation_tables(agent_report_path) -- (optional) the ways of computing its metrics
+        (docs/data_analysis.md, "Ways of computing the metrics"): {name: {"metrics": the main metrics it computes its own way, "base":
+        the calculation whose metrics it uses for the rest (None: the shared ones), "level": "episode" or "agent", "statistic": for
+        an agent-level one, its run's value from the agent-episode values, "description"}}; the original's name; and every
+        calculation's metrics from one agent report ({"shared", "episodes", "agents", "days", "checks"}, harvest.calculation_tables)
 and is listed in ENVIRONMENTS. Fruit Market has none: its test runs report their own episode metrics (fm_model_episode_reports), which
-the shared analysis takes as they are.
+the shared analysis takes as they are, as one calculation (DEFAULT_CALCULATION) that has all of them.
 """
 import glob
 import os
@@ -29,6 +34,15 @@ SELECTION_METRICS = [metric for environment in ENVIRONMENTS for metric in enviro
 NORM_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.NORM_METRICS]
 TABLES = [table for environment in ENVIRONMENTS for table in environment.TABLES]
 DESCRIPTIVE_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.DESCRIPTIVE_METRICS]
+#the ways of computing the metrics: every environment's (harvest's); an experiment whose reports no environment computes (Fruit
+#Market's) has one, DEFAULT_CALCULATION, with every metric its episode reports give
+DEFAULT_CALCULATION = "reported"
+CALCULATIONS = {name: spec for environment in ENVIRONMENTS for name, spec in getattr(environment, "CALCULATIONS", {}).items()}
+#the per-step variables' labels, for the trajectories' axes
+TRAJECTORY_LABELS = {variable: label for environment in ENVIRONMENTS
+                     for variable, label in getattr(environment, "STEP_VARIABLE_LABELS", {}).items()}
+ORIGINAL_CALCULATION = next((environment.ORIGINAL_CALCULATION for environment in ENVIRONMENTS if hasattr(environment, "ORIGINAL_CALCULATION")),
+                            DEFAULT_CALCULATION)
 
 
 def _environment(results):
@@ -47,6 +61,15 @@ def agent_report_metrics(results, sweep=False):
     if environment is None:
         return None
     return environment.sweep_metrics(report) if sweep else environment.episode_metrics(report)
+
+
+def agent_report_calculations(results):
+    """Every metric calculation's tables (calculation_tables) of the first environment whose agent reports are in the results folder,
+    or None (no such reports, or an environment with no calculations)"""
+    environment, report = _environment(results)
+    if environment is None or not hasattr(environment, "calculation_tables"):
+        return None
+    return environment.calculation_tables(report)
 
 
 def norm_report_metrics(results, emerged_norms_path):

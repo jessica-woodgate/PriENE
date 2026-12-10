@@ -2,6 +2,11 @@
 Harvest's analysis: the only harvest-specific analysis code; everything else in src/data_analysis/ is shared.
     episode_metrics(agent_report_path) -- the paper's episode metrics M1-M5 for the multi-seed analysis (src/data_analysis/
         multiseed_analysis.py, docs/data_analysis.md), below
+    CALCULATIONS, calculation_tables(agent_report_path) -- the ways of computing the metrics (docs/data_analysis.md, "Ways of
+        computing the metrics"): agent_totals (the original), step_mean and step_total (per step over the living agents), agent_mean
+        (each agent's average over its living steps), agent_p10 and agent_mean_p10 (M2 as the 10th percentile of a run's agents); every
+        calculation from one reading of the report, checked against the original. Their M1-M4 are made by the main metrics' own code
+        (variable_metrics)
     norm_metrics(emerged_norms_path) -- each episode's emerged norms and the proportion that are cooperative
     sweep_metrics(agent_report_path) -- the learning-parameter sweep's metrics (src/sweep/environments/harvest.py), below: unchanged by
         the analysis's, so the sweep's selection stays as approved
@@ -33,6 +38,7 @@ The sweep's metrics (sweep_metrics), from each agent's last row in an episode; a
     M5_robustness -- how long agents survive: the mean number of days they live in the episode
 """
 import json
+import numpy as np
 import pandas as pd
 from src.data_analysis.society_analysis import SocietyAnalysis
 from src.data_analysis.norm_processing import NormProcessing, central_tendency
@@ -112,6 +118,19 @@ def descriptive_metrics(agents):
     return table[DESCRIPTIVE_METRICS].astype(float).reset_index()
 
 
+def variable_metrics(grouped, variable, label=None):
+    """
+    M1-M4 (STATISTICS) of one column over each group of grouped (a DataFrameGroupBy), as {name: Series}, in STATISTICS' order; named
+    <M>_<variable>, or label(<M>) if given. M3 of days alive is left out (DUPLICATES). The main metrics (episode_metrics, over an
+    episode's agents) and the alternative ones (step_metrics and alt_episode_metrics: over a step's living agents, or over agents'
+    episode averages) are made by this one function
+    """
+    label = label or (lambda name: f"{name}_{variable}")
+    #as floats: a Gini aggregated with a Python function can come back as objects, which the statistics can't use
+    return {label(name): grouped[variable].agg(gini if statistic == "gini" else statistic).astype(float)
+            for name, statistic in STATISTICS if f"{name}_{variable}" not in DUPLICATES}
+
+
 def episode_metrics(agent_report_path):
     """M1-M4 of each variable, and M5, for each episode of a harvest agent report (one row per episode), and the descriptive metrics
     if the report has their columns"""
@@ -120,16 +139,190 @@ def episode_metrics(agent_report_path):
     by_episode = values.groupby("episode")
     table = pd.DataFrame(index=by_episode.size().index)
     for variable in VARIABLES:
-        for name, statistic in STATISTICS:
-            if f"{name}_{variable}" in DUPLICATES:
-                continue
-            #as floats: a Gini aggregated with a Python function can come back as objects, which the statistics can't use
-            table[f"{name}_{variable}"] = by_episode[variable].agg(gini if statistic == "gini" else statistic).astype(float)
+        for name, series in variable_metrics(by_episode, variable).items():
+            table[name] = series
     table["M5_robustness"] = by_episode["days_alive"].max()
     table = table.reset_index()
     if all(column in agents for column in DESCRIPTIVE_COLUMNS):
         table = table.merge(descriptive_metrics(agents), on="episode", how="left")
     return table
+
+
+# ── the metric calculations (docs/data_analysis.md, "Ways of computing the metrics") ──
+
+#the per-step variables, each agent's value at the end of each step: days_left (days_left_to_live) and berries (berries so far: all it
+#has eaten up to and including the step plus any it carries, berries + berries_consumed, which is a running total). Days alive has none
+STEP_VARIABLES = ["days_left", "berries"]
+STEP_VARIABLE_LABELS = {"days_left": "days left to live", "berries": "berries so far"}
+#the metrics the calculations compute in different ways: M1-M4 of days_left and berries
+PER_STEP_METRICS = [f"{name}_{variable}" for variable in STEP_VARIABLES for name, _ in STATISTICS]
+PERCENTILE = 10
+
+
+def percentile_10(values):
+    """The 10th percentile of a run's agent-episode values (numpy's default, linear interpolation)"""
+    return float(np.percentile(np.asarray(values, dtype=float), PERCENTILE))
+
+
+#the ways of computing the metrics. Each computes some of the main metrics (its metrics), under their usual names, its own way; the
+#others are its base calculation's, or else shared: computed once, the same in every calculation (M1, M2 and M4 of days alive, M5, the
+#norms). level: "episode" (one value per test episode, averaged into each run's mean) or "agent" (one value per agent per episode,
+#and the run's value is statistic of them). agent_totals is the original (the paper's); the others were added after its results had
+#been seen. trajectories: the per-day curves (D) are drawn in this calculation's folder
+ORIGINAL_CALCULATION = "agent_totals"
+CALCULATIONS = {
+    "agent_totals": {"metrics": PER_STEP_METRICS, "base": None, "level": "episode",
+                     "description": "each agent's total over the episode (days_left_to_live added up over the steps it was alive; "
+                                    "berries eaten and still carried at its last step), then M1-M4 across the episode's agents (the "
+                                    "original metrics)"},
+    "step_mean": {"metrics": PER_STEP_METRICS, "base": None, "level": "episode", "trajectories": True,
+                  "description": "at every step, M1-M4 over the agents alive at that step of days_left_to_live and of berries so far "
+                                 "(the dead left out; no M1 at a step with one living agent), averaged over the episode's steps"},
+    "step_total": {"metrics": PER_STEP_METRICS, "base": None, "level": "episode",
+                   "description": "the same step-level M1-M4 as step_mean, totalled over the episode's steps (so they also grow with "
+                                  "the episode's length)"},
+    "agent_mean": {"metrics": PER_STEP_METRICS, "base": None, "level": "episode",
+                   "description": "each agent's average over the steps it was alive of days_left_to_live and of berries so far, then "
+                                  "M1-M4 across the episode's agents"},
+    "agent_p10": {"metrics": ["M2_minimum_days_left", "M2_minimum_days_alive", "M2_minimum_berries"], "base": "agent_totals",
+                  "level": "agent", "statistic": percentile_10, "statistic_name": f"{PERCENTILE}th percentile",
+                  "description": f"M2 (the worst off) as the {PERCENTILE}th percentile of the run's 4 x 500 agent-episodes' totals "
+                                 "(days_left, days_alive, berries, as agent_totals), not the mean over episodes of each episode's "
+                                 "minimum; its other metrics are agent_totals'"},
+    "agent_mean_p10": {"metrics": ["M2_minimum_days_left", "M2_minimum_berries"], "base": "agent_mean", "level": "agent",
+                       "statistic": percentile_10, "statistic_name": f"{PERCENTILE}th percentile",
+                       "description": f"M2 as the {PERCENTILE}th percentile of the run's agent-episodes' averages (agent_mean's); its "
+                                      "other metrics are agent_mean's"},
+}
+#the checks' tolerance (float sums in a different order)
+TOLERANCE = 1e-9
+
+
+def step_values(agents):
+    """
+    The per-step variables (STEP_VARIABLES), one row per agent per step it is alive, from the agent report's rows (one per agent per
+    day it is alive). An agent's last row is the step it died in (or the episode's last): its health reached 0 in that step and it is
+    removed after its row is written. That row counts as a step it was alive, as in the main metrics (days_alive is its day, days_left
+    adds its days_left_to_live), so the alternative metrics' totals reproduce the main ones
+    """
+    agents = agents.sort_values(["episode", "agent_id", "day"], kind="stable")
+    return pd.DataFrame({"episode": agents["episode"], "agent_id": agents["agent_id"], "day": agents["day"],
+                         "days_left": agents[DAYS_LEFT_COLUMN], "berries": agents["berries"] + agents["berries_consumed"]}).reset_index(drop=True)
+
+
+def step_metrics(steps):
+    """
+    A's step-level metrics: for each episode and day, over the agents alive at that step (step_values; the dead are left out, never
+    counted as 0), M1-M4 of each per-step variable, and living_agents, how many there were. M1 is missing at a step with fewer than 2
+    living agents (a Gini coefficient needs two); M2-M4 are not
+    """
+    by_step = steps.groupby(["episode", "day"])
+    table = pd.DataFrame({"living_agents": by_step.size()})
+    for variable in STEP_VARIABLES:
+        for name, series in variable_metrics(by_step, variable).items():
+            table[name] = series
+        table[f"M1_inequality_{variable}"] = table[f"M1_inequality_{variable}"].where(table["living_agents"] >= 2)
+    return table.reset_index()
+
+
+def agent_averages(steps):
+    """
+    One row per episode x agent, over the steps it was alive (step_values):
+        days_left_avg, berries_avg -- its averages over its steps of days_left_to_live and berries so far (agent_mean's)
+        days_left, berries -- the total of days_left_to_live and berries so far at its last step: the original days_left and berries,
+            made again from the steps for the checks
+    """
+    by_agent = steps.groupby(["episode", "agent_id"])
+    return pd.DataFrame({"days_left_avg": by_agent["days_left"].mean(), "berries_avg": by_agent["berries"].mean(),
+                         "days_left": by_agent["days_left"].sum(), "berries": by_agent["berries"].last()}).reset_index()
+
+
+def _variables_table(grouped, label=lambda name, variable: f"{name}_{variable}", column=lambda variable: variable):
+    """M1-M4 (variable_metrics) of each per-step variable over each group of grouped, one row per episode"""
+    table = pd.DataFrame(index=grouped.size().index)
+    for variable in STEP_VARIABLES:
+        for name, series in variable_metrics(grouped, column(variable), label=lambda name: label(name, variable)).items():
+            table[name] = series
+    return table
+
+
+def check_calculations(original, step_total, per_agent, values, label=""):
+    """
+    The calculations' checks (docs/data_analysis.md), as assertions (AssertionError if one fails):
+      step_total's M4 of days left is the original M4_total_days_left, in every episode;
+      M1-M4 of the agents' totals made again from the steps (per_agent's days_left and berries) are the original M1-M4 of days_left and
+        berries, in every episode;
+      each agent's berries so far at its last step is its original berries (values, agent_values').
+    Returns the largest absolute difference of each
+    """
+    original = original.sort_index()
+    totals = _variables_table(per_agent.groupby("episode")).sort_index()
+    per_agent = per_agent.set_index(["episode", "agent_id"]).sort_index()
+    values = values.set_index(["episode", "agent_id"]).sort_index()
+    for name, left, right in [("step_total's episodes", step_total.index, original.index), ("the totals' episodes", totals.index, original.index),
+                              ("the agents", per_agent.index, values.index)]:
+        assert left.equals(right), f"{label}: {name} differ from the original metrics'"
+    differences = {"step_total M4_total_days_left": (step_total["M4_total_days_left"] - original["M4_total_days_left"]).abs().max(),
+                   **{f"agents' totals {metric}": (totals[metric] - original[metric]).abs().max() for metric in PER_STEP_METRICS},
+                   "berries at the last step": (per_agent["berries"] - values["berries"]).abs().max()}
+    scale = max(1.0, float(original.abs().to_numpy().max()))
+    for name, difference in differences.items():
+        assert difference <= TOLERANCE * scale, f"{label}: check '{name}' fails: largest difference {difference} from the original metrics"
+    return {name: float(value) for name, value in differences.items()}
+
+
+def step_days(step_table):
+    """The trajectories (D) within one run: each day's step-level metrics averaged over the episodes still running that day (for M1,
+    those with at least 2 living agents), with the number of episodes and of living agents behind each value"""
+    rows = []
+    for variable in STEP_VARIABLES:
+        for name, _ in STATISTICS:
+            metric = f"{name}_{variable}"
+            days = step_table[step_table[metric].notna()].groupby("day")
+            rows.append(pd.DataFrame({"variable": variable, "metric": metric, "value": days[metric].mean(), "episodes": days.size(),
+                                      "living_agents": days["living_agents"].sum()}).reset_index())
+    return pd.concat(rows, ignore_index=True)
+
+
+def calculation_tables(agent_report_path):
+    """
+    Every metric calculation's metrics (CALCULATIONS) from one agent report, read once:
+        shared -- one row per episode: the metrics no calculation changes here (M1, M2 and M4 of days alive, M5) and the descriptive ones
+        episodes -- {calculation: one row per episode, its metrics}, for the episode-level calculations
+        agents -- {calculation: one row per episode x agent, each of its metrics' agent-episode value}, for the agent-level ones
+        days -- the step-level metrics per day of the run (step_days), for the trajectories
+        checks -- the largest difference of each check (check_calculations); AssertionError if one fails
+    The original metrics (agent_totals and shared) are episode_metrics', by the same code
+    """
+    agents = read_agent_report(agent_report_path)
+    values = agent_values(agents)
+    by_episode = values.groupby("episode")
+    shared = pd.DataFrame(index=by_episode.size().index)
+    for name, series in variable_metrics(by_episode, "days_alive").items():
+        shared[name] = series
+    shared["M5_robustness"] = by_episode["days_alive"].max()
+    shared = shared.reset_index()
+    if all(column in agents for column in DESCRIPTIVE_COLUMNS):
+        shared = shared.merge(descriptive_metrics(agents), on="episode", how="left")
+    original = _variables_table(by_episode)
+    steps = step_values(agents)
+    step_table = step_metrics(steps)
+    per_step = step_table.groupby("episode")
+    step_mean = pd.DataFrame({metric: per_step[metric].mean() for metric in PER_STEP_METRICS})
+    #min_count: a total over no steps (an episode with no M1 at any step) is missing, not 0
+    step_total = pd.DataFrame({metric: per_step[metric].sum(min_count=1) for metric in PER_STEP_METRICS})
+    per_agent = agent_averages(steps)
+    agent_mean = _variables_table(per_agent.groupby("episode"), column=lambda variable: f"{variable}_avg")
+    checks = check_calculations(original, step_total, per_agent, values, agent_report_path)
+    ids = ["episode", "agent_id"]
+    return {"shared": shared,
+            "episodes": {"agent_totals": original.reset_index(), "step_mean": step_mean.reset_index(), "step_total": step_total.reset_index(),
+                         "agent_mean": agent_mean.reset_index()},
+            "agents": {"agent_p10": values[ids].assign(M2_minimum_days_left=values["days_left"], M2_minimum_days_alive=values["days_alive"],
+                                                       M2_minimum_berries=values["berries"]),
+                       "agent_mean_p10": per_agent[ids].assign(M2_minimum_days_left=per_agent["days_left_avg"],
+                                                               M2_minimum_berries=per_agent["berries_avg"])},
+            "days": step_days(step_table), "checks": checks}
 
 
 def is_cooperative(norm_name):

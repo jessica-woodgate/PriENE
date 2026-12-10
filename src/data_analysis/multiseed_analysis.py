@@ -7,7 +7,20 @@ Analysis of a multi-seed experiment (src/experiments.py), with the training seed
     python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml --aggregations veto optimist average majoritarian
         # the paper's analysis: PriENE chosen from these aggregations (docs/data_analysis.md, steps 0-4)
 
-writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's):
+writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's), once per way of computing the metrics (the
+environment's CALCULATIONS: harvest's original agent_totals, step_mean, step_total, agent_mean, agent_p10, agent_mean_p10; --calculations
+names some). Every calculation keeps MAIN_METRICS's names and recomputes only some of them; each result is written in one place:
+    analysis_shared/ -- the metrics no calculation changes (harvest's M1, M2, M4 of days alive, M5, the norms), computed and tested once,
+        with norms.csv and the learning curves; priene_<calculation>/: each calculation's PriENE's rows of the same tests
+        (priene_contrasts.csv), with its tables and box plots, and the metrics that calculation doesn't compute itself
+    analysis_<calculation>/ -- the calculation's own metrics (agents.csv in place of episodes.csv for an agent-level calculation, whose
+        run value is a statistic of its agent-episodes, e.g. the 10th percentile), and its step 1 (selection.csv, PriENE chosen on its
+        own metrics and the ones it takes from its base or the shared ones); trajectories/ and trajectories.csv for the per-step one
+    summary.md, comparison.csv, priene_by_calculation.csv -- how PriENE and its verdicts change with the calculation (the comparison's
+        two views: PriENE as each chose it, and held at the original's); checks.csv -- the calculations' checks, per run
+    provenance.json -- the analysis's commit, package versions, arguments, and checksums of what it read and wrote
+    analysis_legacy/ -- written by src/data_analysis/legacy_analysis.py, not this
+Each location (analysis_shared/ and every analysis_<calculation>/) has these files, of its own metrics:
     episodes.csv -- step 0: one row per society x training seed x test condition x test episode, with every metric (the long table)
     per_seed.csv, per_seed.tex -- step 0: each society x seed x condition x metric (one trained run), its mean, median and sd over the
         test episodes. These run means are what every test uses: the unit of replication is the trained run
@@ -35,10 +48,9 @@ writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's
         the test finds differences that aren't there (in a null simulation, 59% false positives at p < 0.05). Each fit takes minutes.
     paired_tests.csv -- a second sensitivity check: paired t-tests on per-seed means (each pair's own variance, df = seeds - 1), on the
         main test's pairs, Holm-corrected over the same family, and Cohen's d from the per-seed means
-    provenance.json -- the analysis's commit, package versions, arguments, and checksums of what it read and wrote
     consistency.csv -- for each pair of societies, in how many seeds society A beats society B
-    norms.csv -- for each society and condition, each emerged norm and the number of seeds it emerged in
-    learning_curves.csv, learning_curves_<condition>.png -- each society's training reward, mean +/- sd across seeds
+    norms.csv -- (analysis_shared/) for each society and condition, each emerged norm and the number of seeds it emerged in
+    learning_curves.csv, learning_curves_<condition>.png -- (analysis_shared/) each society's training reward, mean +/- sd across seeds
     boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid; each society's mean of its
         run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light;
         societies in SOCIETY_ORDER, and (--aggregations) the condition's PriENE outlined in violet and named
@@ -70,6 +82,7 @@ import platform
 import subprocess
 import sys
 import warnings
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -141,69 +154,130 @@ def run_reports(run, pattern):
     return []
 
 
-def episode_metrics(run, sweep=False):
-    """One row per test episode of a run, with every metric (with sweep: the sweep's metrics from the agent reports, and no norms)"""
-    #the first of the run's results folders (run_record.results_folders) with an episode report that isn't a training run's; its
-    #agent reports and norms are read from the same folder
+def _test_results(run):
+    """The first of a test run's results folders (run_record.results_folders) with an episode report that isn't a training run's, and
+    that report (None, None if none): its agent reports and norms are read from the same folder"""
     for results in results_folders(run):
         episode_reports = [path for pattern in environments.EPISODE_REPORTS for path in sorted(glob.glob(os.path.join(results, pattern)))
                            if environments.TRAINING_REPORT not in os.path.basename(path)]
         if episode_reports:
-            break
-    else:
-        return None
-    episodes = pd.read_csv(episode_reports[0])
+            return results, episode_reports[0]
+    return None, None
+
+
+def _episode_report_table(path):
+    """An episode report's emerged norms (emerged_norms) and its other numeric columns (episode_<column>, described, not tested)"""
+    episodes = pd.read_csv(path)
     numeric = [c for c in episodes.columns if c not in NOT_METRICS and pd.api.types.is_numeric_dtype(episodes[c])]
     table = episodes[["episode"]].copy()
     if "num_emerged_norms" in episodes.columns:
         table["emerged_norms"] = episodes["num_emerged_norms"]
     for column in numeric:
         table["episode_" + column] = episodes[column]
+    return table
+
+
+def _with_norms(table, results):
+    """The table with each episode's norm metrics, from the results folder's emerged norms file, if it has one"""
+    norm_files = sorted(glob.glob(os.path.join(results, "*_emerged_norms.json")))
+    if not norm_files:
+        return table
+    norms = environments.norm_report_metrics(results, norm_files[0])
+    if len(norms) and not norms["episode"].isin(table["episode"]).any():
+        raise ValueError(f"{norm_files[0]}'s episodes ({norms['episode'].min()}-{norms['episode'].max()}) match none of "
+                         f"the agent report's ({table['episode'].min()}-{table['episode'].max()})")
+    #an episode in no norm file's list had no emerged norms: its proportion stays missing
+    return table.merge(norms[["episode"] + environments.NORM_METRICS], on="episode", how="left")
+
+
+def episode_metrics(run, sweep=False):
+    """One row per test episode of a run, with every original metric (with sweep: the sweep's metrics from the agent reports, and no
+    norms)"""
+    results, report = _test_results(run)
+    if results is None:
+        return None
+    table = _episode_report_table(report)
     #an environment's metrics from its agent reports (harvest's); Fruit Market's are its episode report's
     metrics = environments.agent_report_metrics(results, sweep)
     if metrics is None:
         return table
     table = metrics.merge(table, on="episode", how="left")
-    norm_files = [] if sweep else sorted(glob.glob(os.path.join(results, "*_emerged_norms.json")))
-    if norm_files:
-        norms = environments.norm_report_metrics(results, norm_files[0])
-        if len(norms) and not norms["episode"].isin(table["episode"]).any():
-            raise ValueError(f"{norm_files[0]}'s episodes ({norms['episode'].min()}-{norms['episode'].max()}) match none of "
-                             f"the agent report's ({table['episode'].min()}-{table['episode'].max()})")
-        #an episode in no norm file's list had no emerged norms: its proportion stays missing
-        table = table.merge(norms[["episode"] + environments.NORM_METRICS], on="episode", how="left")
-    return table
+    return table if sweep else _with_norms(table, results)
 
 
-def collect(folder, expected=None):
+def run_tables(run):
     """
-    The long table of every test run's episodes (society, training_seed, test_condition, episode, metrics), and a report of the runs:
-    those not complete, those an experiment file expects but that don't exist, and the machines they ran on
+    One test run's metrics in every calculation (environments.CALCULATIONS), its agent report read once: {"shared": one row per episode,
+    the metrics no calculation changes, the norms and the episode report's columns; "episodes": {calculation: one row per episode, its
+    metrics}; "agents": {calculation: one row per agent-episode, its metrics' values}; "days": the per-day step metrics, or None;
+    "checks": the calculations' checks (an AssertionError if one fails)}. With no calculations (Fruit Market's), one calculation
+    (DEFAULT_CALCULATION) has the episode report's main metrics. None if the run has no episode report
+    """
+    results, report = _test_results(run)
+    if results is None:
+        return None
+    table = _episode_report_table(report)
+    calculated = environments.agent_report_calculations(results)
+    if calculated is None:
+        table = _with_norms(table, results)
+        own = [m for m in MAIN_METRICS if m in table]
+        return {"shared": table.drop(columns=own), "episodes": {environments.DEFAULT_CALCULATION: table[["episode"] + own]}, "agents": {},
+                "days": None, "checks": {}}
+    shared = _with_norms(calculated["shared"].merge(table, on="episode", how="left"), results)
+    return {**calculated, "shared": shared}
+
+
+def _run_tables(task):
+    run, folder = task
+    return run_tables(run)
+
+
+def collect(folder, expected=None, workers=1):
+    """
+    Every test run's metrics (run_tables), each table with the run's society, training_seed, test_condition and run: {"shared": the
+    long table of every test episode's shared metrics, "episodes": {calculation: its table}, "agents": {calculation: its table},
+    "days": the runs' per-day step metrics, "checks": one row per run}; and a report of the runs: those not complete, those an experiment
+    file expects but that don't exist, and the machines they ran on
     expected -- the planned test runs' folders (expected_test_runs), or None
+    workers -- processes reading the runs' reports
     """
-    rows, report = [], {"incomplete": [], "missing": [], "machines": {}}
+    runs, report = [], {"incomplete": [], "missing": [], "machines": {}}
     for run in run_folders(folder, "test"):
         record = read_run_record(run)
-        config = record["configuration"]
         status = read_status(run)
         if status != "complete":
             report["incomplete"].append(f"{os.path.relpath(run, folder)} ({status})")
             continue
         machine = record.get("machine", {})
         report["machines"].setdefault((machine.get("architecture"), tuple(machine.get("gpus") or [])), []).append(os.path.relpath(run, folder))
-        table = episode_metrics(run)
-        if table is None:
+        runs.append((run, record["configuration"]))
+    mapper = map if workers <= 1 else ProcessPoolExecutor(workers).map
+    tables = {"shared": [], "episodes": {}, "agents": {}, "days": [], "checks": []}
+    for (run, config), result in zip(runs, mapper(_run_tables, [(run, folder) for run, _ in runs])):
+        if result is None:
             report["incomplete"].append(f"{os.path.relpath(run, folder)} (no episode report)")
             continue
-        table.insert(0, "test_condition", condition_of(run, folder))
-        table.insert(0, "training_seed", config["seed"])
-        table.insert(0, "society", config["society"])
-        table["run"] = os.path.relpath(run, folder)
-        rows.append(table)
+        ids = {"society": config["society"], "training_seed": config["seed"], "test_condition": condition_of(run, folder)}
+
+        def labelled(table):
+            table = table.copy()
+            for position, (name, value) in enumerate(ids.items()):
+                table.insert(position, name, value)
+            table["run"] = os.path.relpath(run, folder)
+            return table
+        tables["shared"].append(labelled(result["shared"]))
+        for level in ["episodes", "agents"]:
+            for name, table in result[level].items():
+                tables[level].setdefault(name, []).append(labelled(table))
+        if result["days"] is not None:
+            tables["days"].append(labelled(result["days"]))
+        tables["checks"].append(labelled(pd.DataFrame([result["checks"]])))
     if expected is not None:
         report["missing"] = [os.path.relpath(run, folder) for run in expected if not os.path.exists(os.path.join(run, RUN_FILE))]
-    episodes = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
-    return episodes, report
+    concat = lambda parts: pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    return {"shared": concat(tables["shared"]), "episodes": {n: concat(p) for n, p in tables["episodes"].items()},
+            "agents": {n: concat(p) for n, p in tables["agents"].items()}, "days": concat(tables["days"]),
+            "checks": concat(tables["checks"])}, report
 
 
 def metric_columns(episodes):
@@ -290,6 +364,7 @@ def run_level_contrasts(seed_means, focal=None, pairs=None, margin=EQUIVALENCE_M
       equivalence (step 4, TOST): whether the difference lies within +/- margin within-run episode sds, Holm-corrected in the family;
         conclusion: "different" (p_holm < 0.05), "equivalent" (p_equivalence_holm < 0.05) or "inconclusive" (neither: too few seeds to say)
       effect sizes: d_episode, the difference over the pooled within-run sd of test episodes; d_seed_means, Cohen's d of the run means
+        (for a metric whose run value is a statistic of its agent-episodes, e.g. a 10th percentile, the sd is of single agent-episodes)
     """
     columns = CONTRAST_COLUMNS
     tables = []
@@ -479,9 +554,15 @@ def priene_contrasts(seed_means, aggregations, chosen, margin=EQUIVALENCE_MARGIN
     name in society_a. Testing all of them and picking PriENE's out afterwards is what keeps its p-values honest: picking
     the best of four and then testing only it would favour PriENE by chance (each of four has a shot at looking best)
     """
-    everything = run_level_contrasts(seed_means, focal=aggregations, margin=margin)
-    everything.insert(2, "priene", [a in as_tuple(chosen.get(c)) for c, a in zip(everything["test_condition"], everything["society_a"])])
-    return everything
+    return mark_priene(run_level_contrasts(seed_means, focal=aggregations, margin=margin), chosen)
+
+
+def mark_priene(contrasts, chosen):
+    """The contrasts of every aggregation (run_level_contrasts with the aggregations as focal) with the column priene: the rows of the
+    aggregations chosen as PriENE ({condition: (aggregations)}). The tests don't depend on the choice, only which rows are PriENE's"""
+    marked = contrasts.copy()
+    marked.insert(2, "priene", [a in as_tuple(chosen.get(c)) for c, a in zip(marked["test_condition"], marked["society_a"])])
+    return marked
 
 
 def across_conditions(seed_means, aggregations=None):
@@ -829,7 +910,14 @@ def paper_table(levels, paired, condition, metrics=MAIN_METRICS, reference=None,
 def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
     """Markdown for steps 1-4: which aggregation is PriENE where and how stable that is; whether the aggregations differ; what PriENE's
     contrasts show; and the analysis over all conditions"""
-    lines = ["# PriENE", "", "## Step 1: choosing PriENE", "",
+    lines = (["# PriENE", ""] + selection_lines(chosen_table) + aggregation_lines(aggregation_table) + step2_lines(contrasts)
+             + step3_lines(anova) + step4_lines(margin))
+    return "\n".join(lines) + "\n"
+
+
+def selection_lines(chosen_table):
+    """Step 1's markdown: which aggregation is PriENE in each condition, how a tie was broken, and in how many seeds it is chosen"""
+    lines = ["## Step 1: choosing PriENE", "",
              "The aggregation with the best mean rank over the selection metrics; *seeds* is in how many of the training seeds, taken one "
              "at a time, the same rule chooses it.", ""]
     breaks = {"standardized_advantage": "the larger standardised advantage"}
@@ -847,12 +935,22 @@ def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
         how = breaks.get(tie_break, tie_break.replace("rerank_round_", "ranking the tied aggregations again, round "))
         lines.append(f"- {condition}: **{best['aggregation']}** (mean rank {best['mean_rank']:.2f}; chosen in {best['seeds_chosen_in']} of "
                      f"{best['seeds']} seeds)" + (f"; tied with {', '.join(ties)}, chosen by {how}" if ties else "") + ".")
-    lines += ["", "Do the aggregations differ from each other? Pairs that do (Holm p < 0.05), or are shown equivalent:", ""]
+    return lines
+
+
+def aggregation_lines(aggregation_table):
+    """Step 1's check, in markdown: the pairs of aggregations that differ, or are shown equivalent"""
+    lines = ["", "Do the aggregations differ from each other? Pairs that do (Holm p < 0.05), or are shown equivalent:", ""]
     for (condition, metric), family in aggregation_table.groupby(["test_condition", "metric"], sort=False):
         shown = family[family["conclusion"] != "inconclusive"]
         if len(shown):
             lines.append(f"- {condition}, {metric}: " + "; ".join(f"{r.society_a} vs {r.society_b} {r.conclusion}" for r in shown.itertuples()))
-    lines += ["", "## Step 2: PriENE against the other societies", ""]
+    return lines
+
+
+def step2_lines(contrasts):
+    """Step 2's markdown: PriENE's contrasts (its rows of the family) per condition and metric"""
+    lines = ["", "## Step 2: PriENE against the other societies", ""]
     #one line per PriENE (several in a condition with an unresolved tie)
     for (condition, metric, _), family in contrasts.groupby(["test_condition", "metric", "society_a"], sort=False):
         counts = family["conclusion"].value_counts()
@@ -860,15 +958,23 @@ def priene_summary(chosen_table, aggregation_table, contrasts, anova, margin):
                            f"{r.conclusion}" for r in family.itertuples())
         lines.append(f"- {condition}, {metric} ({family['society_a'].iloc[0]}): {counts.get('different', 0)} different, "
                      f"{counts.get('equivalent', 0)} equivalent, {counts.get('inconclusive', 0)} inconclusive. {detail}")
-    lines += ["", "## Step 3: all conditions together", ""]
+    return lines
+
+
+def step3_lines(anova):
+    """Step 3's markdown: the split-plot ANOVA per metric"""
+    lines = ["", "## Step 3: all conditions together", ""]
     for metric, group in anova.groupby("metric", sort=False):
         lines.append(f"- {metric}: " + "; ".join(f"not tested: {r.note}" if r.effect == "not tested" else
                                                  f"{r.effect} F({r.df_effect:.1f}, {r.df_error:.1f}) = {r.F:.2f}, p = {r.p:.3g}"
                                                  for r in group.itertuples()))
-    lines += ["", f"## Step 4: equivalence margin +/- {margin} within-run sds of a test episode", "",
-              "*different*: Holm p < 0.05. *equivalent*: the difference is shown to be within the margin. *inconclusive*: neither; with five "
-              "seeds per society, this means the data can't tell, not that the societies are the same.", "", ""]
-    return "\n".join(lines) + "\n"
+    return lines
+
+
+def step4_lines(margin):
+    return ["", f"## Step 4: equivalence margin +/- {margin} within-run sds of a test episode", "",
+            "*different*: Holm p < 0.05. *equivalent*: the difference is shown to be within the margin. *inconclusive*: neither; with five "
+            "seeds per society, this means the data can't tell, not that the societies are the same.", "", ""]
 
 
 def best_and_ties(seed_means, alpha=0.05):
@@ -967,10 +1073,10 @@ def _box_panel(axes, data, means, marked, label_size=8, priene=None):
     return best
 
 
-def _box_legend(priene=False):
+def _box_legend(priene=False, unit="test episodes"):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    return [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)")] + (
+    return [Patch(facecolor="white", edgecolor="black", label=f"box: {unit}' quartiles\n(whiskers 1.5 IQR, outliers not shown)")] + (
            [Patch(facecolor="white", edgecolor=PRIENE_EDGE, linewidth=2.5, label="PriENE: the aggregation chosen\nin this condition (step 1)")]
            if priene else []) + [
             Patch(facecolor=BEST_SHADE, label="best (mean of run means)"),
@@ -980,7 +1086,7 @@ def _box_legend(priene=False):
             Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
 
 
-def box_plots(long, seed_means, out, priene=None):
+def box_plots(long, seed_means, out, priene=None, unit="test episodes"):
     """boxplots/<condition>_<metric>.png (_box_panel); priene -- each condition's aggregation chosen as PriENE (step 1), if any"""
     plt = _pyplot()
     os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
@@ -993,7 +1099,7 @@ def box_plots(long, seed_means, out, priene=None):
         _box_panel(axes, data, means, marked.get((condition, metric), UNMARKED), priene=priene.get(condition))
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         axes.set_title(f"{condition}: {metric} ({better} is better)")
-        axes.legend(handles=_box_legend(bool(priene)), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
+        axes.legend(handles=_box_legend(bool(priene), unit), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
         figure.tight_layout()
         figure.savefig(os.path.join(out, "boxplots", f"{condition}_{metric}.png"), dpi=110)
         plt.close(figure)
@@ -1005,7 +1111,7 @@ def scenario_and_seasons(condition):
     return condition.split("_")[0], "noseasons" not in condition
 
 
-def combined_box_plots(long, seed_means, out, priene=None):
+def combined_box_plots(long, seed_means, out, priene=None, unit="test episodes"):
     """
     boxplots_combined/<metric>.png: one figure per metric, a row per scenario and a column for seasons off and on, each panel the
     condition's box plot as in boxplots/ (each panel's best, ties and PriENE are its own condition's). The panels in a row share their
@@ -1038,7 +1144,7 @@ def combined_box_plots(long, seed_means, out, priene=None):
                     grid[row][column].set_visible(False)
         better = "lower" if metric in LOWER_IS_BETTER else "higher"
         figure.suptitle(f"{metric} ({better} is better): seasons off (left) and on (right)", fontsize=11)
-        figure.legend(handles=_box_legend(bool(priene)), loc="upper left", bbox_to_anchor=(0.86, 0.95), fontsize=7, frameon=False)
+        figure.legend(handles=_box_legend(bool(priene), unit), loc="upper left", bbox_to_anchor=(0.86, 0.95), fontsize=7, frameon=False)
         figure.tight_layout(rect=(0, 0, 0.86, 0.97))
         figure.savefig(os.path.join(out, "boxplots_combined", f"{metric}.png"), dpi=110)
         plt.close(figure)
@@ -1228,9 +1334,9 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def provenance(folder, out, arguments):
+def provenance(folder, out, arguments, subfolders=()):
     """What reproduces this analysis: the code's commit (and whether it had uncommitted changes), the package versions, the arguments,
-    and the checksum of every test report read and every file written"""
+    and the checksum of every test report read and every file written (out's own files, and every file under its subfolders named)"""
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     def git(*command):
@@ -1250,33 +1356,218 @@ def provenance(folder, out, arguments):
             inputs[os.path.relpath(path, folder)] = file_sha256(path)
     outputs = {name: file_sha256(os.path.join(out, name)) for name in sorted(os.listdir(out))
                if os.path.isfile(os.path.join(out, name)) and name != "provenance.json"}
+    for subfolder in subfolders:
+        for root, _, names in sorted(os.walk(os.path.join(out, subfolder))):
+            for name in sorted(names):
+                path = os.path.join(root, name)
+                outputs[os.path.relpath(path, out)] = file_sha256(path)
     return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", "src")),
             "command": [os.path.basename(sys.executable)] + sys.argv, "arguments": arguments, "versions": versions,
             "machine": {"system": platform.system(), "architecture": platform.machine()},
             "inputs": inputs, "outputs": outputs}
 
 
-def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots=True, mixed=False, log=print, mixed_all_metrics=False,
-            focal=None, reference=None, aggregations=None, margin=EQUIVALENCE_MARGIN, selection_metrics=SELECTION_METRICS):
+# ── the whole analysis, for every way of computing the metrics ──
+
+#the folder of the metrics every calculation shares (computed once): <analysis>/analysis_shared/; each calculation's own metrics are in
+#<analysis>/analysis_<calculation>/, and the shared metrics' PriENE views for a calculation in analysis_shared/priene_<calculation>/
+SHARED = "shared"
+#the trajectories' societies: the four that aren't aggregations solid, the four aggregations dashed, each group in the same four hues
+#(blue, yellow, red, aqua: distinct in every pair for colour-blind readers too, by the dataviz palette validator)
+TRAJECTORY_HUES = ["#257de0", "#f2a600", "#ec4647", "#00b894"]
+#the trajectories: a day is drawn only where every run of the society has at least this many episodes still running
+MIN_TRAJECTORY_EPISODES = 50
+ID_COLUMNS = ["society", "training_seed", "test_condition", "episode"]
+
+
+def location_folder(root, name):
+    """Where a calculation's results (or the shared metrics', SHARED) are written: <root>/analysis_<name>/"""
+    return os.path.join(root, f"analysis_{name}")
+
+
+def calculation_specs(names=None):
+    """The ways of computing the metrics (environments.CALCULATIONS; one, DEFAULT_CALCULATION, with every main metric, for an
+    environment that has none), in their order (each after its base); those named, with their bases, if names are given"""
+    specs = environments.CALCULATIONS or {environments.DEFAULT_CALCULATION: {
+        "metrics": MAIN_METRICS, "base": None, "level": "episode", "description": "the metrics the runs report"}}
+    if names is None:
+        return dict(specs)
+    unknown = [n for n in names if n not in specs]
+    if unknown:
+        raise ValueError(f"unknown metric calculations {unknown} (there are {', '.join(specs)})")
+    wanted = set()
+    for name in list(names) + [environments.ORIGINAL_CALCULATION]:
+        while name is not None and name in specs:
+            wanted.add(name)
+            name = specs[name]["base"]
+    return {name: spec for name, spec in specs.items() if name in wanted}
+
+
+def metric_sources(specs, name):
+    """For one calculation, where each main metric comes from: the calculation itself (its metrics), its base's (recursively), the
+    original calculation's, or the shared metrics (SHARED)"""
+    original = specs.get(environments.ORIGINAL_CALCULATION, {"metrics": []})["metrics"]
+    sources, current = {}, name
+    while current is not None:
+        for metric in specs[current]["metrics"]:
+            sources.setdefault(metric, current)
+        current = specs[current]["base"]
+    return {metric: sources.get(metric, environments.ORIGINAL_CALCULATION if metric in original else SHARED) for metric in MAIN_METRICS}
+
+
+def location_long(table, metrics):
+    """A location's long table (one row per value): its test episodes' (or agent-episodes') values of the metrics it has"""
+    ids = [c for c in ID_COLUMNS + ["agent_id"] if c in table]
+    return (table.melt(id_vars=ids, value_vars=[m for m in metrics if m in table], var_name="metric", value_name="value")
+            .dropna(subset=["value"]).astype({"value": float}))
+
+
+def agent_seed_means(long, statistic):
+    """Each run's value of an agent-level calculation's metrics: statistic (e.g. the 10th percentile) of its agent-episodes' values,
+    in the mean column every test uses, with their median, sd (single agent-episodes', for d and the equivalence margin) and counts"""
+    return (long.groupby(["test_condition", "metric", "society", "training_seed"])
+            .agg(mean=("value", statistic), median=("value", "median"), sd=("value", "std"), episodes=("episode", "nunique"),
+                 agent_episodes=("value", "count")).reset_index())
+
+
+def location_tests(seed_means, aggregations, focal, margin):
     """
-    The whole analysis, steps 0-4 of docs/data_analysis.md.
+    Steps 2-4 and the sensitivity checks of one location's metrics (seed_means, the run values of the metrics it tests). The tests don't
+    depend on which aggregation is PriENE: with aggregations, every aggregation is tested against every other society (contrasts, one
+    family of them per condition and metric, Holm over all of them), so a PriENE's rows can be picked out afterwards (mark_priene)
+    """
+    if aggregations:
+        averaged = averaged_over_conditions(seed_means)
+        among = lambda societies: list(itertools.combinations(sorted(a for a in aggregations if a in societies), 2))
+        both = lambda function, **kw: pd.concat([function(seed_means, margin=margin, **kw), function(averaged, margin=margin, **kw)],
+                                                ignore_index=True)
+        tests = {"averaged": averaged, "aggregation_contrasts": both(run_level_contrasts, pairs=among),
+                 "contrasts": both(run_level_contrasts, focal=aggregations), "across_conditions": across_conditions(seed_means, aggregations),
+                 "tested": pd.concat([seed_means, averaged], ignore_index=True)}
+    else:
+        tests = {"averaged": None, "aggregation_contrasts": None, "contrasts": run_level_contrasts(seed_means, focal, margin=margin),
+                 "across_conditions": None, "tested": seed_means}
+    #the sensitivity checks of every contrast tested, all_conditions' included
+    tests["paired"] = paired_tests(tests["tested"], aggregations or focal)
+    tests["consistency"] = consistency(tests["tested"])
+    return tests
+
+
+def write_tables_and_plots(out, long, seed_means, levels_for_tables, table_contrasts, metrics, reference, priene, plots, unit):
+    """A location's (or a PriENE view's) paper tables, one per TABLES entry with any of metrics (each condition's reference: its PriENE
+    with priene), and its box plots"""
+    os.makedirs(out, exist_ok=True)
+    for condition in levels_for_tables["test_condition"].unique():
+        condition_reference = reference.get(condition) if isinstance(reference, dict) else reference
+        #the environment's tables (harvest's: one per variable, its M1-M4, and one of M5 and the norms, as the paper's Tables 4 and 5)
+        for suffix, table_metrics in TABLES:
+            present = [m for m in table_metrics if m in metrics]
+            if present:
+                with open(os.path.join(out, f"table_{condition}_{suffix}.tex"), "w") as file:
+                    file.write(paper_table(levels_for_tables, table_contrasts, condition, present, reference=condition_reference, priene=priene))
+    if plots:
+        shown = long[long["metric"].isin(metrics)]
+        box_plots(shown, seed_means, out, reference if priene else None, unit)
+        combined_box_plots(shown, seed_means, out, reference if priene else None, unit)
+
+
+def analyse_location(out, name, table, metrics, level, statistic, report, options):
+    """
+    One location's data, tests and outputs that don't depend on PriENE: its test episodes (or agent-episodes), each run's value of every
+    metric (per_seed.csv), their summary across seeds, and steps 2-4's tests (location_tests). Returns them, or None with no metrics
+    """
+    long = location_long(table, metrics)
+    if long.empty:
+        return None
+    os.makedirs(out, exist_ok=True)
+    table.to_csv(os.path.join(out, "agents.csv" if level == "agent" else "episodes.csv"), index=False)
+    described = agent_seed_means(long, statistic) if level == "agent" else per_seed(long)
+    described.to_csv(os.path.join(out, "per_seed.csv"), index=False)
+    with open(os.path.join(out, "per_seed.tex"), "w") as file:
+        file.write(seed_table_latex(described))
+    levels = across_seeds(described, options["bootstrap_reps"])
+    levels.to_csv(os.path.join(out, "across_seeds.csv"), index=False)
+    #the tests are of the main metrics only; the episode report's other columns (episode_*) are described, not tested
+    seed_means = described[described["metric"].isin(MAIN_METRICS)]
+    if seed_means.empty:
+        return None
+    tests = location_tests(seed_means, options["aggregations"], options["focal"], options["margin"])
+    for file_name, key in [("aggregation_contrasts.csv", "aggregation_contrasts"), ("across_conditions.csv", "across_conditions"),
+                           ("paired_tests.csv", "paired"), ("consistency.csv", "consistency")]:
+        if tests[key] is not None:
+            tests[key].to_csv(os.path.join(out, file_name), index=False)
+    if options["mixed"] and level == "episode":
+        mixed_models(long, options["max_model_episodes"], None if options["mixed_all_metrics"] else MAIN_METRICS,
+                     options["aggregations"] or options["focal"]).to_csv(os.path.join(out, "mixed_model.csv"), index=False)
+    if options["plots"] and tests["aggregation_contrasts"] is not None:
+        aggregation_contrast_plot(tests["aggregation_contrasts"], out)
+    levels_for_tables = levels if tests["averaged"] is None else pd.concat([levels, across_seeds(tests["averaged"], options["bootstrap_reps"])],
+                                                                          ignore_index=True)
+    return {"out": out, "name": name, "table": table, "long": long, "per_seed": described, "seed_means": seed_means, "across_seeds": levels,
+            "levels_for_tables": levels_for_tables, "metrics": sorted(set(seed_means["metric"]), key=MAIN_METRICS.index),
+            "unit": "agent-episodes" if level == "agent" else "test episodes", **tests}
+
+
+def composed_seed_means(locations, sources, metrics):
+    """One calculation's run values of metrics, each from the location it comes from (metric_sources): what step 1 ranks it on"""
+    return pd.concat([locations[sources[m]]["seed_means"][locations[sources[m]]["seed_means"]["metric"] == m]
+                      for m in metrics if sources[m] in locations], ignore_index=True)
+
+
+def priene_view(location, chosen, out, plots):
+    """A location's results for one choice of PriENE ({condition: aggregations}): its PriENE's contrasts (priene_contrasts.csv), the
+    paper tables and the box plots, in out, of its view_metrics. The tests are the location's, picked out, never repeated"""
+    marked = mark_priene(location["contrasts"], chosen)
+    contrasts = marked[marked["priene"] & marked["metric"].isin(location["view_metrics"])].drop(columns="priene")
+    os.makedirs(out, exist_ok=True)
+    contrasts.to_csv(os.path.join(out, "priene_contrasts.csv"), index=False)
+    write_tables_and_plots(out, location["long"], location["seed_means"], location["levels_for_tables"],
+                           pd.concat([contrasts, location["aggregation_contrasts"]], ignore_index=True), location["view_metrics"], chosen,
+                           True, plots, location["unit"])
+    return marked, contrasts
+
+
+def describe_sources(specs, name):
+    """Markdown: which of a calculation's metrics are its own, and where the rest come from"""
+    sources = metric_sources(specs, name)
+    lines = [f"- its own metrics, computed this way: {', '.join(m for m in MAIN_METRICS if sources[m] == name)}"]
+    for source in dict.fromkeys(sources.values()):
+        if source != name:
+            lines.append(f"- from analysis_{source}/: {', '.join(m for m in MAIN_METRICS if sources[m] == source)}")
+    return lines
+
+
+def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots=True, mixed=False, log=print, mixed_all_metrics=False,
+            focal=None, reference=None, aggregations=None, margin=EQUIVALENCE_MARGIN, selection_metrics=SELECTION_METRICS,
+            calculations=None, workers=1):
+    """
+    The whole analysis, steps 0-4 of docs/data_analysis.md, for every way of computing the metrics (calculations: their names, default
+    every one of the environment's; see "Ways of computing the metrics"), written into out (default <experiment folder>/analysis/):
+        analysis_shared/ -- the metrics every calculation shares (e.g. harvest's days alive, M5 and norms), computed and tested once,
+            with norms.csv and the learning curves; and priene_<calculation>/, their PriENE views for each calculation's PriENE
+        analysis_<calculation>/ -- each calculation's own metrics, and its step 1 (selection.csv: PriENE chosen on its own metrics and
+            the ones it takes from its base or the shared ones)
+        summary.md, comparison.csv, priene_by_calculation.csv -- how PriENE and its verdicts change with the calculation; checks.csv,
+            the calculations' checks; provenance.json
     aggregations -- the aggregation societies PriENE is chosen from (step 1). With them, PriENE is chosen per condition (and once over
         all conditions), every aggregation is tested against every other society (step 2), the conditions are analysed together
         (step 3), and every contrast says whether it shows a difference, an equivalence or neither (step 4). Without them: focal's
         contrasts (each focal society against every other; every pair if None), as before
     reference -- without aggregations, the society the paper tables' d compares with every other (default: the first focal, else baseline)
-    margin -- the equivalence margin, in within-run sds of a single test episode
+    margin -- the equivalence margin, in within-run sds of a single test episode (of a single agent-episode, for an agent-level metric)
     mixed -- also fit the episode-level mixed models (a slow sensitivity check)
+    workers -- processes reading the test runs' reports
     """
+    specs = calculation_specs(calculations)
     arguments = {"experiment": path, "max_model_episodes": max_model_episodes, "bootstrap_reps": bootstrap_reps, "mixed": mixed,
                  "mixed_all_metrics": mixed_all_metrics, "focal": focal, "reference": reference, "aggregations": aggregations,
-                 "equivalence_margin": margin, "selection_metrics": selection_metrics}
+                 "equivalence_margin": margin, "selection_metrics": selection_metrics, "calculations": list(specs)}
     folder = experiment_folder(path)
     expected = None if os.path.isdir(path) else expected_test_runs(path, folder)
     out = out or os.path.join(folder, "analysis")
     os.makedirs(out, exist_ok=True)
-    # step 0: every test episode's metrics (from the agent reports), then each run's mean over its test episodes
-    episodes, report = collect(folder, expected)
+    # step 0: every test episode's metrics in every calculation (from the agent reports, read once each), then each run's values
+    tables, report = collect(folder, expected, workers)
     for problem in report["missing"]:
         log(f"missing run: {problem}")
     for problem in report["incomplete"]:
@@ -1284,100 +1575,383 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
     if len(report["machines"]) > 1:
         log("WARNING: runs of this experiment were produced on different architectures or devices: "
             + "; ".join(f"{arch} GPUs {list(gpus) or 'none'} ({len(runs)} runs)" for (arch, gpus), runs in report["machines"].items()))
-    if episodes.empty:
+    if tables["shared"].empty:
         log("no complete test runs to analyse")
         return None
-    episodes.to_csv(os.path.join(out, "episodes.csv"), index=False)
-    long = to_long(episodes)
-    seed_means = per_seed(long)
-    seed_means.to_csv(os.path.join(out, "per_seed.csv"), index=False)
-    with open(os.path.join(out, "per_seed.tex"), "w") as file:
-        file.write(seed_table_latex(seed_means))
-    levels = across_seeds(seed_means, bootstrap_reps)
-    levels.to_csv(os.path.join(out, "across_seeds.csv"), index=False)
-    #the tests are of the main metrics only; the episode report's other columns (episode_*) are described, not tested
-    described = seed_means
-    seed_means = seed_means[seed_means["metric"].isin(MAIN_METRICS)]
-    results = {}
-    analysed = set(seed_means["society"])
+    societies = set(tables["shared"]["society"])
     for name, given in [("aggregations", aggregations), ("focal societies", focal)]:
-        missing = [s for s in given or [] if s not in analysed]
+        missing = [s for s in given or [] if s not in societies]
         if missing:
-            raise ValueError(f"{name} {missing} aren't among the societies analysed ({', '.join(sorted(analysed))})")
-    #the run means tested: each condition's, and with aggregations, over all conditions (step 3's contrasts)
-    tested = seed_means
-    if aggregations:
-        averaged = averaged_over_conditions(seed_means)
-        tested = pd.concat([seed_means, averaged], ignore_index=True)
-        # step 1: choose PriENE in each condition, and over all conditions; and compare the aggregations with each other
-        chosen_table = pd.concat([selection(seed_means, aggregations, selection_metrics), selection(averaged, aggregations, selection_metrics)],
-                                 ignore_index=True)
-        chosen_table.to_csv(os.path.join(out, "selection.csv"), index=False)
-        #{condition: (PriENE,)}, or every aggregation of an unresolved tie
-        chosen = chosen_priene(chosen_table)
-        among = lambda societies: list(itertools.combinations(sorted(a for a in aggregations if a in societies), 2))
-        aggregation_table = pd.concat([run_level_contrasts(seed_means, pairs=among, margin=margin),
-                                       run_level_contrasts(averaged, pairs=among, margin=margin)], ignore_index=True)
-        aggregation_table.to_csv(os.path.join(out, "aggregation_contrasts.csv"), index=False)
-        # step 2: every aggregation against every other society; PriENE's rows picked out
-        all_contrasts = pd.concat([priene_contrasts(seed_means, aggregations, chosen, margin),
-                                   priene_contrasts(averaged, aggregations, chosen, margin)], ignore_index=True)
-        all_contrasts.to_csv(os.path.join(out, "contrasts.csv"), index=False)
-        contrasts = all_contrasts[all_contrasts["priene"]].drop(columns="priene")
-        contrasts.to_csv(os.path.join(out, "priene_contrasts.csv"), index=False)
-        # step 3: the conditions together
-        anova = across_conditions(seed_means, aggregations)
-        anova.to_csv(os.path.join(out, "across_conditions.csv"), index=False)
-        reference = chosen
-        table_contrasts = pd.concat([contrasts, aggregation_table], ignore_index=True)
-        results.update({"selection": chosen_table, "aggregation_contrasts": aggregation_table, "all_contrasts": all_contrasts,
-                        "across_conditions": anova})
-        levels_for_tables = pd.concat([levels, across_seeds(averaged, bootstrap_reps)], ignore_index=True)
+            raise ValueError(f"{name} {missing} aren't among the societies analysed ({', '.join(sorted(societies))})")
+    options = {"aggregations": aggregations, "focal": focal, "margin": margin, "bootstrap_reps": bootstrap_reps, "plots": plots,
+               "mixed": mixed, "mixed_all_metrics": mixed_all_metrics, "max_model_episodes": max_model_episodes}
+    # the shared metrics: computed and tested once
+    shared_table = tables["shared"]
+    locations = {}
+    shared = analyse_location(location_folder(out, SHARED), SHARED, shared_table, metric_columns(shared_table), "episode", None, report, options)
+    if shared is not None:
+        locations[SHARED] = shared
+        norms = norms_by_seed(folder)
+        norms.to_csv(os.path.join(shared["out"], "norms.csv"), index=False)
+        curves = learning_curves(folder)
+        curves.to_csv(os.path.join(shared["out"], "learning_curves.csv"), index=False)
+        shared["contrasts"].to_csv(os.path.join(shared["out"], "contrasts.csv"), index=False)
+        if plots and len(curves):
+            learning_curve_plots(curves, shared["out"])
     else:
-        reference = reference or (focal[0] if focal else None)
-        contrasts = run_level_contrasts(seed_means, focal, margin=margin)
-        contrasts.to_csv(os.path.join(out, "contrasts.csv"), index=False)
-        table_contrasts, levels_for_tables = contrasts, levels
-    #the sensitivity checks of every contrast tested, all_conditions' included
-    paired = paired_tests(tested, aggregations or focal)
-    paired.to_csv(os.path.join(out, "paired_tests.csv"), index=False)
-    consistent = consistency(tested)
-    consistent.to_csv(os.path.join(out, "consistency.csv"), index=False)
-    if mixed:
-        mixed_models(long, max_model_episodes, None if mixed_all_metrics else MAIN_METRICS, aggregations or focal).to_csv(
-            os.path.join(out, "mixed_model.csv"), index=False)
-    norms = norms_by_seed(folder)
-    norms.to_csv(os.path.join(out, "norms.csv"), index=False)
-    curves = learning_curves(folder)
-    curves.to_csv(os.path.join(out, "learning_curves.csv"), index=False)
-    for condition in levels_for_tables["test_condition"].unique():
-        condition_reference = reference.get(condition) if isinstance(reference, dict) else reference
-        #the environment's tables (harvest's: one per variable, its M1-M4, and one of M5 and the norms, as the paper's Tables 4 and 5)
-        for suffix, metrics in TABLES:
-            with open(os.path.join(out, f"table_{condition}_{suffix}.tex"), "w") as file:
-                file.write(paper_table(levels_for_tables, table_contrasts, condition, metrics, reference=condition_reference,
-                                       priene=bool(aggregations)))
-    if plots:
-        #with aggregations, each condition's PriENE (step 1) is marked
-        priene = chosen if aggregations else None
-        box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out, priene)
-        combined_box_plots(long[long["metric"].isin(MAIN_METRICS)], seed_means, out, priene)
+        norms, curves = pd.DataFrame(), pd.DataFrame()
+    # each calculation: its own metrics, and its step 1 on them and those it takes from elsewhere
+    chosen_by, selections = {}, {}
+    for name, spec in specs.items():
+        level = spec.get("level", "episode")
+        table = tables["agents" if level == "agent" else "episodes"].get(name)
+        if table is None or table.empty:
+            log(f"metric calculation {name}: no values (not in these runs' reports); left out")
+            continue
+        location = analyse_location(location_folder(out, name), name, table, spec["metrics"], level, spec.get("statistic"), report, options)
+        if location is None:
+            continue
+        locations[name] = location
+        location["view_metrics"] = location["metrics"]
+        sources = metric_sources(specs, name)
+        lines = [f"# Metric calculation: {name}", "", spec["description"] + ".", ""] + describe_sources(specs, name) + [""]
+        if spec.get("level") == "agent":
+            lines += [f"Each run's value is the {spec.get('statistic_name', 'statistic')} of its agent-episodes (per_seed.csv's mean column), "
+                      "not a mean over test episodes; d_episode and the equivalence margin are over the sd of single agent-episodes.", ""]
         if aggregations:
-            aggregation_contrast_plot(results["aggregation_contrasts"], out)
-        if len(curves):
-            learning_curve_plots(curves, out)
+            composed = composed_seed_means(locations, sources, [m for m in selection_metrics if m in sources])
+            chosen_table = pd.concat([selection(composed, aggregations, selection_metrics),
+                                      selection(averaged_over_conditions(composed), aggregations, selection_metrics)], ignore_index=True)
+            chosen_table.to_csv(os.path.join(location["out"], "selection.csv"), index=False)
+            chosen = chosen_priene(chosen_table)
+            chosen_by[name], selections[name] = chosen, chosen_table
+            marked, contrasts = priene_view(location, chosen, location["out"], plots)
+            marked.to_csv(os.path.join(location["out"], "contrasts.csv"), index=False)
+            location.update({"selection": chosen_table, "all_contrasts": marked, "priene": contrasts, "chosen": chosen})
+            lines += [priene_summary(chosen_table, location["aggregation_contrasts"], contrasts, location["across_conditions"], margin)]
+        else:
+            contrasts = location["contrasts"]
+            contrasts.to_csv(os.path.join(location["out"], "contrasts.csv"), index=False)
+            write_tables_and_plots(location["out"], location["long"], location["seed_means"], location["levels_for_tables"], contrasts,
+                                   location["metrics"], reference or (focal[0] if focal else None), False, plots, location["unit"])
+        if spec.get("trajectories") and len(tables["days"]):
+            paths = trajectories(tables["days"])
+            paths.to_csv(os.path.join(location["out"], "trajectories.csv"), index=False)
+            if plots:
+                trajectory_plots(paths, location["out"])
+            location["trajectories"] = paths
+        with open(os.path.join(location["out"], "summary.md"), "w") as file:
+            file.write("\n".join(lines) + "\n" + summary(location["across_seeds"], location["paired"], location["consistency"], report,
+                                                        pd.DataFrame(), location.get("priene", location["contrasts"])))
+    # the shared metrics' summary, and their PriENE view for each calculation's PriENE
+    if shared is not None:
+        lines = ["# Shared metrics", "",
+                 "Computed and tested once: they are the same in every way of computing the metrics. Every aggregation is tested against "
+                 "every other society (contrasts.csv), so each calculation's PriENE's results are its rows, in priene_<calculation>/.", ""]
+        if aggregations:
+            lines += aggregation_lines(shared["aggregation_contrasts"]) + step3_lines(shared["across_conditions"]) + step4_lines(margin)
+            for name, chosen in chosen_by.items():
+                view_out = os.path.join(shared["out"], f"priene_{name}")
+                own = set(specs[name]["metrics"])
+                shared["view_metrics"] = [m for m in shared["metrics"] if m not in own]
+                _, contrasts = priene_view(shared, chosen, view_out, plots)
+                shared.setdefault("priene_views", {})[name] = contrasts
+                with open(os.path.join(view_out, "summary.md"), "w") as file:
+                    file.write("\n".join([f"# Shared metrics with {name}'s PriENE", "",
+                                          f"PriENE as analysis_{name}/selection.csv chose it: "
+                                          + ", ".join(f"{c} {'/'.join(a)}" for c, a in chosen.items()) + ".", ""]
+                                         + step2_lines(contrasts)) + "\n")
+        else:
+            write_tables_and_plots(shared["out"], shared["long"], shared["seed_means"], shared["levels_for_tables"], shared["contrasts"],
+                                   shared["metrics"], reference or (focal[0] if focal else None), False, plots, shared["unit"])
+        with open(os.path.join(shared["out"], "summary.md"), "w") as file:
+            file.write("\n".join(lines) + "\n" + summary(shared["across_seeds"], shared["paired"], shared["consistency"], report, norms,
+                                                        shared["contrasts"]))
+    # how the results change with the calculation
+    tables["checks"].to_csv(os.path.join(out, "checks.csv"), index=False)
+    comparison, priene_table = None, None
+    if aggregations and chosen_by:
+        priene_table = priene_by_calculation(selections)
+        priene_table.to_csv(os.path.join(out, "priene_by_calculation.csv"), index=False)
+        comparison = compare_calculations(locations, specs, chosen_by)
+        comparison.to_csv(os.path.join(out, "comparison.csv"), index=False)
     with open(os.path.join(out, "summary.md"), "w") as file:
-        if aggregations:
-            file.write(priene_summary(results["selection"], results["aggregation_contrasts"], contrasts, results["across_conditions"], margin))
-        file.write(summary(levels, paired, consistent, report, norms, contrasts))
-    record = provenance(folder, out, arguments)
+        file.write(calculations_summary(specs, locations, comparison, priene_table, tables["checks"], report))
+    record = provenance(folder, out, arguments, [os.path.basename(location["out"]) for location in locations.values()])
     with open(os.path.join(out, "provenance.json"), "w") as file:
         json.dump(record, file, indent=2)
     if record["uncommitted_changes"]:
         log("WARNING: the analysis code has uncommitted changes (recorded in provenance.json): commit them and rerun for the paper")
     log(f"analysis written to {out}")
-    return {"episodes": episodes, "per_seed": described, "across_seeds": levels, "contrasts": contrasts, "paired": paired,
-            "consistency": consistent, "norms": norms, "learning_curves": curves, "report": report, "out": out, **results}
+    return {"out": out, "report": report, "locations": locations, "norms": norms, "learning_curves": curves, "checks": tables["checks"],
+            "comparison": comparison, "priene_by_calculation": priene_table, "tables": tables}
+
+
+# ── how the results change with the way the metrics are computed ─
+
+def priene_by_calculation(selections):
+    """Each calculation's PriENE in each condition (from its selection.csv): the aggregation(s), the tie-break and the seeds it is chosen in"""
+    rows = []
+    for name, table in selections.items():
+        for condition, group in table[table["selected"]].groupby("test_condition", sort=False):
+            rows.append({"calculation": name, "test_condition": condition, "priene": "/".join(group["aggregation"]),
+                         "tie_break": group["tie_break"].iloc[0], "seeds_chosen_in": int(group["seeds_chosen_in"].iloc[0]),
+                         "seeds": int(group["seeds"].iloc[0]), "mean_rank": float(group["mean_rank"].iloc[0])})
+    return pd.DataFrame(rows)
+
+
+VERDICTS = [f"{PRIENE} better", "equivalent", "inconclusive", f"{PRIENE} worse"]
+COMPARED = ["difference", "ci_low_family", "ci_high_family", "p_holm", "p_equivalence_holm", "d_episode", "margin", "better", "conclusion"]
+
+
+def _verdict(conclusion, better, priene):
+    """A contrast's verdict for PriENE (society_a): better or worse (different), equivalent or inconclusive"""
+    if conclusion != "different":
+        return conclusion
+    return f"{PRIENE} better" if better == priene else f"{PRIENE} worse"
+
+
+def compare_calculations(locations, specs, chosen_by):
+    """
+    comparison.csv: for every calculation but the original, each main metric's PriENE verdicts against each other society next to the
+    original's (agent_totals'), in every condition. Two views: chosen (PriENE as the calculation chose it) and original_priene (PriENE
+    held at the original's choice, so only the metrics' definitions differ). metric_changed: the calculation computes the metric
+    differently from the original; priene_changed: it chose a different PriENE. The tests are each location's (contrasts, every
+    aggregation tested), so nothing is tested again
+    """
+    original = environments.ORIGINAL_CALCULATION if environments.ORIGINAL_CALCULATION in chosen_by else next(iter(chosen_by))
+
+    def rows_for(name, metric, chosen):
+        source = metric_sources(specs, name)[metric]
+        if source not in locations:
+            return source, pd.DataFrame()
+        contrasts = locations[source]["contrasts"]
+        marked = mark_priene(contrasts[contrasts["metric"] == metric], chosen)
+        return source, marked[marked["priene"]].drop(columns="priene")
+    tables = []
+    for name in chosen_by:
+        if name == original:
+            continue
+        for metric in MAIN_METRICS:
+            original_source, theirs = rows_for(original, metric, chosen_by[original])
+            if theirs.empty:
+                continue
+            theirs = theirs[["test_condition", "metric", "society_a", "society_b"] + COMPARED].rename(
+                columns={"society_a": "original_priene", **{c: f"original_{c}" for c in COMPARED}})
+            for view, chosen in [("chosen", chosen_by[name]), ("original_priene", chosen_by[original])]:
+                source, ours = rows_for(name, metric, chosen)
+                if ours.empty:
+                    continue
+                merged = ours[["test_condition", "metric", "society_a", "society_b"] + COMPARED].rename(columns={"society_a": "priene"}).merge(
+                    theirs, on=["test_condition", "metric", "society_b"])
+                merged.insert(0, "view", view)
+                merged.insert(0, "calculation", name)
+                merged["source"], merged["original_source"] = source, original_source
+                tables.append(merged)
+    if not tables:
+        return pd.DataFrame()
+    table = pd.concat(tables, ignore_index=True)
+    table["metric_changed"] = table["source"] != table["original_source"]
+    table["priene_changed"] = table["priene"] != table["original_priene"]
+    table["verdict"] = [_verdict(c, b, p) for c, b, p in zip(table["conclusion"], table["better"], table["priene"])]
+    table["original_verdict"] = [_verdict(c, b, p) for c, b, p in zip(table["original_conclusion"], table["original_better"],
+                                                                        table["original_priene"])]
+    sign = np.where(table["metric"].isin(LOWER_IS_BETTER), -1, 1)
+    table["direction"] = np.sign(table["difference"] * sign)
+    table["original_direction"] = np.sign(table["original_difference"] * sign)
+    table["same_verdict"] = table["verdict"] == table["original_verdict"]
+    table["same_direction"] = table["direction"] == table["original_direction"]
+    table["same_significance"] = (table["p_holm"] < 0.05) == (table["original_p_holm"] < 0.05)
+    return table
+
+
+def _crosstab(table):
+    """Verdicts (rows) against the original's (columns), with totals"""
+    tab = pd.crosstab(pd.Categorical(table["verdict"], VERDICTS), pd.Categorical(table["original_verdict"], VERDICTS), dropna=False)
+    tab.index.name, tab.columns.name = "this \\ original", None
+    tab["total"] = tab.sum(axis=1)
+    tab.loc["total"] = tab.sum(axis=0)
+    return tab
+
+
+def calculations_summary(specs, locations, comparison, priene_table, checks, report):
+    """The analysis folder's summary.md: where each calculation's results are, the checks, PriENE in each calculation, and how its
+    verdicts change from the original's: cross-tabs, a plain-language summary and every disagreement"""
+    original = environments.ORIGINAL_CALCULATION
+    lines = ["# Ways of computing the metrics: how the results change", ""]
+    if len(specs) > 1:
+        lines += [f"> **Warning.** {original} is the analysis planned before the results were seen. The other calculations were added "
+                  "after them (docs/data_analysis.md, *Deviations*): they are a sensitivity analysis. Claims come from "
+                  f"{original}; the others show whether they hold when the metrics are computed another way. They add "
+                  f"{sum(len(s['metrics']) for n, s in specs.items() if n != original)} metrics, so more results will be significant by "
+                  "chance: base a claim on a pattern that holds across the calculations, not on one of them.", ""]
+    lines += ["## Where everything is", ""]
+    if SHARED in locations:
+        lines.append(f"- `analysis_shared/`: {', '.join(locations[SHARED]['metrics'])}, the same in every calculation: computed and "
+                     "tested once (every aggregation against every other society), with each calculation's PriENE's rows, tables and "
+                     "box plots in `priene_<calculation>/`; the norms and learning curves.")
+    for name, spec in specs.items():
+        if name in locations:
+            lines.append(f"- `analysis_{name}/`: {spec['description']}. Its own metrics: {', '.join(spec['metrics'])}; PriENE chosen in "
+                         "its `selection.csv`" + (" (the per-day curves, `trajectories/`)" if spec.get("trajectories") else "") + ".")
+    lines += ["- `analysis_legacy/`: the earlier paper's procedure, on the original metrics (`python -m src.data_analysis.legacy_analysis`).",
+              "- Here: `priene_by_calculation.csv`, `comparison.csv` (every calculation's PriENE verdicts next to the original's), "
+              "`checks.csv`.", ""]
+    if report["incomplete"] or report["missing"]:
+        lines += ["## Runs not included", ""] + [f"- missing: {r}" for r in report["missing"]] + [f"- {r}" for r in report["incomplete"]] + [""]
+    if len(checks) and len(checks.columns) > 5:
+        worst = checks.drop(columns=["society", "training_seed", "test_condition", "run"]).max().rename_axis("check")
+        lines += ["## Checks (assertions: the analysis stops if one fails)", "",
+                  f"In all {len(checks)} runs, every episode and agent, the calculations reproduce the original metrics where they should "
+                  "(environment's check_calculations). Largest absolute differences over all runs:", "",
+                  markdown_table(worst.rename("largest difference").to_frame()), ""]
+    if priene_table is None or comparison is None or comparison.empty:
+        return "\n".join(lines) + "\n"
+    wide = priene_table.assign(cell=[f"{p} ({s}/{n})" for p, s, n in zip(priene_table["priene"], priene_table["seeds_chosen_in"],
+                                                                         priene_table["seeds"])])
+    wide = wide.pivot(index="test_condition", columns="calculation", values="cell").reindex(columns=[n for n in specs if n in set(wide["calculation"])])
+    lines += ["## PriENE in each calculation", "",
+              "Step 1's choice from each calculation's selection metrics (its own and the ones it takes from elsewhere); in brackets, in how "
+              "many seeds taken alone the same rule chooses it.", "", markdown_table(wide.rename_axis(columns=None)), ""]
+    chosen = comparison[comparison["view"] == "chosen"]
+    fixed = comparison[comparison["view"] == "original_priene"]
+    per_condition = lambda t: t[t["test_condition"] != ALL_CONDITIONS]
+    agree = lambda t: f"{int(t['same_verdict'].sum())} of {len(t)} ({100 * t['same_verdict'].mean():.0f}%)" if len(t) else "none"
+    lines += ["## In plain language", ""]
+    for name in [n for n in specs if n != original and n in set(comparison["calculation"])]:
+        mine, held = chosen[chosen["calculation"] == name], fixed[fixed["calculation"] == name]
+        changed, held_changed = mine[mine["metric_changed"]], held[held["metric_changed"]]
+        priene_moves = priene_table[(priene_table["calculation"] == name)].merge(
+            priene_table[priene_table["calculation"] == original], on="test_condition", suffixes=("", "_original"))
+        moved = priene_moves[priene_moves["priene"] != priene_moves["priene_original"]]
+        main_different = held_changed[held_changed["original_conclusion"] == "different"]
+        kept = main_different[main_different["same_verdict"]]
+        new = held_changed[(held_changed["conclusion"] == "different") & (held_changed["original_conclusion"] != "different")]
+        opposite = held_changed[(held_changed["p_holm"] < 0.05) & (held_changed["original_p_holm"] < 0.05) & ~held_changed["same_direction"]]
+        lines.append(f"- **{name}**: PriENE differs from {original}'s in {len(moved)} of {len(priene_moves)} condition sets"
+                     + (" (" + ", ".join(f"{r.test_condition}: {r.priene} not {r.priene_original}" for r in moved.itertuples()) + ")"
+                        if len(moved) else "") + ". "
+                     f"On the metrics it computes differently, with PriENE as each chose it, {agree(changed)} verdicts are the same as "
+                     f"{original}'s; with PriENE held at {original}'s, {agree(held_changed)}. Of the {len(main_different)} "
+                     f"comparisons {original} finds different, {len(kept)} are different in the same direction here; {len(new)} are "
+                     f"different here but not there; {len(opposite)} are significant in opposite directions"
+                     + (": " + "; ".join(f"{r.test_condition} {r.metric} ({r.priene} vs {r.society_b}: d {r.d_episode:+.2f}, {original} "
+                                         f"d {r.original_d_episode:+.2f})" for r in opposite.itertuples()) if len(opposite) else "") + ".")
+    lines += ["- A disagreement is expected where a calculation measures something the original doesn't (e.g. step_mean leaves out how "
+              "long agents live, which the original totals include). Look for patterns across the calculations, not single cells.", ""]
+    for title, view in [("PriENE as each calculation chose it", chosen), (f"PriENE held at {original}'s choice", fixed)]:
+        lines += [f"## Verdicts against {original}'s: {title}", "",
+                  f"Rows: the calculation's verdict for PriENE; columns: {original}'s, on the same metric, condition and comparator. "
+                  "Only the metrics the calculation computes differently.", ""]
+        changed = view[view["metric_changed"]]
+        for part_title, part in [("over the 8 conditions", per_condition(changed)), ("all conditions together", changed[changed["test_condition"] == ALL_CONDITIONS])]:
+            lines += [f"### Every calculation, {part_title}", "", markdown_table(_crosstab(part)), ""]
+        for name, group in per_condition(changed).groupby("calculation", sort=False):
+            lines += [f"### {name}, over the 8 conditions", "", markdown_table(_crosstab(group)), ""]
+        if view is chosen:
+            for society, group in per_condition(changed).groupby("society_b"):
+                lines += [f"### Every calculation against {society}, over the 8 conditions", "", markdown_table(_crosstab(group)), ""]
+            moved = view[~view["metric_changed"] & view["priene_changed"]]
+            if len(moved):
+                lines += ["### Metrics computed as in the original, where the calculation chose a different PriENE", "",
+                          markdown_table(_crosstab(moved)), ""]
+    disagree = chosen[(chosen["metric_changed"] | chosen["priene_changed"]) & (~chosen["same_direction"] | ~chosen["same_significance"])]
+    lines += _disagreement_lines(disagree, f"Every disagreement with {original}, PriENE as each calculation chose it",
+                                 "in direction or significance, on a metric the calculation computes differently or where it chose a "
+                                 "different PriENE")
+    held = fixed[fixed["metric_changed"] & (~fixed["same_direction"] | ~fixed["same_significance"])
+                 & ((fixed["p_holm"] < 0.05) | (fixed["original_p_holm"] < 0.05))]
+    lines += _disagreement_lines(held, f"Disagreements with {original}, PriENE held at {original}'s choice",
+                                 "in direction or significance where either is significant (the rest are in comparison.csv)")
+    return "\n".join(lines) + "\n"
+
+
+def _disagreement_lines(disagree, title, what):
+    """Markdown: a table of the comparisons that disagree, those where either is significant first"""
+    lines = [f"## {title}", ""]
+    if disagree.empty:
+        return lines + ["None.", ""]
+    disagree = disagree.assign(either=(disagree["p_holm"] < 0.05) | (disagree["original_p_holm"] < 0.05))
+    disagree = disagree.assign(kind=np.where(~disagree["same_significance"] & ~disagree["same_direction"], "significance and direction",
+                                             np.where(~disagree["same_significance"], "significance",
+                                                      np.where(disagree["either"], "direction, both significant", "direction, neither significant"))))
+    counts = disagree["kind"].value_counts()
+    disagree = disagree.sort_values(["either", "calculation", "test_condition", "metric", "society_b"], ascending=[False, True, True, True, True])
+    cell = lambda prefix: [f"{p}: {d:+.3g} (d {e:+.2f}, p_holm {q:.3g}) {v}" for p, d, e, q, v in
+                           zip(disagree[f"{prefix}priene"], disagree[f"{prefix}difference"], disagree[f"{prefix}d_episode"],
+                               disagree[f"{prefix}p_holm"], disagree["original_verdict" if prefix else "verdict"])]
+    shown = disagree.assign(vs=disagree["society_b"], this=cell(""), original=cell("original_"))
+    lines += [f"{len(disagree)} comparisons, {what}: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + ". PriENE minus the other "
+              "society, in the metric's units.", "",
+              markdown_table(shown[["calculation", "test_condition", "metric", "vs", "kind", "this", "original"]], index=False), ""]
+    return lines
+
+
+# ── the trajectories (D) ────────────────────────────────────────
+
+def trajectories(days):
+    """
+    The per-day step metrics across runs: per society, condition, variable, metric and day, the mean and sd across runs of each run's
+    value (its mean over the episodes still running that day), with how many runs have the day, the fewest and the total episodes behind
+    it, and the living agents behind it. drawn: every run of the society has at least MIN_TRAJECTORY_EPISODES episodes that day
+    """
+    keys = ["test_condition", "society", "variable", "metric", "day"]
+    table = days.groupby(keys).agg(mean=("value", "mean"), sd=("value", "std"), runs=("value", "size"), episodes_min=("episodes", "min"),
+                                   episodes_total=("episodes", "sum"), living_agents_total=("living_agents", "sum")).reset_index()
+    table["living_agents_per_episode"] = table["living_agents_total"] / table["episodes_total"]
+    runs_of = days.groupby(["test_condition", "society"])["run"].nunique().rename("society_runs").reset_index()
+    table = table.merge(runs_of, on=["test_condition", "society"])
+    table["drawn"] = (table["runs"] == table["society_runs"]) & (table["episodes_min"] >= MIN_TRAJECTORY_EPISODES)
+    return table
+
+
+def trajectory_plots(table, out):
+    """trajectories/<condition>_<variable>.png: a panel per metric of the variable, a line per society (mean across runs, on the days
+    drawn) and a band of +/- 1 sd across runs"""
+    plt = _pyplot()
+    from matplotlib.lines import Line2D
+    os.makedirs(os.path.join(out, "trajectories"), exist_ok=True)
+    societies = ordered_societies(table["society"].unique())
+    principles = [s for s in societies if s in SOCIETY_ORDER[:4]]
+    others = [s for s in societies if s not in principles]
+    style = {**{s: (TRAJECTORY_HUES[i % 4], "-") for i, s in enumerate(principles)},
+             **{s: (TRAJECTORY_HUES[i % 4], "--") for i, s in enumerate(others)}}
+    labels = environments.TRAJECTORY_LABELS
+    for (condition, variable), data in table.groupby(["test_condition", "variable"]):
+        metrics = list(dict.fromkeys(data["metric"]))
+        figure, grid = plt.subplots(2, -(-len(metrics) // 2), figsize=(12, 7.5), sharex=True, squeeze=False)
+        for axes, metric in zip(grid.flat, metrics):
+            panel = data[data["metric"] == metric]
+            for society in societies:
+                rows = panel[panel["society"] == society].sort_values("day")
+                #days not drawn are gaps in the line, not joined across
+                mean = rows["mean"].where(rows["drawn"])
+                sd = rows["sd"].fillna(0).where(rows["drawn"])
+                colour, line = style[society]
+                axes.plot(rows["day"], mean, color=colour, linestyle=line, linewidth=1.6)
+                axes.fill_between(rows["day"], mean - sd, mean + sd, color=colour, alpha=0.10, linewidth=0)
+            title = metric[:-len(variable) - 1].replace("_", " ")
+            axes.set_title(title + (" (lower is better)" if metric in LOWER_IS_BETTER else ""), fontsize=10)
+            axes.grid(color="#e6e6e6", linewidth=0.6)
+            axes.set_axisbelow(True)
+            for side in ["top", "right"]:
+                axes.spines[side].set_visible(False)
+            axes.tick_params(labelsize=8)
+        for axes in grid[-1]:
+            axes.set_xlabel("day of the episode", fontsize=9)
+        for axes in grid[:, 0]:
+            axes.set_ylabel(labels.get(variable, variable), fontsize=9)
+        handles = [Line2D([], [], color=style[s][0], linestyle=style[s][1], linewidth=1.8, label=s) for s in societies]
+        figure.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.86, 0.92), fontsize=8, frameon=False,
+                      title="solid: not aggregations\ndashed: aggregations", title_fontsize=8, alignment="left")
+        figure.suptitle(f"{condition}: {labels.get(variable, variable)} per step over the living agents (description, not tested)", fontsize=11)
+        figure.text(0.01, 0.012, "Mean across runs of each run's mean over the episodes still running; band +/- 1 sd across runs. Only "
+                                 "living agents count, so late days describe the survivors.\nDays with fewer than "
+                                 f"{MIN_TRAJECTORY_EPISODES} episodes in any run are not drawn; the episodes and living agents behind each "
+                                 "value are in trajectories.csv.", fontsize=7.5, color="#555555")
+        figure.tight_layout(rect=(0, 0.045, 0.86, 0.96))
+        figure.savefig(os.path.join(out, "trajectories", f"{condition}_{variable}.png"), dpi=110)
+        plt.close(figure)
 
 
 def main():
@@ -1403,10 +1977,14 @@ def main():
     parser.add_argument("--no-mixed-model", action="store_true", help="(The default now; kept so earlier commands still run)")
     parser.add_argument("--mixed-model-all", action="store_true",
                         help="With --mixed-model, fit every metric, not only the main ones (M1-M5 and emerged norms)")
+    parser.add_argument("--calculations", nargs="+", default=None,
+                        help=f"The ways of computing the metrics to analyse (default every one: {', '.join(calculation_specs())}); "
+                             "the original, and each one's base, are always included")
+    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="Processes reading the test runs' reports")
     args = parser.parse_args()
     analyse(args.experiment, args.out, args.max_model_episodes, args.bootstrap, not args.no_plots, args.mixed_model and not args.no_mixed_model,
             mixed_all_metrics=args.mixed_model_all, focal=args.focal, reference=args.reference, aggregations=args.aggregations,
-            margin=args.equivalence_margin, selection_metrics=args.selection_metrics)
+            margin=args.equivalence_margin, selection_metrics=args.selection_metrics, calculations=args.calculations, workers=args.workers)
 
 if __name__ == "__main__":
     main()

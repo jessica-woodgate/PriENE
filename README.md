@@ -267,14 +267,18 @@ The paper's final experiment (`configs/experiments/harvest_final.yaml`) is froze
 - 8 societies, each trained in basic with seeds 1–5;
 - tested in basic, colours, capabilities and allotment, with seasons off and on, at test seed 4000.
 
-The analysis writes into the experiment's `analysis/` folder. It covers:
+The analysis writes into the experiment's `analysis/` folder, once per way of computing the metrics (`docs/data_analysis.md`, *Other
+ways of computing the metrics*): `analysis_shared/` holds the metrics every way shares, `analysis_<calculation>/` each way's own
+(`analysis_agent_totals/` is the original), and `analysis_legacy/` the earlier paper's procedure
+(`python -m src.data_analysis.legacy_analysis <experiment file>`). It covers:
 - per-seed and across-seed summaries;
 - mixed models;
 - paired tests;
 - consistency across seeds;
 - norms;
 - learning curves;
-- plots and the paper's tables.
+- plots and the paper's tables;
+- with `--aggregations`, PriENE chosen in each way of computing the metrics, and how the verdicts change (`analysis/summary.md`).
 
 ## Testing
 

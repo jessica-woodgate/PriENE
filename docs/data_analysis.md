@@ -219,8 +219,28 @@ several reasonable orders. These analyses compute the same kinds of metric in ot
 it. They were added after the results had been seen (see *Deviations*). **They don't replace the main analysis**: claims come from
 steps 1–4, and these show whether those claims hold when the metrics are defined another way.
 
-`python -m src.data_analysis.alt_metrics configs/experiments/harvest_final.yaml` reads the same agent reports and writes to
-`analysis_alt_metrics/`, never to `analysis/`.
+The one command above runs every calculation (`--calculations` names some; the original and each one's base always run). Each
+calculation keeps the 14 metric names and recomputes only the metrics it defines differently; the rest it takes unchanged from its
+base or from the shared metrics. Each result lives in one place, under `analysis/`:
+
+| Folder | What it holds |
+|---|---|
+| `analysis_shared/` | The metrics no calculation changes: M1, M2 and M4 of days alive, M5 robustness, emerged norms, cooperative proportion. Computed and tested once (every aggregation against every other society), with the norms and learning curves. `priene_<calculation>/` picks out each calculation's PriENE's rows from those same tests, with its tables and box plots. |
+| `analysis_agent_totals/` | The original metrics (step 0): M1–M4 of days left and berries. Its `selection.csv` is the planned step 1. |
+| `analysis_step_mean/`, `analysis_step_total/` | A, average and total over steps; `step_mean` also has D's curves (`trajectories/`). |
+| `analysis_agent_mean/` | B's averages. |
+| `analysis_agent_p10/`, `analysis_agent_mean_p10/` | C on the original totals, and on B's averages: only their M2s. |
+| `analysis_legacy/` | The earlier paper's procedure (*Comparison with the earlier paper's procedure*). |
+| `summary.md`, `priene_by_calculation.csv`, `comparison.csv`, `checks.csv` | How PriENE and its verdicts change with the calculation, and the checks. |
+
+| Calculation | Its own metrics | The rest from |
+|---|---|---|
+| `agent_totals` (original) | M1–M4 of days left and berries | shared |
+| `step_mean` (A) | M1–M4 of days left and berries so far, per step, averaged over steps | shared |
+| `step_total` (A) | the same, totalled over steps | shared |
+| `agent_mean` (B) | M1–M4 of each agent's average days left and berries so far | shared |
+| `agent_p10` (C) | M2 of days left, days alive and berries: the 10th percentile | `agent_totals`, then shared |
+| `agent_mean_p10` (C) | M2 of B's average days left and berries so far: the 10th percentile | `agent_mean`, then shared |
 
 ### Per-step variables
 
@@ -268,21 +288,36 @@ are pooled, and the run's value is the 10th percentile: the outcome of the agent
 worst agent in each episode. It is computed for `days_left`, `days_alive` and `berries` (the main analysis's per-agent values) and for
 B's two averages. Higher is better.
 
-This gives one number per run directly, with no average over episodes. Its d (`d_agent`) and equivalence margin use the within-run sd
-of the agent-episode values, pooled over runs, in place of the sd of episode values.
+In more detail. A run has 500 episodes of 4 agents, so 2,000 agent-episodes, each with one value (e.g. the days left it had in
+total). Sort the 2,000 values; the 10th percentile is the value 10% of the way up (linear interpolation, `numpy.percentile`): about
+200 agent-episodes did worse and 1,800 better. The main M2 instead takes the minimum of each episode's 4 agents and averages those
+500 minima; one agent having a bad episode moves it, whatever the other three did. The 10th percentile asks how the run's worst-off
+tenth of agents fared, wherever they were. It is computed twice:
+- `agent_p10`: on the original per-agent totals (days left, days alive, berries), so it replaces the original M2s of those three;
+- `agent_mean_p10`: on B's per-agent averages (average days left, average berries so far), so it replaces `agent_mean`'s two M2s.
 
-### Testing A, B and C
+This gives one number per run directly, with no average over episodes (`per_seed.csv`'s mean column holds it; `agent_episodes`
+counts the values). Its d and equivalence margin use the within-run sd of single agent-episode values in place of the sd of episode
+values, so `d_episode` there is a d over agent-episodes.
 
-Each new metric goes through steps 2 and 4 unchanged: the main test on the 40 run means with seed as a block, Holm over the 16
-comparisons, and the equivalence test with a margin of ±0.2 sds. PriENE is held at step 1's choice, so differences come from the
-metric definitions only. (Step 1 is not re-run on the new metrics.) Step 3 is run for A and B as well.
+### Testing A, B and C: the whole analysis per calculation
 
-`summary.md` cross-tabulates each new metric's verdicts against the matching main metric's (for example, A's average-over-steps M1
-of days left against the main M1 of days left), condition by condition and over all conditions, and lists every case where they
-disagree in direction or significance.
+Each calculation goes through **every step**, as the original does:
+- **Step 1**: PriENE is chosen again, on the calculation's 12 selection metrics (its own, and the others from its base or the shared
+  metrics), in each condition and over all conditions (`analysis_<calculation>/selection.csv`). So a calculation can choose a
+  different PriENE.
+- **Steps 2–4**: every aggregation is tested against every other society, on the calculation's own metrics only. These tests don't
+  depend on which aggregation is PriENE, so the shared metrics are tested once (`analysis_shared/`); each calculation's PriENE's
+  rows are picked out of them (`analysis_shared/priene_<calculation>/`). Nothing is tested twice.
+- The sensitivity checks, tables and box plots, likewise.
 
-These add 29 metrics (A: 16, B: 8 new averages, C: 5) to the 14 main ones, so more results will be significant by chance. Base any
-claim on a pattern that holds across the definitions, not on a single new metric.
+`analysis/summary.md` and `comparison.csv` set each calculation's PriENE verdicts against the original's, on the same metric,
+condition and comparator, in two views: PriENE as each calculation chose it, and PriENE held at the original's choice (so only
+the metric's definition differs). They cross-tabulate the verdicts, list every disagreement in direction or significance, and say in
+plain language how much changes.
+
+The other calculations add 29 metrics (A: 16, B: 8 averages, C: 5) to the 14 original ones, so more results will be significant by
+chance. Base any claim on a pattern that holds across the calculations, not on one of them.
 
 ### D. Per-step metrics over the episode (description, not tested)
 
@@ -301,8 +336,9 @@ This shows how the conclusions change from the earlier paper's statistics (Woodg
 **It is not used for inference.** The earlier procedure treats every test episode as an independent replicate, which with 5 trained
 runs per society finds differences that aren't there (see *The one idea everything rests on*).
 
-`python -m src.data_analysis.legacy_analysis configs/experiments/harvest_final.yaml` reads this analysis's outputs (`episodes.csv`,
-`per_seed.csv`, `selection.csv`, `priene_contrasts.csv`) and writes to `analysis_legacy/`, never to `analysis/`. It uses the
+`python -m src.data_analysis.legacy_analysis configs/experiments/harvest_final.yaml` reads this analysis's outputs on the original
+metrics (`analysis_shared/` and `analysis_agent_totals/`: `episodes.csv`, `per_seed.csv`, `selection.csv`, PriENE's contrasts) and
+writes to `analysis/analysis_legacy/`, never into the analysis's results. It uses the
 earlier paper's own code (`SocietyAnalysis._perform_anova` and `_cohens_d` in `src/data_analysis/society_analysis.py`):
 
 - Per condition (and all_conditions) and metric, a one-way ANOVA across societies on the episode values. A pair is significant
@@ -348,8 +384,10 @@ plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often
   cells are grey (=); inconclusive cells are outlined and marked `?`. Several metrics (e.g. M2 minimum berries and days alive) are
   inconclusive in every condition: no pair differs, and with 5 seeds the intervals are too wide to show equivalence.
 - The descriptive results (step 0), as description only.
-- The other metric definitions (*Other ways of computing the metrics*): A, B and C's tables and their cross-tabulation
-  against the main metrics, as a sensitivity analysis; D's curves (`analysis_alt_metrics/trajectories/<condition>_<variable>.png`,
+- Every result above is per calculation: the original's in `analysis/analysis_agent_totals/` and, for the metrics they share,
+  `analysis/analysis_shared/priene_agent_totals/`.
+- The other metric definitions (*Other ways of computing the metrics*): each one's PriENE and results, and their cross-tabulation
+  against the original's, as a sensitivity analysis; D's curves (`analysis/analysis_step_mean/trajectories/<condition>_<variable>.png`,
   one panel per metric, one line per society, with a band of ± 1 sd across runs), as description only.
 
 ## Reproduce
@@ -381,3 +419,8 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
   were chosen after the results had been seen, to check whether the conclusions depend on the order in which the metrics are
   computed: per step (A), from each agent's episode average (B), as the 10th percentile of a run's agents (C), and as curves over the
   episode (D, description only). Dead agents are left out of the per-step metrics. They change nothing in steps 0–4 or their outputs.
+- **10 Dec 2026: the whole analysis runs on each way of computing the metrics, and `analysis/` was reorganised.** Steps 1–4 (PriENE
+  chosen again included) run on every calculation, not steps 2–4 with PriENE held fixed. The original analysis's results moved from
+  `analysis/` into `analysis/analysis_agent_totals/` (days left and berries) and `analysis/analysis_shared/` (the metrics every
+  calculation shares, with `priene_agent_totals/` for the original PriENE's rows); the earlier paper's comparison moved from
+  `analysis_legacy/` to `analysis/analysis_legacy/`. The original's numbers are unchanged: the same tests, the same values.
