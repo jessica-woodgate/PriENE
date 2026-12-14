@@ -221,7 +221,7 @@ def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(exp
                       "consistency.csv", "summary.md"]
     for name in (every_location + ["norms.csv", "learning_curves.csv", "learning_curves_basic_4agents_10days.png",
                                    f"boxplots/{CONDITION}_M5_robustness.png", f"table_{CONDITION}_days_alive.tex",
-                                   f"table_{CONDITION}_robustness_norms.tex"]):
+                                   f"table_{CONDITION}_robustness.tex"]):
         assert os.path.exists(os.path.join(shared, name)), name
     for name in every_location + [f"boxplots/{CONDITION}_{BERRIES}.png", f"table_{CONDITION}_berries.tex", f"table_{CONDITION}_days_left.tex"]:
         assert os.path.exists(os.path.join(totals, name)), name
@@ -242,8 +242,10 @@ def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(exp
 
 
 def test_the_main_metrics_are_each_environments_own(tmp_path):
-    #harvest's (the paper's M1-M5 of each variable, and the norms) come from its analysis module, not the shared analysis
-    assert msa.MAIN_METRICS == METRICS + ["emerged_norms", "cooperative_proportion"]
+    #harvest's (the paper's M1-M5 of each variable) come from its analysis module, not the shared analysis; no norm metric is a main or
+    #selection metric: norms are described, not tested (docs/norms_analysis.md, Step 5)
+    assert msa.MAIN_METRICS == METRICS
+    assert set(msa.NORM_METRICS) <= set(msa.DESCRIPTIVE_METRICS) and not set(msa.NORM_METRICS) & set(msa.SELECTION_METRICS)
     assert len(METRICS) == 12 and "M3_maximum_days_alive" not in METRICS and METRICS[-1] == "M5_robustness"
     assert msa.LOWER_IS_BETTER == {"M1_inequality_days_left", "M1_inequality_days_alive", "M1_inequality_berries"}
     assert msa.SELECTION_METRICS == METRICS
@@ -329,17 +331,18 @@ def test_the_box_plots_order_the_societies_non_aggregations_first():
                                                              "majoritarian", "veto"]
 
 
-def test_runs_missing_a_metric_are_reported_not_silently_left_out_of_step_3(aggregation_experiment):
-    """A run with no emerged norms has no cooperative proportion, so step 3 can't test it: it says so"""
+def test_step_3_tests_the_main_metrics_and_no_norm_metric(aggregation_experiment):
+    """The norms are described, not tested: step 3 has the main metrics' effects and no norm metric's. A run with no emerged norms
+    (veto, seed 1, in the second condition) has no cooperative proportion, which per_seed.csv leaves out rather than counting as 0"""
     _, results = aggregation_experiment
     anova = original(results, "across_conditions")
     berries = anova[anova["metric"] == BERRIES]
     assert set(berries["effect"]) == {"society", "condition", "society:condition", "aggregation:condition"}
-    cooperative = anova[anova["metric"] == "cooperative_proportion"]
-    assert list(cooperative["effect"]) == ["not tested"] and "missing" in cooperative["note"].iloc[0]
-    #the norms are shared metrics: step 3 says so in the shared folder's summary
-    with open(os.path.join(results["out"], "analysis_shared", "summary.md")) as file:
-        assert "cooperative_proportion: not tested: 1 run means missing" in file.read()
+    assert not set(anova["metric"]) & set(msa.NORM_METRICS)
+    shared = results["locations"][msa.SHARED]["per_seed"]
+    proportion = shared[(shared["metric"] == "cooperative_proportion") & (shared["test_condition"] == CONDITIONS[1])
+                        & (shared["society"] == "veto")]
+    assert sorted(proportion["training_seed"]) == [2, 3, 4, 5] and set(proportion["mean"]) == {0.5}
 
 
 def test_the_paired_tests_use_the_main_tests_pairs(aggregation_experiment):

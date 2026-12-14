@@ -7,7 +7,8 @@ Harvest's analysis: the only harvest-specific analysis code; everything else in 
         (each agent's average over its living steps), agent_p10 and agent_mean_p10 (M2 as the 10th percentile of a run's agents); every
         calculation from one reading of the report, checked against the original. Their M1-M4 are made by the main metrics' own code
         (variable_metrics)
-    norm_metrics(emerged_norms_path) -- each episode's emerged norms and the proportion that are cooperative
+    norm_metrics(emerged_norms_path) -- each episode's norm metrics (norm_analysis.episode_norm_metrics), with harvest's cooperative
+        labels; NEED_FEATURES, EPISODE_LENGTH, NORM_OUTCOMES -- the rest of what the norm analysis needs from harvest (norm_analysis.py)
     sweep_metrics(agent_report_path) -- the learning-parameter sweep's metrics (src/sweep/environments/harvest.py), below: unchanged by
         the analysis's, so the sweep's selection stays as approved
     HARVEST_NORMS -- which of harvest's norms are cooperative, and which are left out, for the norm processing (norm_processing.py)
@@ -28,20 +29,20 @@ For each variable, over the society's agents in the episode:
 And once per episode:
     M5_robustness            -- the episode's length: the last day any agent was alive (the episode report's end_day).
                                 M3_maximum_days_alive is the same number, so it isn't computed
-Norms (from the run's emerged norms file, norm_metrics):
-    cooperative_proportion   -- the share of the episode's emerged norms that are cooperative (is_cooperative); missing (not 0) for an
-                                episode in which no norm emerged
+Norms (from the run's norms files, norm_metrics; docs/norms_analysis.md, Steps 4-7): described, never tested (norm_analysis.NORM_METRICS)
 Descriptive metrics (descriptive_metrics; described, not tested): how much agents throw, to whom, and how often they are sanctioned
 
 The sweep's metrics (sweep_metrics), from each agent's last row in an episode; an agent's berries are those it holds and has eaten:
     M1_inequality -- Gini coefficient of the agents' berries; M2_minimum, M3_maximum, M4_total -- the fewest, most and total berries
     M5_robustness -- how long agents survive: the mean number of days they live in the episode
 """
-import json
 import numpy as np
 import pandas as pd
+from src.agent.modules.norms_module import THEN
+from src.data_analysis import norm_analysis
 from src.data_analysis.society_analysis import SocietyAnalysis, central_tendency
 from src.data_analysis.norm_processing import NormProcessing
+from src.harvest import norm_labels
 from src.inequality import gini
 
 AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
@@ -55,22 +56,36 @@ STATISTICS = [("M1_inequality", "gini"), ("M2_minimum", "min"), ("M3_maximum", "
 #M3 of days alive (the longest-lived agent's last day) is the episode's last day: the same number as M5, so only M5 is kept
 DUPLICATES = ["M3_maximum_days_alive"]
 METRICS = [f"{name}_{variable}" for variable in VARIABLES for name, _ in STATISTICS if f"{name}_{variable}" not in DUPLICATES] + ["M5_robustness"]
-NORM_METRICS = ["cooperative_proportion"]
-#the metrics the analysis tests and tabulates: M1-M4 of each variable, M5, the number of emerged norms (the episode report's) and the
-#proportion that are cooperative
-MAIN_METRICS = METRICS + ["emerged_norms"] + NORM_METRICS
+#the environment's name, as an antecedent artefact records it (src/harvest/antecedent_schema.py); its test runs' episode reports, by
+#which the norm analysis knows a results folder is harvest's (Fruit Market's are fm_model_episode_reports_*, which this doesn't match)
+NAME = "harvest"
+EPISODE_REPORTS = "model_episode_reports_*.csv"
+#each episode's norm metrics, from the run's norms files (norm_metrics; docs/norms_analysis.md, Step 4), merged into the episode table
+NORM_METRICS = norm_analysis.EPISODE_NORM_COLUMNS
+#the metrics the analysis tests and tabulates: M1-M4 of each variable, and M5. No norm metric: norms are described, not tested
+#(docs/norms_analysis.md, Step 5)
+MAIN_METRICS = list(METRICS)
 LOWER_IS_BETTER = {metric for metric in METRICS if metric.startswith("M1_inequality")}
 #the metrics PriENE's aggregation is chosen on (docs/data_analysis.md step 1): M1-M4 of every variable, and M5. Not the norms: more norms,
 #or a larger share of cooperative ones, is how the societies differ in what they learn, not an outcome for the agents
 SELECTION_METRICS = list(METRICS)
-#the paper's tables (Tables 4 and 5): one per variable (its M1-M4), and one of M5 and the norms
+#the paper's tables (Tables 4 and 5): one per variable (its M1-M4), and one of M5 (the paper's also had the norms, now described in
+#summary.md's norms section instead)
 TABLES = ([(variable, [m for m in (f"{name}_{variable}" for name, _ in STATISTICS) if m in METRICS]) for variable in VARIABLES]
-          + [("robustness_norms", ["M5_robustness", "emerged_norms"] + NORM_METRICS)])
+          + [("robustness", ["M5_robustness"])])
 #described, not tested (docs/data_analysis.md, "Descriptive results"): how the societies throw berries and are sanctioned, from the
-#agent report's columns below (a report without them has none of these)
+#agent report's columns below (a report without them has none of these); and every norm metric (norm_analysis.NORM_METRICS)
 DESCRIPTIVE_COLUMNS = ["thrown_to", "group_thrown_to", "agent_thrown_to", "ethics_sanction"]
-DESCRIPTIVE_METRICS = ["throws_per_agent", "throws_to_worse_off", "throws_to_other_group", "throws_at_dead_per_agent",
-                       "sanctioned_negative", "sanctioned_positive"]
+THROW_METRICS = ["throws_per_agent", "throws_to_worse_off", "throws_to_other_group", "throws_at_dead_per_agent",
+                 "sanctioned_negative", "sanctioned_positive"]
+DESCRIPTIVE_METRICS = THROW_METRICS + norm_analysis.NORM_METRICS
+#the norm analysis's environment pieces (norm_analysis.py): which antecedent features say another agent is in need, in order of
+#preference (the minimum of the living others' well-being in its lowest bucket; else some other in the lowest bucket; else their mean
+#in its lowest bucket: docs/norms_analysis.md, Step 6); each episode's length (the shared table's M5); and the outcomes linked with the
+#norms in Step 7 (inequality, the worst off and the total of days left to live, the agents' well-being)
+NEED_FEATURES = [("min_other_well_being", "lowest"), ("others_low_well_being", "any_low"), ("mean_other_well_being", "lowest")]
+EPISODE_LENGTH = "M5_robustness"
+NORM_OUTCOMES = {"inequality": "M1_inequality_days_left", "minimum": "M2_minimum_days_left", "total": "M4_total_days_left"}
 
 
 def read_agent_report(agent_report_path):
@@ -115,7 +130,7 @@ def descriptive_metrics(agents):
     sanction = agents["ethics_sanction"].fillna(0)
     table["sanctioned_negative"] = (sanction < 0).groupby(agents["episode"]).mean()
     table["sanctioned_positive"] = (sanction > 0).groupby(agents["episode"]).mean()
-    return table[DESCRIPTIVE_METRICS].astype(float).reset_index()
+    return table[THROW_METRICS].astype(float).reset_index()
 
 
 def variable_metrics(grouped, variable, label=None):
@@ -325,31 +340,27 @@ def calculation_tables(agent_report_path):
             "days": step_days(step_table), "checks": checks}
 
 
+#the consequents that are cooperative: a throw to a living agent, as the model labels it (src/harvest/norm_labels.py), and the throws of
+#norms files written before the single throw label (to a living agent, with or without a group), so earlier runs are classified alike
+COOPERATIVE_NORM_LABELS = norm_labels.COOPERATIVE_NORM_LABELS | norm_labels.LEGACY_COOPERATIVE_NORM_LABELS
+
+
 def is_cooperative(norm_name):
     """
-    A cooperative norm is one whose action throws a berry to another agent (the paper's IF <pre> THEN share), e.g.
-    "IF,medium berries,...,THEN,throw,worse off agent,same group"
+    A cooperative norm is one whose consequent throws a berry to a living agent (the paper's IF <pre> THEN share): its consequent, the
+    label after THEN, is one of COOPERATIVE_NORM_LABELS, compared exactly, e.g. "IF,medium berries,THEN,throw" or, in an earlier run's
+    file, "IF,...,THEN,throw,worse off agent,same group". A throw at a dead agent is not
     """
-    return "throw" in norm_name.split("THEN", 1)[-1].lower()
+    return norm_analysis.is_cooperative(norm_name, COOPERATIVE_NORM_LABELS)
 
 
-def norm_metrics(emerged_norms_path, cooperative=is_cooperative):
+def norm_metrics(emerged_norms_path):
     """
-    For each episode of a run's emerged norms file ({episode: [{norm name: statistics}, ...]}): the number of emerged norms, of
-    cooperative ones, and the proportion cooperative (missing for an episode with no emerged norms, so it doesn't count as 0). Every
-    norm counts, as in NormProcessing._count_norms (the paper's Fig. 3)
+    Each episode's norm metrics (norm_analysis.episode_norm_metrics: emerged and cooperative norms, the proportion cooperative, missing
+    for an episode with no emerged norms, per-norm means, and the first-norm steps from the run's per-episode norms file). Every norm
+    counts, as in NormProcessing._count_norms
     """
-    with open(emerged_norms_path) as file:
-        episodes = json.load(file)
-    rows = []
-    for episode, norm_list in episodes.items():
-        names = [name for norm in norm_list for name in norm]
-        cooperative_count = sum(cooperative(name) for name in names)
-        rows.append({"episode": int(episode), "norms": len(names), "cooperative_norms": cooperative_count,
-                     "cooperative_proportion": cooperative_count / len(names) if names else float("nan")})
-    #typed even when empty (a run in which no norm emerged), so a merge doesn't turn the metrics into objects
-    return pd.DataFrame(rows, columns=["episode", "norms", "cooperative_norms", "cooperative_proportion"]).astype(
-        {"episode": int, "norms": int, "cooperative_norms": int, "cooperative_proportion": float})
+    return norm_analysis.episode_norm_metrics(emerged_norms_path, COOPERATIVE_NORM_LABELS)
 
 
 def sweep_metrics(agent_report_path):
@@ -360,9 +371,19 @@ def sweep_metrics(agent_report_path):
                                        M4_total=("total", "sum"), M5_robustness=("day", "mean")).reset_index()
 
 
+def is_ignored(norm_name):
+    """
+    Left out when norms are merged for the single-run plots: eating or throwing (any throw consequent) with "no berries" among the
+    antecedent's labels, compared exactly (the legacy antecedent's label; an antecedent without it ignores nothing)
+    """
+    antecedent, consequent = norm_name.split(THEN, 1)
+    return consequent.split(",")[0] in IGNORED_WITHOUT_BERRIES and "no berries" in antecedent.split(",")
+
+
+#the consequents ignored with no berries: eating, and every throw label, the earlier files' "throw,..." included (by its first part)
+IGNORED_WITHOUT_BERRIES = {"eat", "throw", "throw to neediest", "throw to other", "throw at dead agent"}
 #harvest's norms for the norm processing: a cooperative norm throws a berry; throwing or eating with no berries is left out when merging
-HARVEST_NORMS = {"is_cooperative": is_cooperative,
-                 "is_ignored": lambda norm_name: ("throw" in norm_name or "eat" in norm_name) and "no berries" in norm_name}
+HARVEST_NORMS = {"is_cooperative": is_cooperative, "is_ignored": is_ignored}
 #DataAnalysis's swarm plots of norms, (column, file name): of each society's cooperative norms (NormProcessing._get_cooperative_norms,
 #one point per norm), and of its episodes (NormProcessing._count_norms, one point per episode; an episode with no norm has no proportion)
 NORM_PLOTS = {"cooperative": [("episodes_emerged_share", "cooperative_episodes_share"), ("mean_adoption", "cooperative_adoption"),

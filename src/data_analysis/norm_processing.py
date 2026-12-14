@@ -16,6 +16,75 @@ def _ratio(numerator, denominator):
     return numerator / denominator if denominator else NAN
 
 
+def merge_episode_norms(data, run_episodes=None, is_ignored=lambda norm_name: False):
+    """
+    Each norm of a norms file's episodes ({episode: [{norm name: statistics}, ...]}) merged over the episodes it emerged in (ignored
+    norms left out), sorted (merged_order), without writing anything: NormProcessing._merge_norms writes it, and the multi-seed
+    analysis's norm content (norm_analysis.py) reads it per run. run_episodes is the run's number of episodes (default len(data): every
+    episode is a key of the file, [] when no norm emerged). A statistic missing from a norm's entry is missing (NaN) in its means
+        episodes_emerged -- the number of episodes it emerged in
+        episodes_emerged_share -- that as a share of the run's episodes, all of them counted, including those with no norm
+        mean_reward_per_use -- Σ reward / Σ numerosity over those episodes: each use counts once, whichever episode it was in
+        mean_adoption -- its mean adoption over those episodes
+        mean_fitness_per_holder -- the mean over those episodes of fitness / adoption
+        total_days_held, mean_days_held, mean_first_day_held, mean_last_day_held -- when it was held (_merge_days_held), if the file says
+    """
+    sums = {}
+    for episode_norms in data.values():
+        #key is the episode number; value is the emerged norms from that episode
+        for norm in episode_norms:
+            for norm_name, norm_data in norm.items():
+                if is_ignored(norm_name):
+                    continue
+                merged = sums.setdefault(norm_name, {"episodes_emerged": 0, "reward": 0, "numerosity": 0, "adoption": 0,
+                                                     "fitness_per_holder": 0})
+                merged["episodes_emerged"] += 1
+                for key in ["reward", "numerosity", "adoption"]:
+                    merged[key] += norm_data.get(key, NAN)
+                merged["fitness_per_holder"] += _ratio(norm_data.get("fitness", NAN), norm_data.get("adoption", NAN))
+                #held-day fields are only written by runs after emerged norm statistics stopped being summed every step
+                if "days_held" in norm_data:
+                    _merge_days_held(merged, norm_data)
+    run_episodes = len(data) if run_episodes is None else run_episodes
+    merged_norms = {norm_name: _merged_statistics(merged, run_episodes) for norm_name, merged in sums.items()}
+    return dict(sorted(merged_norms.items(), key=merged_order))
+
+
+def _merged_statistics(merged, run_episodes):
+    """A merged norm's entry (MERGED_FIELDS, then DAYS_HELD_FIELDS if held days were recorded) from its sums over its episodes"""
+    episodes = merged["episodes_emerged"]
+    statistics = {"episodes_emerged": episodes, "episodes_emerged_share": _ratio(episodes, run_episodes),
+                  "mean_reward_per_use": _ratio(merged["reward"], merged["numerosity"]),
+                  "mean_adoption": merged["adoption"] / episodes, "mean_fitness_per_holder": merged["fitness_per_holder"] / episodes}
+    if "total_days_held" in merged:
+        instances_held = merged["instances_held"]
+        statistics["total_days_held"] = merged["total_days_held"]
+        statistics["mean_days_held"] = merged["total_days_held"] / instances_held
+        statistics["mean_first_day_held"] = merged["sum_first_day_held"] / instances_held
+        statistics["mean_last_day_held"] = merged["sum_last_day_held"] / instances_held
+    return statistics
+
+
+def merged_order(item):
+    """The merged norms' sort key: most episodes first, then highest reward per use (a missing one last), then the norm's name"""
+    norm_name, statistics = item
+    reward = statistics["mean_reward_per_use"]
+    return (-statistics["episodes_emerged"], -reward if reward == reward else float("inf"), norm_name)
+
+
+def _merge_days_held(merged_norm, norm_data):
+    """
+    Accumulates when a norm was held in an episode into its merged entry; merge_episode_norms turns the
+    sums into means across the episodes it emerged in
+    """
+    if "total_days_held" not in merged_norm:
+        merged_norm.update({"total_days_held": 0, "instances_held": 0, "sum_first_day_held": 0, "sum_last_day_held": 0})
+    merged_norm["total_days_held"] += norm_data["days_held"]
+    merged_norm["instances_held"] += 1
+    merged_norm["sum_first_day_held"] += norm_data["first_day_held"]
+    merged_norm["sum_last_day_held"] += norm_data["last_day_held"]
+
+
 class NormProcessing():
     """
     NormProcessing reads the emerged-norms JSON files a run writes (one per society/agent_type; harvest's and Fruit Market's have the
@@ -102,14 +171,9 @@ class NormProcessing():
 
     def _merge_norms(self,data,output_file):
         """
-        Merges each norm's episodes into one entry (ignored norms left out), written to <output_file>_merged.json with its key lists:
-            episodes_emerged -- the number of episodes it emerged in
-            episodes_emerged_share -- that as a share of the run's episodes, all of them counted, including those with no norm
-            mean_reward_per_use -- Σ reward / Σ numerosity over those episodes: each use counts once, whichever episode it was in
-            mean_adoption -- its mean adoption over those episodes
-            mean_fitness_per_holder -- the mean over those episodes of fitness / adoption
-            total_days_held, mean_days_held, mean_first_day_held, mean_last_day_held -- when it was held (_merge_days_held), if the file says
-        Sorted by episodes_emerged, then mean_reward_per_use, both highest first, then by name, so the order never depends on the file's
+        Merges each norm's episodes into one entry (merge_episode_norms: ignored norms left out), written to <output_file>_merged.json
+        with its key lists. Sorted by episodes_emerged, then mean_reward_per_use, both highest first, then by name, so the order never
+        depends on the file's
         Args:
             data: Norm base to remove duplicates from (dictionary).
             output_file: The path prefix the unique set of norms is written to (_merged.json and its key lists).
@@ -117,24 +181,7 @@ class NormProcessing():
         Returns:
             A dictionary containing the unique set of norms.
         """
-        sums = {}
-        for episode_norms in data.values():
-            #key is the episode number; value is the emerged norms from that episode
-            for norm in episode_norms:
-                for norm_name, norm_data in norm.items():
-                    if self.is_ignored(norm_name):
-                        continue
-                    merged = sums.setdefault(norm_name, {"episodes_emerged": 0, "reward": 0, "numerosity": 0, "adoption": 0,
-                                                         "fitness_per_holder": 0})
-                    merged["episodes_emerged"] += 1
-                    for key in ["reward", "numerosity", "adoption"]:
-                        merged[key] += norm_data[key]
-                    merged["fitness_per_holder"] += norm_data["fitness"] / norm_data["adoption"]
-                    #held-day fields are only written by runs after emerged norm statistics stopped being summed every step
-                    if "days_held" in norm_data:
-                        self._merge_days_held(merged, norm_data)
-        emerged_norms = {norm_name: self._merged_statistics(merged, len(data)) for norm_name, merged in sums.items()}
-        emerged_norms = dict(sorted(emerged_norms.items(), key=self._merged_order))
+        emerged_norms = merge_episode_norms(data, is_ignored=self.is_ignored)
 
         filename = output_file+"_merged.json"
         #written afresh: appending to an earlier analysis's file would leave two JSON documents in it
@@ -149,37 +196,3 @@ class NormProcessing():
                 if self.is_cooperative(key):
                     keys_file.write(key+"\n")
         return emerged_norms
-
-    @staticmethod
-    def _merged_statistics(merged, run_episodes):
-        """A merged norm's entry (MERGED_FIELDS, then DAYS_HELD_FIELDS if held days were recorded) from its sums over its episodes"""
-        episodes = merged["episodes_emerged"]
-        statistics = {"episodes_emerged": episodes, "episodes_emerged_share": _ratio(episodes, run_episodes),
-                      "mean_reward_per_use": _ratio(merged["reward"], merged["numerosity"]),
-                      "mean_adoption": merged["adoption"] / episodes, "mean_fitness_per_holder": merged["fitness_per_holder"] / episodes}
-        if "total_days_held" in merged:
-            instances_held = merged["instances_held"]
-            statistics["total_days_held"] = merged["total_days_held"]
-            statistics["mean_days_held"] = merged["total_days_held"] / instances_held
-            statistics["mean_first_day_held"] = merged["sum_first_day_held"] / instances_held
-            statistics["mean_last_day_held"] = merged["sum_last_day_held"] / instances_held
-        return statistics
-
-    @staticmethod
-    def _merged_order(item):
-        """_merge_norms' sort key: most episodes first, then highest reward per use (a missing one last), then the norm's name"""
-        norm_name, statistics = item
-        reward = statistics["mean_reward_per_use"]
-        return (-statistics["episodes_emerged"], -reward if reward == reward else float("inf"), norm_name)
-
-    def _merge_days_held(self, merged_norm, norm_data):
-        """
-        Accumulates when a norm was held in an episode into its merged entry; _merge_norms turns the
-        sums into means across the episodes it emerged in
-        """
-        if "total_days_held" not in merged_norm:
-            merged_norm.update({"total_days_held": 0, "instances_held": 0, "sum_first_day_held": 0, "sum_last_day_held": 0})
-        merged_norm["total_days_held"] += norm_data["days_held"]
-        merged_norm["instances_held"] += 1
-        merged_norm["sum_first_day_held"] += norm_data["first_day_held"]
-        merged_norm["sum_last_day_held"] += norm_data["last_day_held"]

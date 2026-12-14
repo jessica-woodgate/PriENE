@@ -15,25 +15,42 @@ An environment that needs metrics its episode reports don't have declares them i
         the calculation whose metrics it uses for the rest (None: the shared ones), "level": "episode" or "agent", "statistic": for
         an agent-level one, its run's value from the agent-episode values, "description"}}; the original's name; and every
         calculation's metrics from one agent report ({"shared", "episodes", "agents", "days", "checks"}, harvest.calculation_tables)
-and is listed in ENVIRONMENTS. Fruit Market has none: its test runs report their own episode metrics (fm_model_episode_reports), which
-the shared analysis takes as they are, as one calculation (DEFAULT_CALCULATION) that has all of them.
+and is listed in ENVIRONMENTS. Fruit Market has no agent-report metrics: its test runs report their own episode metrics
+(fm_model_episode_reports), which the shared analysis takes as they are, as one calculation (DEFAULT_CALCULATION) that has all of them.
+Every environment gives its norms (docs/norms_analysis.md, Steps 4-7; the shared code is src/data_analysis/norm_analysis.py):
+    NAME, EPISODE_REPORTS -- its name (as an antecedent artefact records it) and its test runs' episode reports, by which a results
+        folder's environment is known (norm_environment)
+    norm_metrics(emerged_norms_path), NORM_METRICS -- each episode's norm metrics, and their columns
+    COOPERATIVE_NORM_LABELS, NEED_FEATURES, EPISODE_LENGTH, NORM_OUTCOMES -- see norm_analysis.py
+Every norm metric is descriptive (DESCRIPTIVE_METRICS), never a main or selection metric.
 """
 import glob
 import os
 
-from src.data_analysis.environments import harvest
+from src.data_analysis import norm_analysis
+from src.data_analysis.environments import fruit_market, harvest
 
-ENVIRONMENTS = [harvest]
+ENVIRONMENTS = [harvest, fruit_market]
 #every environment's episode reports, one row per episode (harvest's, and Fruit Market's fm_); a training run's are named
 #..._train_..., and are its learning curve
-EPISODE_REPORTS = ["model_episode_reports_*.csv", "fm_model_episode_reports_*.csv"]
+EPISODE_REPORTS = [environment.EPISODE_REPORTS for environment in ENVIRONMENTS]
 TRAINING_REPORT = "_reports_train_"
-MAIN_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.MAIN_METRICS]
+
+
+def _every(name):
+    """Every environment's list called name, in ENVIRONMENTS' order, each metric once"""
+    return list(dict.fromkeys(metric for environment in ENVIRONMENTS for metric in getattr(environment, name)))
+
+
+MAIN_METRICS = _every("MAIN_METRICS")
 LOWER_IS_BETTER = set().union(*(environment.LOWER_IS_BETTER for environment in ENVIRONMENTS))
-SELECTION_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.SELECTION_METRICS]
-NORM_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.NORM_METRICS]
+SELECTION_METRICS = _every("SELECTION_METRICS")
+NORM_METRICS = _every("NORM_METRICS")
 TABLES = [table for environment in ENVIRONMENTS for table in environment.TABLES]
-DESCRIPTIVE_METRICS = [metric for environment in ENVIRONMENTS for metric in environment.DESCRIPTIVE_METRICS]
+DESCRIPTIVE_METRICS = _every("DESCRIPTIVE_METRICS")
+#metrics whose run value isn't a mean over its episodes (the cooperative proportion, a ratio of sums: norm_analysis), left out of the
+#episodes' long table and computed per run instead
+RUN_LEVEL_METRICS = norm_analysis.RUN_LEVEL_METRICS
 #the ways of computing the metrics: every environment's (harvest's); an experiment whose reports no environment computes (Fruit
 #Market's) has one, DEFAULT_CALCULATION, with every metric its episode reports give
 DEFAULT_CALCULATION = "reported"
@@ -46,8 +63,9 @@ ORIGINAL_CALCULATION = next((environment.ORIGINAL_CALCULATION for environment in
 
 
 def _environment(results):
-    """The first environment whose agent reports are in the results folder, and its first agent report; (None, None) if none"""
-    for environment in ENVIRONMENTS:
+    """The first environment whose agent reports are in the results folder, and its first agent report; (None, None) if none (Fruit
+    Market's metrics aren't from its agent reports, so it is never found here)"""
+    for environment in [e for e in ENVIRONMENTS if hasattr(e, "AGENT_REPORTS")]:
         #sorted, so a folder with several reports gives the same one every time
         reports = sorted(glob.glob(os.path.join(results, environment.AGENT_REPORTS)))
         if reports:
@@ -72,7 +90,22 @@ def agent_report_calculations(results):
     return environment.calculation_tables(report)
 
 
+def norm_environment(results):
+    """The environment whose test episode reports are in the results folder (EPISODE_REPORTS; a training run's aren't counted), or None"""
+    for environment in ENVIRONMENTS:
+        reports = glob.glob(os.path.join(results, environment.EPISODE_REPORTS))
+        if any(TRAINING_REPORT not in os.path.basename(path) for path in reports):
+            return environment
+    return None
+
+
+def by_name(name):
+    """The environment an antecedent artefact names (its NAME), or None"""
+    return next((environment for environment in ENVIRONMENTS if environment.NAME == name), None)
+
+
 def norm_report_metrics(results, emerged_norms_path):
-    """The norm metrics of the environment whose agent reports are in the results folder, from its emerged norms file, or None"""
-    environment, _ = _environment(results)
+    """The norm metrics of the environment whose test episode reports are in the results folder, from its emerged norms file, or None
+    (no such reports: its cooperative labels aren't known)"""
+    environment = norm_environment(results)
     return None if environment is None else environment.norm_metrics(emerged_norms_path)

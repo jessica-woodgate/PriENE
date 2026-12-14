@@ -86,18 +86,15 @@ Once per episode:
 
 - **M5 robustness**: the episode's length, the last day any agent was alive. It equals the episode report's `end_day` (checked on
   allotment / average / seed 1: all 500 episodes match). M3 of days alive is the same number by definition, so it is not computed.
-- **Emerged norms**: the number of norms that emerged in the episode. The norms file's count matches the episode report's
-  `num_emerged_norms` in all 500 episodes.
-- **Cooperative proportion**: the share of those norms that are cooperative. These are norms whose action (after `THEN`) throws a
-  berry, e.g. `IF,...,THEN,throw,worse off agent,same group`. An episode in which no norm emerged is left out rather than counted as 0.
-  In the run checked, cooperative norms emerged in only 8% of episodes, so the run means will be small numbers, mostly driven by those
-  episodes. A run in which no norm emerged in any episode of a condition has no run mean there: step 2 then uses the other runs (its
-  df falls by one), and step 3 doesn't test the metric and says so (`across_conditions.csv`, `summary.md`).
+The norms (emerged norms, cooperative norms and proportion, emergence timing and so on) are described, never tested: they are not main
+metrics, and none reaches step 2, 3 or 4. `docs/norms_analysis.md` (Steps 4–7) defines them, and `analysis_shared/` holds their files
+(the module docstring of `src/data_analysis/multiseed_analysis.py` lists them). The cooperative proportion's run value is a ratio of
+sums (all the run's cooperative norms over all its norms), not a mean of its episodes' proportions.
 
 These are the analysis's metrics. The learning-parameter sweep keeps its own (`sweep_metrics`): berries only, and M5 the agents' mean
 days lived, as its selection rule was approved on them.
 
-That gives 14 metrics, and each one is tested separately. The episode report's other columns (`mean_reward`, `max_health` and so on)
+That gives 12 metrics, and each one is tested separately. The episode report's other columns (`mean_reward`, `max_health` and so on)
 are summarised in `per_seed.csv` and `across_seeds.csv` but not tested.
 
 #### Descriptive results (not tested)
@@ -225,7 +222,7 @@ base or from the shared metrics. Each result lives in one place, under `analysis
 
 | Folder | What it holds |
 |---|---|
-| `analysis_shared/` | The metrics no calculation changes: M1, M2 and M4 of days alive, M5 robustness, emerged norms, cooperative proportion. Computed and tested once (every aggregation against every other society), with the norms and learning curves. `priene_<calculation>/` picks out each calculation's PriENE's rows from those same tests, with its tables and box plots. |
+| `analysis_shared/` | The metrics no calculation changes: M1, M2 and M4 of days alive, M5 robustness. Computed and tested once (every aggregation against every other society), with the learning curves and the norms (described, not tested). `priene_<calculation>/` picks out each calculation's PriENE's rows from those same tests, with its tables and box plots. |
 | `analysis_agent_totals/` | The original metrics (step 0): M1–M4 of days left and berries. Its `selection.csv` is the planned step 1. |
 | `analysis_step_mean/`, `analysis_step_total/` | A, average and total over steps; `step_mean` also has D's curves (`trajectories/`). |
 | `analysis_agent_mean/` | B's averages. |
@@ -357,11 +354,11 @@ plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often
 
 ## Reporting
 
-- Per condition, one table per variable with its M1–M4, and one with M5 and the norms (`table_<condition>_<variable>.tex`, as the
+- Per condition, one table per variable with its M1–M4, and one with M5 (`table_<condition>_<variable>.tex`, as the
   paper's Tables 4 and 5). Each gives each society's mean (median) of run means, and d_episode of PriENE against it. `*` marks
   different and `=` marks equivalent. The PriENE row names the aggregation it is. Marks against the societies that aren't
   aggregations come from step 2's family; marks against the other aggregations come from their own family (step 1).
-- **Number of tests.** There are 14 metrics × 9 condition sets (8 conditions and all of them together), each with 16 comparisons.
+- **Number of tests.** There are 12 metrics × 9 condition sets (8 conditions and all of them together), each with 16 comparisons.
   Holm corrects within each set of 16 only, so a few of the many results will be significant by chance. Report every family, and
   base claims on patterns that hold across metrics and conditions, and on step 3, not on single results.
 - The aggregation chosen per condition, its stability (seeds chosen in), and whether the aggregations differ.

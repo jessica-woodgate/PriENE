@@ -145,7 +145,8 @@ def test_each_calculation_takes_the_metrics_it_doesnt_compute_from_its_base_or_t
     assert list(specs) == ["agent_totals", "step_mean", "step_total", "agent_mean", "agent_p10", "agent_mean_p10"]
     totals = msa.metric_sources(specs, "agent_totals")
     assert totals["M1_inequality_days_left"] == "agent_totals" and totals["M5_robustness"] == msa.SHARED
-    assert totals["M2_minimum_days_alive"] == msa.SHARED and totals["emerged_norms"] == msa.SHARED
+    #the norms are no main metric (they are described, not tested), so no calculation takes them
+    assert totals["M2_minimum_days_alive"] == msa.SHARED and "emerged_norms" not in totals
     p10 = msa.metric_sources(specs, "agent_p10")
     assert p10["M2_minimum_days_left"] == p10["M2_minimum_days_alive"] == "agent_p10"
     assert p10["M1_inequality_days_left"] == "agent_totals" and p10["M5_robustness"] == msa.SHARED

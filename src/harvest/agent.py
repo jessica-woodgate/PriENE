@@ -16,8 +16,8 @@ import numpy as np
 DECIMALS = 10
 
 #rule-based norm labels (consequents) that are cooperative (docs/norms_analysis.md, Step 1, Throw labels): a throw to a living agent,
-#whichever label it has; a throw at a dead agent never helps anyone, so it is not
-COOPERATIVE_NORM_LABELS = frozenset({"throw", "throw to neediest", "throw to other"})
+#whichever label it has; a throw at a dead agent never helps anyone, so it is not. Defined in norm_labels.py, which the analysis reads too
+from .norm_labels import COOPERATIVE_NORM_LABELS  # noqa: E402
 
 class HarvestAgent(LearningAgent):
     """

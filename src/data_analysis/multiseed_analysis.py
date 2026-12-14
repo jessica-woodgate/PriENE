@@ -49,14 +49,15 @@ Each location (analysis_shared/ and every analysis_<calculation>/) has these fil
     paired_tests.csv -- a second sensitivity check: paired t-tests on per-seed means (each pair's own variance, df = seeds - 1), on the
         main test's pairs, Holm-corrected over the same family, and Cohen's d from the per-seed means
     consistency.csv -- for each pair of societies, in how many seeds society A beats society B
-    norms.csv -- (analysis_shared/) for each society and condition, each emerged norm and the number of seeds it emerged in
+    norms.csv -- (analysis_shared/) for each society and condition, each emerged norm, the number of seeds it emerged in and the median
+        share of a run's episodes (the other norm files are listed below)
     learning_curves.csv, learning_curves_<condition>.png -- (analysis_shared/) each society's training reward, mean +/- sd across seeds
     boxplots/<condition>_<metric>.png -- episode-level distributions per society, per-seed means overlaid; each society's mean of its
         run means drawn and labelled; the best society (best_and_ties) shaded dark, and those not significantly different from it light;
         societies in SOCIETY_ORDER, and (--aggregations) the condition's PriENE outlined in violet and named
     boxplots_combined/<metric>.png -- the same box plots, one figure per metric: a row per scenario, seasons off (left) and on (right)
-    table_<condition>_<variable>.tex -- the paper's Table 4 style, one per variable (its M1-M4) and one of M5 and the norms
-        (_robustness_norms): each society's mean, median and d_episode against PriENE (* different, = equivalent);
+    table_<condition>_<variable>.tex -- the paper's Table 4 style, one per variable (its M1-M4) and one of M5 (_robustness; the norms,
+        which aren't tested, are no longer in it): each society's mean, median and d_episode against PriENE (* different, = equivalent);
         table_all_conditions_*.tex the same over all conditions
     summary.md -- steps 1-4 in words; where results are and aren't consistent across seeds; any missing, incomplete or mixed-machine runs
 
@@ -64,13 +65,29 @@ Metrics (one value per test episode; src/data_analysis/environments/harvest.py):
     M1_inequality_<variable> ... M4_total_<variable> -- for each of harvest's three variables (days_left, days_alive, berries), from
         its agent reports (M3 of days_alive is left out: it equals M5); M1 lower is better, the rest higher
     M5_robustness -- the episode's length
-    emerged_norms -- the norms that emerged in the episode (the episode report's num_emerged_norms)
-    cooperative_proportion -- the share of the episode's emerged norms that are cooperative (missing if none emerged)
     and every other numeric column of the episode report (e.g. mean_reward, max_health), prefixed episode_: described in per_seed.csv
     and across_seeds.csv, but not tested (the tests are of the metrics above, MAIN_METRICS)
     throws_per_agent ... sanctioned_positive -- harvest's descriptive metrics (DESCRIPTIVE_METRICS): how much agents throw, to whom,
         and how often they are sanctioned; described in per_seed.csv, across_seeds.csv and summary.md's "Descriptive results", not tested
-Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are.
+    the norm metrics (norm_analysis.NORM_METRICS: emerged_norms, cooperative_norms, any_cooperative, cooperative_proportion,
+        norms_per_100_steps, mean_reward_per_use, mean_adoption, first_norm_step, first_cooperative_step, norm_window_end) -- described,
+        never tested (docs/norms_analysis.md, Steps 4-7): in per_seed.csv and across_seeds.csv, and analysis_shared/'s norm files
+        (analyse_norms). cooperative_proportion's run value is a ratio of sums (norm_analysis.run_cooperative_proportion), not a mean of
+        its episodes' proportions, which episodes.csv keeps
+Fruit Market's test runs report their own episode metrics (its fm_model_episode_reports), which are taken as they are; its norms are
+analysed as harvest's are (environments/fruit_market.py).
+analysis_shared/'s norm files (analyse_norms; docs/norms_analysis.md, Steps 5-7):
+    norm_consistency.csv -- per condition and norm metric, in how many seeds each society's run mean was higher than each other's
+    emergence_curves.csv (per run), emergence_curves_across_seeds.csv (mean and range), emergence/<condition>.png -- the share of
+        episodes in which a norm (a cooperative norm) had emerged by each step, Kaplan-Meier, censored at norm_window_end;
+        emergence_medians.csv (per run: the median step, or not reached and the share by the last step) and emergence_summary.csv
+    norms.csv -- per society, condition and norm: the seeds it emerged in, the median share of a run's episodes, its consequent,
+        whether it is cooperative and its need class; norms_by_run.csv -- each run's norms, merged over its episodes
+    norm_classes.csv, norm_classes_by_seed.csv -- (--antecedent) cooperative norms classified by whether they are conditioned on need
+    norm_outcomes.csv, norm_outcomes/<condition>_<norm metric>.png -- run level: Spearman's rho of norm metrics with outcomes, over
+        all runs and within each society (association, not cause); norm_outcome_episodes.csv, norm_outcome_episodes_by_society.csv --
+        within each run, episodes with and without a need-based (else any) cooperative norm, with both groups' mean episode length
+    boxplots/<condition>_<norm metric>.png -- the norm metrics' episodes and run means, with no best society marked
 """
 import argparse
 import glob
@@ -87,17 +104,18 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.data_analysis import environments
+from src.data_analysis import environments, norm_analysis
 from src.run_record import RUN_FILE, read_run_record, read_status, results_folders
 
-#each environment's main metrics (environments/: harvest's M1-M4 of each variable, M5, the emerged norms and the proportion cooperative),
-#which of them are better lower, those PriENE is chosen on (step 1), and the paper's tables
+#each environment's main metrics (environments/: harvest's M1-M4 of each variable and M5; no norm metric), which of them are better lower,
+#those PriENE is chosen on (step 1), and the paper's tables
 MAIN_METRICS = environments.MAIN_METRICS
 LOWER_IS_BETTER = environments.LOWER_IS_BETTER
 SELECTION_METRICS = environments.SELECTION_METRICS
 TABLES = environments.TABLES
-#metrics the environments describe but don't test (harvest's throwing and sanctions)
+#metrics the environments describe but don't test (harvest's throwing and sanctions, and every norm metric)
 DESCRIPTIVE_METRICS = environments.DESCRIPTIVE_METRICS
+NORM_METRICS = norm_analysis.NORM_METRICS
 #episode report columns that describe the run rather than the society's outcomes
 NOT_METRICS = {"episode", "seed", "epsilon", "mean_loss", "num_emerged_norms"}
 BASELINE = "baseline"
@@ -178,16 +196,30 @@ def _episode_report_table(path):
 
 
 def _with_norms(table, results):
-    """The table with each episode's norm metrics, from the results folder's emerged norms file, if it has one"""
+    """
+    The table with each episode's norm metrics (the environment's norm_metrics: norm_analysis.EPISODE_NORM_COLUMNS), from the results
+    folder's emerged norms file and per-episode norms file, if it has them, and norms_per_100_steps (emerged norms per 100 steps of the
+    episode's length, the environment's EPISODE_LENGTH). emerged_norms is the norms file's count, the same as the episode report's
+    num_emerged_norms, which is kept for an episode the file doesn't list. A folder with no environment's test episode report is left
+    without norm metrics (its cooperative labels aren't known)
+    """
     norm_files = sorted(glob.glob(os.path.join(results, "*_emerged_norms.json")))
-    if not norm_files:
+    environment = environments.norm_environment(results)
+    if not norm_files or environment is None:
         return table
-    norms = environments.norm_report_metrics(results, norm_files[0])
+    norms = environment.norm_metrics(norm_files[0])
     if len(norms) and not norms["episode"].isin(table["episode"]).any():
         raise ValueError(f"{norm_files[0]}'s episodes ({norms['episode'].min()}-{norms['episode'].max()}) match none of "
                          f"the agent report's ({table['episode'].min()}-{table['episode'].max()})")
-    #an episode in no norm file's list had no emerged norms: its proportion stays missing
-    return table.merge(norms[["episode"] + environments.NORM_METRICS], on="episode", how="left")
+    reported = "_reported_emerged_norms"
+    table = table.rename(columns={"emerged_norms": reported}).merge(norms[["episode"] + environment.NORM_METRICS], on="episode", how="left")
+    if reported in table:
+        table["emerged_norms"] = table["emerged_norms"].fillna(table.pop(reported))
+    length = environment.EPISODE_LENGTH
+    if length in table:
+        table["norms_per_100_steps"] = table["emerged_norms"] / table[length].where(table[length] > 0) * 100
+    #an episode in no norm file's list has no norm metrics: they stay missing
+    return table
 
 
 def episode_metrics(run, sweep=False):
@@ -281,7 +313,11 @@ def collect(folder, expected=None, workers=1):
 
 
 def metric_columns(episodes):
-    return [c for c in episodes.columns if c in MAIN_METRICS or c in DESCRIPTIVE_METRICS or c.startswith("episode_")]
+    """The episode table's metrics: main, descriptive and the episode report's columns, but not those whose run value isn't a mean over
+    episodes (environments.RUN_LEVEL_METRICS: each episode's cooperative proportion stays in episodes.csv, and the run's is a ratio of
+    sums, norm_analysis.run_cooperative_proportion)"""
+    return [c for c in episodes.columns if (c in MAIN_METRICS or c in DESCRIPTIVE_METRICS or c.startswith("episode_"))
+            and c not in environments.RUN_LEVEL_METRICS]
 
 
 def to_long(episodes):
@@ -817,23 +853,138 @@ def consistency(seed_means):
 
 # ── norms and learning curves ───────────────────────────────────
 
-def norms_by_seed(folder):
-    """For each society and test condition, each norm that emerged (in any test episode) and in how many training seeds"""
-    seen = {}
+def norm_runs(folder):
+    """Every complete test run's emerged norms file, for the norm content (norm_analysis.norm_content): its condition, society, training
+    seed, path, environment (by its test episode report; None if unknown) and that environment's cooperative labels"""
+    runs = []
     for run in run_folders(folder, "test"):
         if read_status(run) != "complete":
             continue
         config = read_run_record(run)["configuration"]
         for path in run_reports(run, "*_emerged_norms.json"):
-            with open(path) as file:
-                episodes = json.load(file)
-            norms = {name for norm_list in episodes.values() for norm in norm_list for name in norm}
-            for norm in norms:
-                seen.setdefault((config["society"], condition_of(run, folder), norm), set()).add(config["seed"])
-    rows = [{"society": s, "test_condition": c, "norm": n, "seeds": len(seeds)} for (s, c, n), seeds in seen.items()]
-    #sorted to the norm, so the file is the same on every run (the norms are collected in sets, whose order varies between processes)
-    return pd.DataFrame(rows, columns=["society", "test_condition", "norm", "seeds"]).sort_values(
-        ["test_condition", "society", "seeds", "norm"], ascending=[True, True, False, True], ignore_index=True)
+            environment = environments.norm_environment(os.path.dirname(path))
+            runs.append({"test_condition": condition_of(run, folder), "society": config["society"], "training_seed": config["seed"],
+                         "path": path, "environment": environment,
+                         "cooperative_labels": None if environment is None else environment.COOPERATIVE_NORM_LABELS})
+    return runs
+
+
+def norms_by_seed(folder, classifier=None):
+    """For each society and test condition, each norm that emerged (in any test episode), in how many training seeds, the median share
+    of a run's episodes it emerged in, its consequent, whether it is cooperative and (with a classifier) its need class
+    (norm_analysis.norms_across_seeds); sorted, so the file is the same on every run"""
+    return norm_analysis.norms_across_seeds(norm_analysis.norm_content(norm_runs(folder), classifier))
+
+
+def need_classifier(antecedent):
+    """The need-based classifier (norm_analysis.NeedClassifier) of an antecedent artefact, with the need features of the environment
+    it names; None without one. An artefact for an environment with no analysis module is refused"""
+    if antecedent is None:
+        return None
+    with open(antecedent) as file:
+        record = json.load(file)
+    environment = environments.by_name(record.get("environment"))
+    if environment is None:
+        raise ValueError(f"{antecedent} is for environment {record.get('environment')!r}, which has no analysis module "
+                         f"({', '.join(e.NAME for e in environments.ENVIRONMENTS)})")
+    return norm_analysis.NeedClassifier(record, environment.NEED_FEATURES)
+
+
+def analyse_norms(shared, locations, tables, folder, classifier=None, plots=True):
+    """
+    The norms (docs/norms_analysis.md, Steps 5-7), described and never tested, written into the shared location's folder (see the
+    module's docstring for the files): consistency counts of the norm metrics' run means, the emergence curves, the norms' content and
+    (with a classifier) their need-based classes, and how the norm metrics go with the outcomes (the environment's NORM_OUTCOMES, from
+    the original calculation's run means or the shared ones). Returns every table, and the lines of summary.md's norms section
+    """
+    out = shared["out"]
+    write = lambda table, name: table.to_csv(os.path.join(out, name), index=False)
+    described = shared["per_seed"][shared["per_seed"]["metric"].isin(NORM_METRICS)]
+    levels = shared["across_seeds"][shared["across_seeds"]["metric"].isin(NORM_METRICS)]
+    consistency_table = norm_analysis.norm_consistency(described)
+    write(consistency_table, "norm_consistency.csv")
+    # Step 5: emergence curves
+    curves = norm_analysis.emergence_curves(shared["table"])
+    emergence = None
+    if len(curves):
+        across = norm_analysis.emergence_across_seeds(curves)
+        medians = norm_analysis.emergence_medians(curves)
+        emergence = norm_analysis.emergence_summary(medians)
+        for table, name in [(curves, "emergence_curves.csv"), (across, "emergence_curves_across_seeds.csv"), (medians, "emergence_medians.csv"),
+                            (emergence, "emergence_summary.csv")]:
+            write(table, name)
+        if plots:
+            norm_analysis.emergence_plots(across, out)
+    # Step 6: content and need-based classes
+    runs = norm_runs(folder)
+    content = norm_analysis.norm_content(runs, classifier)
+    norms = norm_analysis.norms_across_seeds(content)
+    write(norms, "norms.csv")
+    write(content["by_run"], "norms_by_run.csv")
+    classes = None
+    if classifier is not None and classifier.need is not None:
+        classes = norm_analysis.norm_classes(content)
+        write(classes["classes"], "norm_classes.csv")
+        write(classes["by_seed"], "norm_classes_by_seed.csv")
+    # Step 7: norms and outcomes, in the experiment's environment (its runs' first known one)
+    environment = next((run["environment"] for run in runs if run["environment"] is not None), None)
+    correlations = by_run = by_society = None
+    if environment is not None:
+        original = locations.get(environments.ORIGINAL_CALCULATION)
+        seed_means = pd.concat([shared["per_seed"]] + ([original["per_seed"]] if original is not None else []), ignore_index=True)
+        wide = norm_analysis.run_level_table(seed_means, classes["by_seed"] if classes else None)
+        correlations = norm_analysis.norm_outcome_correlations(wide, environment.NORM_OUTCOMES)
+        write(correlations, "norm_outcomes.csv")
+        if plots and len(correlations):
+            norm_analysis.norm_outcome_plots(wide, correlations, environment.NORM_OUTCOMES, out)
+        episodes = shared["table"]
+        outcome_table = tables["episodes"].get(environments.ORIGINAL_CALCULATION)
+        if outcome_table is not None and len(outcome_table):
+            extra = [c for c in outcome_table.columns if c not in episodes.columns]
+            episodes = episodes.merge(outcome_table[ID_COLUMNS + extra], on=ID_COLUMNS, how="left")
+        flags = content["episodes"]
+        group_metric = "any_cooperative"
+        if len(flags):
+            episodes = episodes.merge(flags, on=ID_COLUMNS, how="left")
+            group_metric = "need_based_emerged"
+        if group_metric in episodes:
+            by_run, by_society = norm_analysis.episode_comparison(
+                episodes, group_metric, [environment.NORM_OUTCOMES[k] for k in norm_analysis.EPISODE_OUTCOMES], environment.EPISODE_LENGTH)
+            write(by_run, "norm_outcome_episodes.csv")
+            write(by_society, "norm_outcome_episodes_by_society.csv")
+    if plots:
+        norm_box_plots(shared["long"], described, out)
+    seeds = content["runs"].groupby(["test_condition", "society"]).size().to_dict() if len(content["runs"]) else {}
+    lines = norm_analysis.summary_lines(levels, consistency_table, norms, emergence, classes["classes"] if classes else None,
+                                        classifier.need_feature if classifier is not None else None, correlations, seeds)
+    return {"norms": norms, "content": content, "consistency": consistency_table, "curves": curves, "emergence": emergence,
+            "classes": classes, "correlations": correlations, "episode_comparison": by_run, "episode_comparison_by_society": by_society,
+            "lines": lines}
+
+
+def norm_box_plots(long, seed_means, out):
+    """boxplots/<condition>_<norm metric>.png: each society's test episodes and run means of a norm metric, with no best society or
+    ties marked, since norms aren't tested (the run-level cooperative proportion has no episodes, so no box)"""
+    plt = _pyplot()
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    data = long[long["metric"].isin(NORM_METRICS)]
+    if data.empty:
+        return
+    os.makedirs(os.path.join(out, "boxplots"), exist_ok=True)
+    legend = [Patch(facecolor="white", edgecolor="black", label="box: test episodes' quartiles\n(whiskers 1.5 IQR, outliers not shown)"),
+              Line2D([], [], color="black", linestyle="--", label="mean of the society's run means\n(the labelled number)"),
+              Line2D([], [], color="tab:orange", label="median of the test episodes"),
+              Line2D([], [], marker="o", color="tab:blue", linestyle="", markersize=4, label="run (seed) means")]
+    for (condition, metric), panel in data.groupby(["test_condition", "metric"]):
+        means = seed_means[(seed_means["test_condition"] == condition) & (seed_means["metric"] == metric)]
+        figure, axes = plt.subplots(figsize=(max(6, 1.1 * panel["society"].nunique()) + 2.5, 4.5))
+        _box_panel(axes, panel, means, (means.groupby("society")["mean"].mean(), None, set(), set()))
+        axes.set_title(f"{condition}: {metric} (described, not tested)")
+        axes.legend(handles=legend, loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7, frameon=False)
+        figure.tight_layout()
+        figure.savefig(os.path.join(out, "boxplots", f"{condition}_{metric}.png"), dpi=110)
+        plt.close(figure)
 
 
 def learning_curves(folder):
@@ -1239,9 +1390,10 @@ def aggregation_contrast_plot(aggregation_table, out, metrics=MAIN_METRICS):
     plt.close(figure)
 
 
-def summary(levels, paired, consistent, report, norms, contrasts=None):
+def summary(levels, paired, consistent, report, norms, contrasts=None, norm_lines=None):
     """Markdown: per condition and metric, the best society across seeds and whether it is best in every seed; pairs whose order
-    changes between seeds; the planned contrasts that differ; and any problems with the runs"""
+    changes between seeds; the planned contrasts that differ; and any problems with the runs. norm_lines: the norms section
+    (norm_analysis.summary_lines), which describes the norms without testing them; without it, the norms that emerged in every seed"""
     lines = ["# Multi-seed results", ""]
     if report["incomplete"] or report["missing"]:
         lines += ["## Runs not included", ""] + [f"- missing: {r}" for r in report["missing"]] + [f"- {r}" for r in report["incomplete"]] + [""]
@@ -1288,7 +1440,9 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
             significant = paired[(paired["test_condition"] == condition) & (paired["metric"] == metric) & (paired["p_holm"] < 0.05)]
             lines.append(f"- Paired tests across seeds (Holm): {len(significant)} of {len(paired[(paired['test_condition'] == condition) & (paired['metric'] == metric)])} pairs differ at p < 0.05.")
         lines.append("")
-    if len(norms):
+    if norm_lines is not None:
+        lines += norm_lines
+    elif len(norms):
         lines += ["## Norms", "", "Norms that emerged in every seed, by society and condition:", ""]
         for (condition, society), group in norms.groupby(["test_condition", "society"]):
             seeds = int(levels[(levels["test_condition"] == condition) & (levels["society"] == society)]["seeds"].max()) if len(levels) else 0
@@ -1300,11 +1454,12 @@ def summary(levels, paired, consistent, report, norms, contrasts=None):
 
 def descriptive_summary(levels):
     """Markdown lines: per condition, a table of each society's descriptive metrics (mean of its run means, with the sd across runs);
-    described, not tested"""
-    described = levels[levels["metric"].isin(DESCRIPTIVE_METRICS)]
+    described, not tested. The norm metrics have a section of their own (norm_analysis.summary_lines)"""
+    own = [m for m in DESCRIPTIVE_METRICS if m not in NORM_METRICS]
+    described = levels[levels["metric"].isin(own)]
     if described.empty:
         return []
-    metrics = [m for m in DESCRIPTIVE_METRICS if m in set(described["metric"])]
+    metrics = [m for m in own if m in set(described["metric"])]
     lines = ["", "## Descriptive results (not tested)", "",
              "Each society's mean of its run means (sd across runs in brackets). These describe how the societies behave; they aren't "
              "tested, so differences here are not findings. throws_per_agent and throws_at_dead_per_agent count per agent per episode; "
@@ -1474,7 +1629,10 @@ def write_tables_and_plots(out, long, seed_means, levels_for_tables, table_contr
 def analyse_location(out, name, table, metrics, level, statistic, report, options):
     """
     One location's data, tests and outputs that don't depend on PriENE: its test episodes (or agent-episodes), each run's value of every
-    metric (per_seed.csv), their summary across seeds, and steps 2-4's tests (location_tests). Returns them, or None with no metrics
+    metric (per_seed.csv; with the run-level cooperative proportion, a ratio of sums, beside the means), their summary across seeds, and
+    steps 2-4's tests (location_tests). Returns them ("has_tests" true), or None with no metrics. A location with metrics but none to
+    test (Fruit Market's shared metrics: its norms and episode report columns) is described only ("has_tests" false: no tests, tables or
+    plots)
     """
     long = location_long(table, metrics)
     if long.empty:
@@ -1482,15 +1640,22 @@ def analyse_location(out, name, table, metrics, level, statistic, report, option
     os.makedirs(out, exist_ok=True)
     table.to_csv(os.path.join(out, "agents.csv" if level == "agent" else "episodes.csv"), index=False)
     described = agent_seed_means(long, statistic) if level == "agent" else per_seed(long)
+    if level == "episode":
+        run_level = norm_analysis.run_cooperative_proportion(table)
+        if len(run_level):
+            described = (pd.concat([described, run_level], ignore_index=True)
+                         .sort_values(["test_condition", "metric", "society", "training_seed"], ignore_index=True))
     described.to_csv(os.path.join(out, "per_seed.csv"), index=False)
     with open(os.path.join(out, "per_seed.tex"), "w") as file:
         file.write(seed_table_latex(described))
     levels = across_seeds(described, options["bootstrap_reps"])
     levels.to_csv(os.path.join(out, "across_seeds.csv"), index=False)
-    #the tests are of the main metrics only; the episode report's other columns (episode_*) are described, not tested
+    #the tests are of the main metrics only; the episode report's other columns (episode_*), the descriptive metrics and every norm
+    #metric are described, not tested
     seed_means = described[described["metric"].isin(MAIN_METRICS)]
     if seed_means.empty:
-        return None
+        return {"out": out, "name": name, "table": table, "long": long, "per_seed": described, "seed_means": seed_means,
+                "across_seeds": levels, "has_tests": False}
     tests = location_tests(seed_means, options["aggregations"], options["focal"], options["margin"])
     for file_name, key in [("aggregation_contrasts.csv", "aggregation_contrasts"), ("across_conditions.csv", "across_conditions"),
                            ("paired_tests.csv", "paired"), ("consistency.csv", "consistency")]:
@@ -1505,7 +1670,7 @@ def analyse_location(out, name, table, metrics, level, statistic, report, option
                                                                           ignore_index=True)
     return {"out": out, "name": name, "table": table, "long": long, "per_seed": described, "seed_means": seed_means, "across_seeds": levels,
             "levels_for_tables": levels_for_tables, "metrics": sorted(set(seed_means["metric"]), key=MAIN_METRICS.index),
-            "unit": "agent-episodes" if level == "agent" else "test episodes", **tests}
+            "unit": "agent-episodes" if level == "agent" else "test episodes", "has_tests": True, **tests}
 
 
 def composed_seed_means(locations, sources, metrics):
@@ -1539,7 +1704,7 @@ def describe_sources(specs, name):
 
 def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots=True, mixed=False, log=print, mixed_all_metrics=False,
             focal=None, reference=None, aggregations=None, margin=EQUIVALENCE_MARGIN, selection_metrics=SELECTION_METRICS,
-            calculations=None, workers=1):
+            calculations=None, workers=1, antecedent=None):
     """
     The whole analysis, steps 0-4 of docs/data_analysis.md, for every way of computing the metrics (calculations: their names, default
     every one of the environment's; see "Ways of computing the metrics"), written into out (default <experiment folder>/analysis/):
@@ -1557,11 +1722,16 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
     margin -- the equivalence margin, in within-run sds of a single test episode (of a single agent-episode, for an agent-level metric)
     mixed -- also fit the episode-level mixed models (a slow sensitivity check)
     workers -- processes reading the test runs' reports
+    antecedent -- the antecedent artefact (antecedent.json) the runs' norms config named, to classify cooperative norms by whether they
+        are conditioned on need (docs/norms_analysis.md, Step 6); without it they aren't classified. The runs don't record it yet
+    The norms are described, not tested, in analysis_shared/ (analyse_norms)
     """
     specs = calculation_specs(calculations)
+    classifier = need_classifier(antecedent)
     arguments = {"experiment": path, "max_model_episodes": max_model_episodes, "bootstrap_reps": bootstrap_reps, "mixed": mixed,
                  "mixed_all_metrics": mixed_all_metrics, "focal": focal, "reference": reference, "aggregations": aggregations,
-                 "equivalence_margin": margin, "selection_metrics": selection_metrics, "calculations": list(specs)}
+                 "equivalence_margin": margin, "selection_metrics": selection_metrics, "calculations": list(specs),
+                 "antecedent": antecedent, "antecedent_sha256": file_sha256(antecedent) if antecedent else None}
     folder = experiment_folder(path)
     expected = None if os.path.isdir(path) else expected_test_runs(path, folder)
     out = out or os.path.join(folder, "analysis")
@@ -1590,16 +1760,16 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
     locations = {}
     shared = analyse_location(location_folder(out, SHARED), SHARED, shared_table, metric_columns(shared_table), "episode", None, report, options)
     if shared is not None:
-        locations[SHARED] = shared
-        norms = norms_by_seed(folder)
-        norms.to_csv(os.path.join(shared["out"], "norms.csv"), index=False)
+        if shared["has_tests"]:
+            locations[SHARED] = shared
+            shared["contrasts"].to_csv(os.path.join(shared["out"], "contrasts.csv"), index=False)
         curves = learning_curves(folder)
         curves.to_csv(os.path.join(shared["out"], "learning_curves.csv"), index=False)
-        shared["contrasts"].to_csv(os.path.join(shared["out"], "contrasts.csv"), index=False)
         if plots and len(curves):
             learning_curve_plots(curves, shared["out"])
     else:
-        norms, curves = pd.DataFrame(), pd.DataFrame()
+        curves = pd.DataFrame()
+    norms, norm_results = pd.DataFrame(), None
     # each calculation: its own metrics, and its step 1 on them and those it takes from elsewhere
     chosen_by, selections = {}, {}
     for name, spec in specs.items():
@@ -1609,7 +1779,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
             log(f"metric calculation {name}: no values (not in these runs' reports); left out")
             continue
         location = analyse_location(location_folder(out, name), name, table, spec["metrics"], level, spec.get("statistic"), report, options)
-        if location is None:
+        if location is None or not location["has_tests"]:
             continue
         locations[name] = location
         location["view_metrics"] = location["metrics"]
@@ -1643,8 +1813,16 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
         with open(os.path.join(location["out"], "summary.md"), "w") as file:
             file.write("\n".join(lines) + "\n" + summary(location["across_seeds"], location["paired"], location["consistency"], report,
                                                         pd.DataFrame(), location.get("priene", location["contrasts"])))
-    # the shared metrics' summary, and their PriENE view for each calculation's PriENE
+    # the norms (described, not tested), after the calculations: Step 7 links them with the original calculation's outcomes
     if shared is not None:
+        norm_results = analyse_norms(shared, locations, tables, folder, classifier, plots)
+        norms = norm_results["norms"]
+    if shared is not None and not shared["has_tests"]:
+        with open(os.path.join(shared["out"], "summary.md"), "w") as file:
+            file.write("\n".join(["# Shared metrics", "", "Described only: no metric here is tested.", ""] + norm_results["lines"]
+                                 + descriptive_summary(shared["across_seeds"])) + "\n")
+    # the shared metrics' summary, and their PriENE view for each calculation's PriENE
+    if shared is not None and shared["has_tests"]:
         lines = ["# Shared metrics", "",
                  "Computed and tested once: they are the same in every way of computing the metrics. Every aggregation is tested against "
                  "every other society (contrasts.csv), so each calculation's PriENE's results are its rows, in priene_<calculation>/.", ""]
@@ -1666,7 +1844,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
                                    shared["metrics"], reference or (focal[0] if focal else None), False, plots, shared["unit"])
         with open(os.path.join(shared["out"], "summary.md"), "w") as file:
             file.write("\n".join(lines) + "\n" + summary(shared["across_seeds"], shared["paired"], shared["consistency"], report, norms,
-                                                        shared["contrasts"]))
+                                                        shared["contrasts"], norm_results["lines"]))
     # how the results change with the calculation
     tables["checks"].to_csv(os.path.join(out, "checks.csv"), index=False)
     comparison, priene_table = None, None
@@ -1677,14 +1855,15 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
         comparison.to_csv(os.path.join(out, "comparison.csv"), index=False)
     with open(os.path.join(out, "summary.md"), "w") as file:
         file.write(calculations_summary(specs, locations, comparison, priene_table, tables["checks"], report))
-    record = provenance(folder, out, arguments, [os.path.basename(location["out"]) for location in locations.values()])
+    written = [location["out"] for location in locations.values()] + ([shared["out"]] if shared is not None else [])
+    record = provenance(folder, out, arguments, sorted({os.path.basename(folder_out) for folder_out in written}))
     with open(os.path.join(out, "provenance.json"), "w") as file:
         json.dump(record, file, indent=2)
     if record["uncommitted_changes"]:
         log("WARNING: the analysis code has uncommitted changes (recorded in provenance.json): commit them and rerun for the paper")
     log(f"analysis written to {out}")
-    return {"out": out, "report": report, "locations": locations, "norms": norms, "learning_curves": curves, "checks": tables["checks"],
-            "comparison": comparison, "priene_by_calculation": priene_table, "tables": tables}
+    return {"out": out, "report": report, "locations": locations, "norms": norms, "norm_results": norm_results, "learning_curves": curves,
+            "checks": tables["checks"], "comparison": comparison, "priene_by_calculation": priene_table, "tables": tables}
 
 
 # ── how the results change with the way the metrics are computed ─
@@ -1981,10 +2160,14 @@ def main():
                         help=f"The ways of computing the metrics to analyse (default every one: {', '.join(calculation_specs())}); "
                              "the original, and each one's base, are always included")
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="Processes reading the test runs' reports")
+    parser.add_argument("--antecedent", default=None,
+                        help="The antecedent artefact (antecedent.json) the runs' norms config named: cooperative norms are classified by "
+                             "whether they are conditioned on need (norm_classes.csv); without it they aren't")
     args = parser.parse_args()
     analyse(args.experiment, args.out, args.max_model_episodes, args.bootstrap, not args.no_plots, args.mixed_model and not args.no_mixed_model,
             mixed_all_metrics=args.mixed_model_all, focal=args.focal, reference=args.reference, aggregations=args.aggregations,
-            margin=args.equivalence_margin, selection_metrics=args.selection_metrics, calculations=args.calculations, workers=args.workers)
+            margin=args.equivalence_margin, selection_metrics=args.selection_metrics, calculations=args.calculations, workers=args.workers,
+            antecedent=args.antecedent)
 
 if __name__ == "__main__":
     main()

@@ -1044,15 +1044,15 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **`environments` and `multiseed_analysis.py`**
 
-- [ ] `harvest.norm_metrics`: add `any_cooperative`, timing columns and descriptive columns; `cooperative_norms` into `NORM_METRICS`; classify by the consequent field (`throw` only), not by text search; `is_ignored` likewise
-- [ ] New `environments/fruit_market.py` (fixes the `len(None)` crash for Fruit Market norms files)
-- [ ] Put every norm metric in `DESCRIPTIVE_METRICS`; none in `MAIN_METRICS` or `SELECTION_METRICS`; update `TABLES` and `legacy_analysis` accordingly
-- [ ] Add the run-level ratio-of-sums cooperative proportion beside `per_seed` (called in `analyse_location`)
-- [ ] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from day 6, after the burn-in)
+- [x] `harvest.norm_metrics`: add `any_cooperative`, timing columns and descriptive columns; `cooperative_norms` into `NORM_METRICS`; classify by the consequent field (`throw` only), not by text search; `is_ignored` likewise (Phase 5: by exact match on the consequent, the old throw consequents listed; the active-share columns wait for the item below)
+- [x] New `environments/fruit_market.py` (fixes the `len(None)` crash for Fruit Market norms files)
+- [x] Put every norm metric in `DESCRIPTIVE_METRICS`; none in `MAIN_METRICS` or `SELECTION_METRICS`; update `TABLES` and `legacy_analysis` accordingly (Phase 5: `legacy_analysis` follows `MAIN_METRICS`, so needs no change)
+- [x] Add the run-level ratio-of-sums cooperative proportion beside `per_seed` (called in `analyse_location`)
+- [x] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from day 6, after the burn-in) (Phase 5: from step 0; the burn-in isn't built)
 - [ ] `mean_active_share` and `mean_steps_held_per_holder` per episode; `active_share` per norm in `norms.csv`
 - [ ] Fruit Market's descriptive trade metrics (`trades_per_agent`, `trades_with_needy`, `unequal_trades`, `offers_traded`)
-- [ ] Extend `norms_by_seed`; add norm classes and `norm_classes.csv`, with Fruit Market's offer classes
-- [ ] Add the norm–outcome plots and correlations (Step 7)
+- [x] Extend `norms_by_seed`; add norm classes and `norm_classes.csv`, with Fruit Market's offer classes
+- [x] Add the norm–outcome plots and correlations (Step 7)
 
 **Sensitivity checks**
 
@@ -1067,8 +1067,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative (Phase 3: in the norms module and `COOPERATIVE_NORM_LABELS`; the analysis's `is_cooperative` is still the text search)
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
 - [x] Emergence: no norm with 2 living agents; a norm with 3 of 3
-- [ ] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total (Phase 4: the NaN in `_count_norms`; the run ratio comes with `multiseed_analysis`)
-- [ ] Emergence curve: on a hand-made set of episodes with known first steps and censoring, the curve matches a hand calculation
+- [x] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total (Phase 4: the NaN in `_count_norms`; Phase 5: the run ratio, on Step 4's worked example)
+- [x] Emergence curve: on a hand-made set of episodes with known first steps and censoring, the curve matches a hand calculation
 
 **Paper**
 
@@ -1766,3 +1766,114 @@ Covers Step 4's Summary statistics, and the part of Step 5's code changes that r
 
 - `harvest.norm_metrics`, `NORM_METRICS`, `MAIN_METRICS`, `DESCRIPTIVE_METRICS` and `TABLES` are unchanged. So `multiseed_analysis` still tests `emerged_norms` and `cooperative_proportion` as main metrics, and `is_cooperative` is still the text search (Phase 3, Found, not changed).
 - The run-level ratio of sums, the emergence curves, and `environments/fruit_market.py`.
+
+### Phase 5: analysis (14 December 2026)
+
+Covers Steps 4–7 in the multi-seed analysis (`src/data_analysis/multiseed_analysis.py`). No norm metric is significance-tested. Only analysis code changes: runs, training, the DQN, its observation, the reward and the Bayesian norms module are untouched, so checkpoints load and test as before. The norm analysis is environment-independent (`src/data_analysis/norm_analysis.py`). Each environment's analysis module gives only its labels, need features, episode-length column and outcomes.
+
+**What was built**
+
+- **`src/data_analysis/norm_analysis.py`** (new): everything below that isn't environment-specific.
+- **Environment modules** (`src/data_analysis/environments/`). Each now gives:
+  - `NAME`, `EPISODE_REPORTS`;
+  - `norm_metrics(path)`, `NORM_METRICS`;
+  - `COOPERATIVE_NORM_LABELS`, `NEED_FEATURES`, `EPISODE_LENGTH`, `NORM_OUTCOMES`.
+
+  | | Harvest (`harvest.py`) | Fruit Market (`fruit_market.py`, new) |
+  | --- | --- | --- |
+  | Cooperative consequents | `throw`, `throw to neediest`, `throw to other`; the old files' `throw,<receiver>[,<group>]` (not `throw,dead agent`), listed exactly in `src/harvest/norm_labels.py` | `offer generous`, `offer fair` (`src/fruit_market/labels.py`) |
+  | `NEED_FEATURES`, in order | `min_other_well_being` lowest bucket; `others_low_well_being` not 0; `mean_other_well_being` lowest | `min_other_well_being`; `hungry_players_nearby` above its lowest bucket; then as Harvest |
+  | `EPISODE_LENGTH` | `M5_robustness` | `episode_end_step` |
+  | `NORM_OUTCOMES` (inequality, minimum, total) | M1, M2, M4 of days left | `episode_gini_well_being`, `episode_min_well_being`, `episode_mean_well_being` |
+
+  `environments.norm_environment(results)` finds a results folder's environment by its test episode report. `environments.by_name(name)` finds it by an antecedent artefact's `environment`. `_environment` (agent-report calculations) skips Fruit Market, which has none. The `len(None)` crash is gone.
+- **`MAIN_METRICS` is M1–M5 only.** Every norm metric is in `DESCRIPTIVE_METRICS`, and `SELECTION_METRICS` is unchanged. Harvest's last table is now `robustness` (M5 only; was `robustness_norms`), so the file is `table_<condition>_robustness.tex`. `legacy_analysis` reads `MAIN_METRICS`, so it no longer sees the norms, and needs no change.
+- **Per-episode norm metrics** (`episodes.csv` of `analysis_shared/`; `norm_analysis.episode_norm_metrics`):
+  - `emerged_norms`, `cooperative_norms`, `any_cooperative`;
+  - `cooperative_proportion` (NaN with no norm);
+  - `mean_reward_per_use` (Σ reward ÷ Σ numerosity), `mean_adoption`;
+  - `first_norm_step`, `first_cooperative_step`, `norm_window_end`, from `<filepath>_norm_episodes.csv` (NaN for runs written before Phase 3);
+  - `norms_per_100_steps` = `emerged_norms` ÷ `EPISODE_LENGTH` × 100, computed in `_with_norms`.
+
+  `emerged_norms` is the norms file's count. For an episode the file doesn't list, the episode report's `num_emerged_norms` is kept.
+- **Step 4, run level** (`run_cooperative_proportion`, called in `analyse_location`): `per_seed.csv`'s `cooperative_proportion` row is Σ cooperative ÷ Σ emerged over the run's episodes. `median` and `sd` are empty, and `episodes` counts those with a norm. A run with no norm has no row. Every other norm metric's run value is the mean over episodes, as before. The per-episode proportion stays in `episodes.csv` but is left out of the long table (`environments.RUN_LEVEL_METRICS`), so no mean of proportions is ever computed.
+- **Shared location with nothing to test.** `analyse_location` returns a location with `has_tests` false when it has metrics but no main metric. Fruit Market's shared location is one: its episode-report columns and norms. Such a location is described only: `episodes.csv`, `per_seed.csv`, `across_seeds.csv`, the norm files, and a `summary.md`. It has no `contrasts.csv`, tests or tables.
+- **`analyse_norms`** writes into `analysis_shared/`. Every file is sorted.
+
+  | File | What |
+  | --- | --- |
+  | `norm_consistency.csv` | per condition, norm metric and ordered pair of societies: `seeds`, `a_higher` (seeds in which A's run mean was higher), `ties` |
+  | `emergence_curves.csv` | per run and kind (`any norm`, `cooperative norm`): `step` 0…horizon, `share` (1 − Kaplan–Meier survival), `at_risk`, `episodes` |
+  | `emergence_curves_across_seeds.csv` | per society, condition, kind and step: `mean`, `min`, `max`, `seeds` |
+  | `emergence_medians.csv` | per run and kind: `median_step` (first step with share ≥ 0.5, empty if not reached), `reached`, `horizon`, `share_by_horizon` |
+  | `emergence_summary.csv` | per society, condition and kind: `seeds`, `seeds_reached`, mean/min/max of the median step, mean/min/max of the share by the horizon |
+  | `emergence/<condition>.png` | the mean curve per society with its range band, one panel per kind, 50% marked |
+  | `norms.csv` | `society`, `test_condition`, `norm`, `seeds`, `median_share` (over the society's runs, 0 for a run it didn't emerge in), `consequent`, `cooperative`, `need_class` |
+  | `norms_by_run.csv` | each run's norms merged over its episodes (`merge_episode_norms`), with consequent, cooperative and need class |
+  | `norm_classes.csv` | (`--antecedent`) per society, condition and consequent, plus an `all cooperative` row: the distinct cooperative norms in each class (`need_based`, `need_based_self_costly`, `not_need_based`, `not_need_based_self_costly`, `unclassified`), `need_based_share`, and the mean and range of the runs' own shares. Fruit Market's offers get a row each |
+  | `norm_classes_by_seed.csv` | the same per run |
+  | `norm_outcomes.csv` | Step 7, run level: Spearman's rho of `need_based_share`, `any_cooperative` and `cooperative_norms` with the outcomes, over `all runs` and within each society. Columns: `runs`, `spearman_rho`, `direction`, and a `note` on counts against totals. No p-values |
+  | `norm_outcomes/<condition>_<norm metric>.png` | one point per run, a panel per outcome, rho over all runs in the title |
+  | `norm_outcome_episodes.csv`, `norm_outcome_episodes_by_society.csv` | Step 7, episode level: within each run, the mean inequality and minimum of episodes with and without a need-based cooperative norm (`need_based_emerged`; `any_cooperative` when the norms aren't classified), the difference, and both groups' mean episode length; then the mean and range of the differences per society |
+  | `boxplots/<condition>_<norm metric>.png` | episodes and run means, with no best society shaded |
+
+- **Need-based classification** (`NeedClassifier`). It reads a norm's antecedent labels with the artefact's vocabularies, matching the longest label first, so labels with commas parse.
+  - The first of the environment's `NEED_FEATURES` that the artefact chose decides need-based.
+  - A norm used with `own_well_being` in its lowest bucket is also self-costly.
+  - A norm whose antecedent isn't this artefact's (e.g. the legacy one) is unclassified.
+  - Only cooperative norms are classified.
+- **`summary.md`** (`norm_analysis.summary_lines`) replaces the old "Norms that emerged in every seed" block with "## Norms (described, not tested)":
+  - per condition, a table of each society's mean of run means with its 95% t-interval;
+  - per metric, the highest society and its consistency counts against each other society, ties shown; or "the same in every society";
+  - the emergence medians, the need-based counts and the rho over all runs;
+  - which norms emerged in every seed.
+
+  It never says "significant". It says when the norms weren't classified, and when the need feature isn't `min_other_well_being` (sharing then isn't conditioned on the neediest). `descriptive_summary` leaves the norm metrics to this section.
+- **`--antecedent PATH`** (`analyse(..., antecedent=)`): the artefact to classify with. `provenance.json` records its path and sha256.
+
+**Commands**
+
+```
+python -m src.data_analysis.multiseed_analysis <experiment folder or file> [--antecedent <antecedent.json>]
+```
+
+`<antecedent.json>` is the artefact the runs' norms config named (Phase 1's selection output). Without it, everything but the need-based classification is written.
+
+**Tests**
+- `tests/test_norm_analysis.py`, 18 tests:
+  - Step 4's worked example: ratio of sums 0.1875, `any_cooperative` 0.5, `cooperative_norms` 0.75.
+  - A Kaplan–Meier curve by hand: steps 3, 3 and 5, censored at 4 and 10; share 0.7 by step 5, not 0.6.
+  - The curves averaged over seeds, and the medians.
+  - Consistency counts.
+  - The classifier: comma labels, fallbacks, Fruit Market's hungry players.
+  - Norm content, with absent runs counted as 0.
+  - Spearman against scipy, the within-society correlations, and the episode comparison.
+  - The summary's neediest note.
+  - Environment dispatch.
+  - Two experiments end to end:
+    - Harvest with an artefact: every file is written, no norm metric is in any `contrasts`, `selection`, `consistency` or `paired` file, and the norms section never says "significan".
+    - Fruit Market: norms described, nothing tested, no crash.
+- `tests/test_multiseed_analysis.py` and `tests/test_metric_calculations.py` were updated:
+  - `MAIN_METRICS` is M1–M5.
+  - `table_<condition>_robustness.tex`.
+  - Step 3 tests no norm metric.
+  - The run-level proportion leaves out a run with no norm.
+
+**Differences from the plan and the phase brief, and why**
+
+- **The norms aren't classified unless `--antecedent` is given.** The runs don't record their norms config or artefact yet (Phase 3 left that open), so the analysis can't find the antecedent itself. Without it, `norm_classes.csv` isn't written, `need_class` is empty, and the episode comparison groups by `any_cooperative`. Once runs record the artefact, the option can default to it.
+- **Curves start at step 0, not day 6.** The burn-in isn't built (checklist, NormsModule). The horizon is the largest `norm_window_end` in the data (200 in Harvest's final runs), not a fixed 200, so Fruit Market's longer episodes are covered. Censoring at `norm_window_end` inherits Phase 3's off-by-one when the window closes early.
+- **The consistency counts are in their own file**, `norm_consistency.csv`, with `a_higher` rather than "beats". The main metrics' `consistency.csv` is about better, and norm metrics have no better direction.
+- **`cooperative_proportion` has two meanings, kept apart by file.** In `episodes.csv` it is each episode's proportion. In `per_seed.csv` and `across_seeds.csv` it is the run's ratio of sums. The ratio of sums is never averaged with the per-episode values.
+- **Old Harvest consequents are listed exactly** (`throw,<receiver>[,<group>]`), so old final runs keep their cooperative norms under exact matching. `throw,dead agent` isn't cooperative.
+- **`is_ignored`** (the single-run path) matches the consequent exactly and `no berries` as a whole antecedent label. The multi-seed analysis ignores no norm: its counts are of every emerged norm, as `total_norms` is.
+- **Step 7's outcomes** come from the original calculation (`agent_totals`) for Harvest and from the episode report's well-being columns for Fruit Market. Per the plan, the episode comparison uses inequality and minimum, not totals.
+- **`TABLES`** lost its norms. The table is renamed `robustness`, which changes the file name.
+- **`docs/data_analysis.md`** now says 12 tested metrics (was 14) and points to this document for the norms.
+
+**Not done in this phase**
+
+- `mean_active_share`, `mean_steps_held_per_holder` and `active_share`: they need `steps_held` and active holders (NormsModule checklist), which aren't recorded.
+- Fruit Market's descriptive trade metrics (`trades_per_agent` and the rest).
+- Counting norms that emerged with 3 against 4 living agents (Potential issues).
+- Running `legacy_analysis` on the norm metrics (optional in Step 5).
