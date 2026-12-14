@@ -1,5 +1,5 @@
 """
-The sanction observer (docs/sanction_calibration_plan.md §2.2-§2.4): at every agent-step, the unit sanction (f = 1) every ethics setup
+The sanction observer (docs/sanction_calibration.md §2.2-§2.4): at every agent-step, the unit sanction (f = 1) every ethics setup
 would give, whatever the agents are, from the same (before, after) well-being pair an ethics agent's own sanction compares. Nothing is
 added to any reward. Each sanction is split into what the agent receives (u), the part from its own entry changing (u_self) and the part
 from others' entries changing (u_others), each through EthicsModule's own principles and aggregations.

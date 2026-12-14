@@ -1,4 +1,4 @@
-# The Fruit Market sanction calibration (docs/sanction_calibration_plan.md §4.1): python run.py calibrate configs/calibration/fruit_market.yaml
+# The Fruit Market sanction calibration (docs/sanction_calibration.md §4.1): python run.py calibrate configs/calibration/fruit_market.yaml
 environment: fruit_market
 name: fruit_market_calibration               # runs/fruit_market/fruit_market_calibration/
 training_config: configs/training/fruit_market_calibration.yaml   # the sweep's learning parameters (fruit_market_learning.yaml, A3:c01)

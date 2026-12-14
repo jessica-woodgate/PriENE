@@ -13,7 +13,7 @@ test:
   reward_ablation_validation: [2000]    # the reward ablation's validation
   sweep_validation: [3000]              # the sweeps' validation
   final: [4000]                         # the final experiments' tests
-  calibration: [5000]                   # the sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.7)
+  calibration: [5000]                   # the sanction calibration's rollouts (docs/sanction_calibration.md §3.7)
   norms_pilot: [6000]                   # the norms analysis's pilot tests, which choose the antecedent (docs/norms_analysis.md);
                                         # never the final tests' seed, so the antecedent isn't chosen on the episodes that give the results
 # A purpose's runs may also use the training seeds of the purposes it shares: the sanction calibration reuses the final experiments'

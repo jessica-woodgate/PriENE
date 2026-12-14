@@ -1,5 +1,5 @@
 """
-The calibration pipeline (docs/sanction_calibration_plan.md §4): a spec is checked at once; each stage's runs are planned with their
+The calibration pipeline (docs/sanction_calibration.md §4): a spec is checked at once; each stage's runs are planned with their
 generated parts and commands; a stage waits for the one before (stage 3 for the artefact); and, end to end through run.py, a small harvest
 calibration trains its societies, rolls them out, computes both rules into an artefact, and trains a society with the calibrated
 sanction it gives.

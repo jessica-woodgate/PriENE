@@ -1,5 +1,5 @@
 """
-python run.py calibrate <spec> (docs/sanction_calibration_plan.md §4): one environment's sanction calibration.
+python run.py calibrate <spec> (docs/sanction_calibration.md §4): one environment's sanction calibration.
 
     python run.py calibrate configs/calibration/harvest.yaml --stage 1 --list       each run's command
     python run.py calibrate configs/calibration/harvest.yaml --stage 1 --status     each run's state

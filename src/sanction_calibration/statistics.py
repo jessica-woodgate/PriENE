@@ -1,5 +1,5 @@
 """
-Rollout statistics (docs/sanction_calibration_plan.md §4.4-§4.5): each rollout's observations (one .npz per society and training seed,
+Rollout statistics (docs/sanction_calibration.md §4.4-§4.5): each rollout's observations (one .npz per society and training seed,
 src/sanction_calibration/observer.py) summed over agents into one row of totals per (seed, episode), so every later statistic, and every
 bootstrap resample, is a weighted sum of rows.
 

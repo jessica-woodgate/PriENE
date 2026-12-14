@@ -1,5 +1,5 @@
 """
-The calibration's environment adapters, by name (docs/sanction_calibration_plan.md §2.1). Each is imported only when asked for, so a
+The calibration's environment adapters, by name (docs/sanction_calibration.md §2.1). Each is imported only when asked for, so a
 harvest run never imports Fruit Market's substrate facts, nor the other way round.
 """
 

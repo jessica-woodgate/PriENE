@@ -1,5 +1,5 @@
 """
-The calibration's runs, stage by stage (docs/sanction_calibration_plan.md §4.2-§4.3, §6.1), each a run.py command in a run folder of its
+The calibration's runs, stage by stage (docs/sanction_calibration.md §4.2-§4.3, §6.1), each a run.py command in a run folder of its
 own under the spec's folder (runs/<environment>/<name>/):
 
     stage 1  rollouts of the random society (by type, and uniform for sensitivity) and of the selfish society (one per training seed);

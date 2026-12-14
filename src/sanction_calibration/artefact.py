@@ -1,5 +1,5 @@
 """
-The calibration artefact (docs/sanction_calibration_plan.md §4.6): one JSON file per environment (calibration/<env>.json) with every
+The calibration artefact (docs/sanction_calibration.md §4.6): one JSON file per environment (calibration/<env>.json) with every
 statistic, seed, candidate result and rule's f, the flags, the code version and the hashes that tie it to the training config and
 scenario it was calibrated on. src/training_config.py reads f from it for a sanction part with mode: calibrated (lookup, below).
 

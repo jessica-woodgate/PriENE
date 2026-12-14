@@ -1,5 +1,5 @@
 """
-The hierarchical bootstrap (docs/sanction_calibration_plan.md §4.5): each resample draws training seeds with replacement, then episode
+The hierarchical bootstrap (docs/sanction_calibration.md §4.5): each resample draws training seeds with replacement, then episode
 indices with replacement. A resample is a pair of count matrices (resamples × seeds, resamples × episodes), so every resampled sum of a
 society's table is one einsum over its rows.
 

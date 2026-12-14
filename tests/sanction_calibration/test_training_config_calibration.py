@@ -1,5 +1,5 @@
 """
-The training config's sanction calibration parameters (docs/sanction_calibration_plan.md §3.5, §3.6): sanction_by_setup gives each
+The training config's sanction calibration parameters (docs/sanction_calibration.md §3.5, §3.6): sanction_by_setup gives each
 ethics setup its own sanction, and environment_reward_weight scales the environment's reward (0: a society trained on the sanction
 alone). Both are left out of configs, checkpoints' settings and hashes when they aren't used, so every existing config is unchanged.
 """

@@ -1,5 +1,5 @@
 """
-A calibrated sanction part (docs/sanction_calibration_plan.md §3.5): read_part takes f from the artefact (per setup or shared, at its
+A calibrated sanction part (docs/sanction_calibration.md §3.5): read_part takes f from the artefact (per setup or shared, at its
 lambda or another), and refuses an artefact calibrated with other learning or rewards parts, flagged results, positive_sanction_only and
 unknown keys; run resolution refuses a training run in another scenario and records the artefact's hash; mode: fixed and plain numbers
 are read as before.

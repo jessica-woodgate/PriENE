@@ -345,7 +345,7 @@ parser = argparse.ArgumentParser(description="Program options")
 parser.add_argument("option", choices=["test", "train", "graphs", "experiments", "sweep", "calibrate"],
                     help="Choose the program operation (experiments: run every run of an experiment file, see src/experiments.py; sweep: "
                          "the learning-parameter sweep, see docs/learning_sweep.md; calibrate: the sanction calibration, see "
-                         "docs/sanction_calibration_plan.md)")
+                         "docs/sanction_calibration.md)")
 parser.add_argument("experiment_file", nargs="?", default=None,
                     help="experiments: the experiment file (configs/experiments/*.yaml); calibrate: the spec (configs/calibration/*.yaml)")
 #the sanction calibration (src/sanction_calibration/cli.py); --list, --status, --retry-failed, --workers, --only and the job scripts'
@@ -439,7 +439,7 @@ described.add_argument("--purpose", default=None, help="What the run is for (con
 described.add_argument("--learning", default=None, help="The training config's learning part (with --rewards and --sanction)")
 described.add_argument("--rewards", default=None, help="The training config's rewards part")
 described.add_argument("--sanction", default=None, help="The training config's sanction part: a file or a number")
-#a sanction calibration's test runs (docs/sanction_calibration_plan.md §3.4)
+#a sanction calibration's test runs (docs/sanction_calibration.md §3.4)
 described.add_argument("--test-epsilon", type=float, default=None, help="Test: agents act epsilon-greedily with this epsilon (1: a random society)")
 described.add_argument("--random-actions", choices=["uniform", "by_type"], default=None,
                        help="Test: how a random action is drawn: any allowed action, or an action type and then an action of it")

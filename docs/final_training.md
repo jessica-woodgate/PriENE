@@ -19,7 +19,7 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
   - it is marked final by `python run.py sweep --harvest --write-final` (or, for `harvest_final.yaml`, harvest's earlier sweep steps,
     since removed) and hasn't been edited since (its header records the SHA-256 of its body); or
   - it is a composed config (`compose: {learning, rewards, sanction}`) whose learning part is marked final in that way, and whose parts
-    load. A calibrated sanction part (docs/sanction_calibration_plan.md, "Step by step") is checked against its artefact as it loads.
+    load. A calibrated sanction part (docs/sanction_calibration.md, "Step by step") is checked against its artefact as it loads.
 
 ## 2. Freeze
 

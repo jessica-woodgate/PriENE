@@ -1,5 +1,5 @@
 """
-The calibration rules (docs/sanction_calibration_plan.md §4.5), on societies' statistics (src/sanction_calibration/statistics.py), with
+The calibration rules (docs/sanction_calibration.md §4.5), on societies' statistics (src/sanction_calibration/statistics.py), with
 bootstrap uncertainty (src/sanction_calibration/bootstrap.py):
 
     Rule A (per-step matching):  f = λ · E|r_t|[selfish] / E|u_t|[selfish]

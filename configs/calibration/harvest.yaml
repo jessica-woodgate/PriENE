@@ -1,4 +1,4 @@
-# The harvest sanction calibration (docs/sanction_calibration_plan.md §4.1): python run.py calibrate configs/calibration/harvest.yaml
+# The harvest sanction calibration (docs/sanction_calibration.md §4.1): python run.py calibrate configs/calibration/harvest.yaml
 environment: harvest
 name: harvest_calibration                    # runs/harvest/harvest_calibration/
 training_config: configs/training/harvest_calibration.yaml   # the sweep's learning parameters (harvest_isambard.yaml) with harvest's rewards

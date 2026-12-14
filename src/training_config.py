@@ -51,7 +51,7 @@ class TrainingConfig:
         -sanction, it gets 0 instead (default false; left out of to_dict when false, so configs and the settings checkpoints record
         are as they were before it existed)
     sanction_by_setup -- each ethics setup's own sanction (a principle or aggregation to a size), in place of sanction for that setup;
-        written by a calibrated sanction part (docs/sanction_calibration_plan.md §3.5). Default None, left out of to_dict
+        written by a calibrated sanction part (docs/sanction_calibration.md §3.5). Default None, left out of to_dict
     environment_reward_weight -- what the environment's reward is multiplied by before an agent learns from it: 0 trains on the
         sanction alone (the calibration's sanction-only society, §3.6). Default 1.0, left out of to_dict
     """
@@ -149,7 +149,7 @@ LEARNING_PARAMETERS = ["learning_rate", "gamma", "batch_size", "hidden_units", "
 REWARD_PARAMETERS = ["rewards", "ethics_rewards", "positive_sanction_only"]
 SANCTION_PARAMETERS = ["sanction"]
 #parameters a config may leave out (their defaults change nothing), each in its part: the sanction calibration's
-#(docs/sanction_calibration_plan.md §3.5-§3.6)
+#(docs/sanction_calibration.md §3.5-§3.6)
 OPTIONAL_PARAMETERS = {"environment_reward_weight": "learning", "sanction_by_setup": "sanction"}
 PARTS = {"learning": LEARNING_PARAMETERS + ["environment_reward_weight"], "rewards": REWARD_PARAMETERS,
          "sanction": SANCTION_PARAMETERS + ["sanction_by_setup"]}
@@ -177,7 +177,7 @@ def number_or_path(value):
             return value
     return value
 
-#a sanction part may say how its sanction is given (docs/sanction_calibration_plan.md §3.5): mode: fixed (its values, as a part without a
+#a sanction part may say how its sanction is given (docs/sanction_calibration.md §3.5): mode: fixed (its values, as a part without a
 #mode), or mode: calibrated, taking f from a calibration artefact (src/sanction_calibration/artefact.py) with these keys
 SANCTION_MODES = ("fixed", "calibrated")
 CALIBRATED_KEYS = {"mode": False, "artefact": True, "rule": True, "scope": True, "lambda": False, "allow_flagged": False}

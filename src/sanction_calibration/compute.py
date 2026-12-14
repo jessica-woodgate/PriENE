@@ -1,5 +1,5 @@
 """
-From the calibration's rollouts to its artefact (docs/sanction_calibration_plan.md §4.4-§4.6): each complete rollout's observations as a
+From the calibration's rollouts to its artefact (docs/sanction_calibration.md §4.4-§4.6): each complete rollout's observations as a
 society's statistics, both rules' f for every setup and scope with bootstrap intervals, and the artefact recording them with everything
 that ties them to their inputs. With only stage 1's rollouts, Rule B is left out (it needs stage 2's candidates).
 

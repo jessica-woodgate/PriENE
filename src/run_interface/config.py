@@ -103,7 +103,7 @@ class TrainingOptions:
 
 @dataclass(frozen=True)
 class TestOptions:
-    """A test run's agents and outputs for a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4), and the norms
+    """A test run's agents and outputs for a sanction calibration's rollouts (docs/sanction_calibration.md §3.4), and the norms
     pilot's step log; a run at these defaults has none (RunConfig.test_options None), so its RunConfig and run.json are as before"""
     #agents act epsilon-greedily with this epsilon (1: a random society)
     test_epsilon: float = 0.0

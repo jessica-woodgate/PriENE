@@ -1,5 +1,5 @@
 """
-A calibration spec (configs/calibration/<env>.yaml; docs/sanction_calibration_plan.md §4.1): what one environment's calibration runs and
+A calibration spec (configs/calibration/<env>.yaml; docs/sanction_calibration.md §4.1): what one environment's calibration runs and
 computes. Loaded and checked at once, every problem named.
 
     spec = load("configs/calibration/harvest.yaml")

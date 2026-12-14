@@ -76,7 +76,7 @@ RUN_FIELDS = [
     Field("continue_run", "bool", None, modes=("train",), part="training_options",
           help="continue a stopped training run whose checkpoint is outside a run folder"),
     Field("num_threads", "int", None, minimum=1, part="threads", help="TensorFlow's threads, so runs can share a machine"),
-    #a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4)
+    #a sanction calibration's rollouts (docs/sanction_calibration.md §3.4)
     Field("test_epsilon", "float", 0.0, minimum=0.0, maximum=1.0, modes=("test",), part="test_options",
           help="agents act epsilon-greedily with this epsilon (1: a random society)"),
     Field("random_actions", "str", "uniform", choices=("uniform", "by_type"), modes=("test",), part="test_options",
@@ -366,7 +366,7 @@ def _training_config(r, mode, values):
 
 def _calibrated_sanction(r, mode, values, config, sanction):
     """
-    A sanction a calibration gave (docs/sanction_calibration_plan.md §3.5): the learning and rewards parts must be the ones it was
+    A sanction a calibration gave (docs/sanction_calibration.md §3.5): the learning and rewards parts must be the ones it was
     calibrated with; a training run must be in the scenario it was calibrated in (a test runs its checkpoint in any scenario); and the
     artefact's hash is recorded with the training config's files
     """

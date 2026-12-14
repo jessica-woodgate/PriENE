@@ -42,7 +42,7 @@ class DQN:
         self.replay_rng = replay_rng if replay_rng is not None else np.random.default_rng()
         self.action_mask = None if action_mask is None else np.asarray(action_mask, dtype=bool)
         #action types (lists of action indices) a random action is drawn by: a type, then an action of it (a sanction calibration's
-        #random society, docs/sanction_calibration_plan.md §2.5); None: any action, as always
+        #random society, docs/sanction_calibration.md §2.5); None: any action, as always
         self.action_groups = None
         self.compiled = compiled
         self._compiled_steps = {}

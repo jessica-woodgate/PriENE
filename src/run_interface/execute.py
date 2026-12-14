@@ -316,7 +316,7 @@ def continued_episodes(checkpoint_path, agent_types, society_mix, file_strings, 
 
 def apply_test_options(config, model_inst):
     """
-    A test run's test options (RunConfig.test_options; docs/sanction_calibration_plan.md §3.4) on a model just built: every agent's
+    A test run's test options (RunConfig.test_options; docs/sanction_calibration.md §3.4) on a model just built: every agent's
     epsilon, random actions drawn by type (the scenario's action types, src/sanction_calibration/environments/), and the sanction
     observer, attached to the model's hook. Returns the observer (None: not observing)
     """

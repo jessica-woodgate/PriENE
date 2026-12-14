@@ -177,7 +177,7 @@ The result is a file, `calibration/<environment>.json`, which training configs t
 
 ### How to calibrate and train with the result
 
-The commands are for harvest. The full explanation is in `docs/sanction_calibration_plan.md` ("Step by step"); on Isambard 3, follow
+The commands are for harvest. The full explanation is in `docs/sanction_calibration.md` ("Step by step"); on Isambard 3, follow
 `docs/isambard3.md` §3. Fruit Market works the same way, once its spec `configs/calibration/fruit_market.yaml` is written (after its
 learning-parameter sweep).
 

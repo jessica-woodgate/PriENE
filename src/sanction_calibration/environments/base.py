@@ -1,5 +1,5 @@
 """
-What the calibration needs to know about an environment (docs/sanction_calibration_plan.md §2.1), and nothing else: building and seeding
+What the calibration needs to know about an environment (docs/sanction_calibration.md §2.1), and nothing else: building and seeding
 the environment, loading checkpoints and running episodes stay with run.py; an adapter says which flags build the calibration scenario,
 where existing reference runs are, how training ends, how actions group into types, and where the observer hooks in.
 """

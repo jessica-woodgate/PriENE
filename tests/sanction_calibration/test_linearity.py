@@ -1,5 +1,5 @@
 """
-The ethics sanction is linear in its size f (docs/sanction_calibration_plan.md §1), and EthicsModule's principle_votes and aggregate
+The ethics sanction is linear in its size f (docs/sanction_calibration.md §1), and EthicsModule's principle_votes and aggregate
 (added for the calibration's observer) give exactly what the module gave before them: the same values and the same types, so agents'
 rewards and every report are unchanged.
 """

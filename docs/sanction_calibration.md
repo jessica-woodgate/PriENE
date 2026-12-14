@@ -1,7 +1,8 @@
-# Sanction calibration: plan (revision 2, checked against the code)
+# Sanction calibration: plan, implementation and results
 
 > **Implemented for harvest (8 Dec 2026), steps 1–8; see §9 for where the code differs from this plan and what is still to do.**
-> Fruit Market's spec waits on its learning-parameter sweep (§7.2 item 1).
+> Fruit Market's spec was written on 14 Dec 2026, from its learning-parameter sweep's choice (A3:c01). **Results so far are in §10**
+> (harvest stage 1, Rule A, 14 Dec 2026). This file was `docs/sanction_calibration_plan.md` until 14 Dec 2026.
 >
 > **Plan (8 Dec 2026, revision 2).** It plans `src/sanction_calibration/`, which
 > chooses the ethics sanction magnitude f for an environment by one of two rules (A: per-step matching, B: gap matching), writes the
@@ -732,10 +733,96 @@ sanction part; 8 the pipeline (`spec.py`, `plan.py`, `launch.py`, `compute.py`, 
 
 **Not built yet:**
 - `criterion.py` (§6.3): it needs stage 3 in both environments.
-- The Fruit Market spec (`configs/calibration/fruit_market.yaml`), once its sweep gives a final config.
 - An end-to-end Fruit Market test through the pipeline (the hooks and `--agent-report n` are tested on the stand-in and on Melting Pot;
   the pipeline itself only on harvest).
 
 **Seen in the smoke test:** after 2 training episodes a greedy society never forages, so no sanction fires on it and Rule A's f is
 infinite (`never_fires`) and refused for training. Real calibration runs use converged societies; a society that never triggers a
 setup's sanction gives that setup no Rule A f, by design.
+
+**Since then (14 Dec 2026):**
+- **The specs train their own references.** The sweep chose different learning parameters from `harvest_final.yaml`
+  (`configs/training/harvest_isambard.yaml`), so `configs/calibration/harvest.yaml` no longer names `selfish_runs` or
+  `f1_candidate_runs`: stage 1 trains the selfish society and stage 2 trains f_c = 1, as for Fruit Market. Both specs' training configs
+  (`harvest_calibration.yaml`, `fruit_market_calibration.yaml`) compose the sweep's learning part with a sanction part (the loader
+  needs one; the calibration writes each run's own).
+- **Fruit Market trains until converged**, capped at 2,000 episodes as its sweep's step A3 did, instead of its config's budget (with
+  `max_training_episodes: null` that would have stopped at the exploration floor, about 150 episodes, where A3 needed 580–800).
+- **`--until-converged` is passed as a switch.** The adapters built it with `run_flags`, which gave it a value (`--until-converged y`)
+  that run.py rejects, so every stage-1 training run on Isambard 3 failed at once. Both adapters now use `until_converged_flags`;
+  `tests/sanction_calibration/test_environments.py` checks them.
+
+---
+
+## 10. Results
+
+### 10.1 Harvest, stage 1: Rule A (14 Dec 2026)
+
+Five selfish societies (training seeds 1–5, each trained until converged on `harvest_isambard.yaml` with harvest's rewards), each
+rolled out for 50 episodes at test seed 5000, and the two random societies. `python run.py calibrate configs/calibration/harvest.yaml
+--compute` on Isambard 3; λ = 1, the random society by type. Intervals are the hierarchical bootstrap's 95% (§4.5).
+
+| Setup | f_A | 95% interval | Firing rate (selfish) | Self-only rate |
+|---|---|---|---|---|
+| utilitarian | 1.021 | [1.019, 1.023] | 0.2241 | 0.2241 |
+| veto | 1.021 | [1.019, 1.023] | 0.2241 | 0.2241 |
+| optimist | 1.021 | [1.019, 1.023] | 0.2241 | 0.2241 |
+| egalitarian | 1.038 | [1.031, 1.049] | 0.2205 | 0.2205 |
+| majoritarian | 2.038 | [1.969, 2.112] | 0.1122 | 0.1122 |
+| **average (reference)** | **2.374** | **[2.305, 2.447]** | 0.1122 | 0.1122 |
+| maximin | 2.922 | [2.773, 3.070] | 0.0783 | 0.0783 |
+
+No setup is flagged. G_ext per agent-episode: selfish 39.5, random by type −8.5, random uniform −8.3.
+
+**Where the values come from.** Rule A is f^s = E|r| / E|u^s| on the selfish rollouts (λ = 1). Every principle, veto, optimist and
+majoritarian (clamped to ±1) gives a unit sanction of exactly ±1 when it fires, so for them E|u^s| is the firing rate, and every one
+of their f values gives the same E|r| = f × firing rate ≈ 0.229 per agent-step (1.021 × 0.2241, 1.038 × 0.2205, 2.038 × 0.1122,
+2.922 × 0.0783). Average gives the mean of the three votes, so its sanction can be 1/3 or 2/3: from its f, E|u| = 0.229 / 2.374 =
+0.096, or a mean of 0.86 on the steps it fires. f therefore differs between setups because they fire on different shares of steps,
+and with different sizes, not because of anything about the reward:
+- **Utilitarian, veto and optimist** fire on the same steps (the gap between them, 6 × 10⁻⁶ of steps, is the rare throws, below), so
+  their E|u| and f are equal.
+- **Majoritarian and average** fire on half as many steps as utilitarian and egalitarian. They fire when the votes' sum isn't 0, so on
+  about half of the steps where utilitarian or egalitarian fires, the other principle's vote cancels it. A likely cause (not measured:
+  the observer doesn't record the votes jointly): when an agent eats, total well-being rises (utilitarian +1), while inequality falls
+  if the eater was worse off than average and rises if it was better off (egalitarian +1 or −1), so the two disagree about half the
+  time. Average's f is above majoritarian's because its sanction is also fractional when it fires.
+- **Maximin** fires least: only a change at the minimum well-being, or in how many agents share it, moves its vote.
+
+**Why the shared f is 2.374.** Shared scope gives every setup the reference setup's f (§4.5). The spec names the reference setup in
+advance (`reference_setup: average`), so the shared f_A is average's 2.374: the f at which an average agent's sanction per agent-step
+is, on average, as large as a selfish agent's reward per agent-step (2.374 × 0.096 ≈ 0.229). The plan doesn't record why average was
+made the reference; it is the only setup whose sanction reflects all three principles' votes in proportion, which may be the reason.
+
+**Why not f = 1, which four of the seven setups give.** f ≈ 1 for utilitarian, veto, optimist and egalitarian isn't a preference the
+principles express: each per-setup f is only the scale at which that setup's sanction would match the reward. Some suggested reasons
+why the rule doesn't (and shouldn't) choose 1:
+1. **Shared scope isn't a vote across setups.** The rule takes the reference setup's f; how many setups have a similar per-setup f
+   doesn't enter. A majority or median rule would be a different rule, and choosing it after seeing the values would be post hoc.
+2. **f ≈ 1 for those four setups reflects harvest's reward scale rather than ethics.** Almost all their sanctions are self-directed
+   (below) and fire when an agent eats, which is also when it earns its reward (`suggested_s1_penalty10.yaml`: eat 1, forage and
+   throw 0, so E|r| ≈ 0.229 is mostly eating). A unit sanction on about the same steps as a unit reward gives f ≈ 1 by construction. (harvest_final's hand-chosen sanction of 1.0 matched these
+   four setups for the same reason.)
+3. **At f = 1, the reference setup would be under-sanctioned.** Average's sanction would be 0.096 per agent-step, 0.42 of the selfish
+   reward, and maximin's 0.078, 0.34 of it. Rule A's purpose is that the sanction and the reward have the same weight for the
+   reference setup.
+4. **No shared f matches every setup.** The setups' f_A run from 1.02 to 2.92, so any shared f over-sanctions some setups relative to
+   the reward and under-sanctions others. At 2.374, utilitarian, veto and optimist receive about 2.3 × the selfish reward per
+   agent-step (2.374 × 0.224 = 0.53), and maximin about 0.8 × (2.374 × 0.078 = 0.19). This is the cost of shared scope; per-setup scope
+   (stage 4, §6.1) gives each setup its own f, about 1 for those four.
+
+Keeping average as the reference, with the shared f = 2.374, is as the plan decided. Changing the reference setup, or using per-setup
+scope, is a decision to record here with its reason, made before stage 3 trains with the result.
+
+**Almost every sanction is self-directed.** For every setup the self-only rate equals the firing rate to within 6 × 10⁻⁶: the
+selfish society's sanctions come from agents changing their own well-being (mostly eating), not other agents'. In harvest another
+agent's well-being changes during one agent's step only through a successful throw (§2.3), and selfish agents almost never throw.
+The others-only f_A (39,927 for every setup) is E|r| over an almost-zero E|u_others|; it is reported only and has no meaning as a
+sanction size. So Rule A, in harvest, sets f by the sanction agents give themselves for eating; it is not calibrated on effects on
+others, which the selfish society barely has. Rule B's candidates are ethics societies, which do throw, so its sanction gap includes
+effects on others; comparing f_B with f_A after stage 2 shows how much that changes the result.
+
+**Random societies.** By type (−8.5) and uniform (−8.3) differ by 0.2 against a selfish–random gap of about 48, so Rule B's numerator
+doesn't depend on which random society is used (§6.2's sensitivity check).
+
+**Next:** stage 2 (Rule B's candidates for the reference setup, average). Fruit Market's stage 1 is running.

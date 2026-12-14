@@ -1,5 +1,5 @@
 """
-Rule A and Rule B (src/sanction_calibration/rules.py) on synthetic statistics: the worked examples of docs/sanction_calibration_plan.md,
+Rule A and Rule B (src/sanction_calibration/rules.py) on synthetic statistics: the worked examples of docs/sanction_calibration.md,
 λ, the clamp and flags, the anchor, scopes and the self/others report.
 """
 import numpy as np

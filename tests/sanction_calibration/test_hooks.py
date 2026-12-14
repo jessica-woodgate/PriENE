@@ -1,5 +1,5 @@
 """
-The sanction observer's hooks in both models (docs/sanction_calibration_plan.md §3.2, §3.3): what the observer records for an agent-step is
+The sanction observer's hooks in both models (docs/sanction_calibration.md §3.2, §3.3): what the observer records for an agent-step is
 what an ethics agent in that state is given (u × f == its sanction, step by step, for every setup), its environment reward is the
 unweighted reward, the episode that run_simulation's finish_episode(collect_data=False) ends is never counted, Fruit Market's grapples
 are counted, and with no observer (or with one) nothing the agents do changes.

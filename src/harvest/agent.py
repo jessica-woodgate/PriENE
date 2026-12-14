@@ -176,7 +176,7 @@ class HarvestAgent(LearningAgent):
             observer.reward(self.unique_id, reward_vector[0])
         weight = self.model.training_config.environment_reward_weight
         if weight != 1.0:
-            #the environment's reward (the action's, and death's or survival's) weighted, the sanction not (docs/sanction_calibration_plan.md;
+            #the environment's reward (the action's, and death's or survival's) weighted, the sanction not (docs/sanction_calibration.md;
             #0 trains a sanction-only society); left alone at 1.0 so every existing run's rewards are unchanged
             reward_vector = reward_vector.astype(float)
             reward_vector[0] *= weight

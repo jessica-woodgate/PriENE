@@ -1,5 +1,5 @@
 """
-The harvest adapter (docs/sanction_calibration_plan.md §2.1): basic harvest as the learning-parameter sweep trains it (4 agents, 200
+The harvest adapter (docs/sanction_calibration.md §2.1): basic harvest as the learning-parameter sweep trains it (4 agents, 200
 days, no seasons, homogeneous; src/sweep/environments/harvest.py), trained until converged as the final runs are. The observer's hook is
 HarvestAgent.perform_transition (model.sanction_observer).
 """

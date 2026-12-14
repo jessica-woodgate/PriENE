@@ -1,5 +1,5 @@
 """
-A test run's options for a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4): --test-epsilon, --random-actions,
+A test run's options for a sanction calibration's rollouts (docs/sanction_calibration.md §3.4): --test-epsilon, --random-actions,
 --observe-sanctions and --agent-report resolve into RunConfig.test_options (None at their defaults, so no other run changes), are refused
 in training, and give a random society whose actions are drawn by type and whose sanctions are observed.
 """
