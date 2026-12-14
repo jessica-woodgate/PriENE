@@ -1,0 +1,4 @@
+# Sensitivity check: the fitness decay rate λ (docs/norms_analysis.md, Sensitivity checks). Every other setting is the main config's.
+# Fitness decides what clipping removes (Step 2), so this changes norms only where behaviour bases reach the cap.
+extends: ../harvest_final.yaml
+decay_rate: 0.99

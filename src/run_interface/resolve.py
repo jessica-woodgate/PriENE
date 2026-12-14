@@ -88,6 +88,10 @@ RUN_FIELDS = [
     #the norms analysis's pilot (docs/norms_analysis.md, Step 1)
     Field("log_steps", "bool", False, modes=("test",), part="test_options",
           help="write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)"),
+    #the norms analysis's final and sensitivity runs (docs/norms_analysis.md, Running the experiments)
+    Field("norms_config", "str", None, modes=("test",), part="test_options",
+          applies=lambda v: v.get("norms", True) and v.get("norms_module", "rule_based") == "rule_based",
+          help="the rule-based norms' settings: a norms config file (configs/norms/, src/norms_config.py)"),
 ]
 RUN_FIELD_NAMES = {f.name for f in RUN_FIELDS}
 #old flags' names, still accepted, and the new field each stands for
@@ -249,6 +253,13 @@ def _mode_rules(mode, values):
         problems.append("--until-converged: needs the run's data written (convergence is assessed from its episode report); drop --write-data n")
     if values.get("output_root") and values.get("run_folder"):
         problems.append("--run-folder and --output-root: give one (the run folder is named outright, or made under the output root)")
+    if values.get("norms_config"):
+        #read now, so a missing file, an unknown setting or an artefact with another hash is found before anything runs
+        from src import norms_config
+        try:
+            norms_config.load(values["norms_config"]).record()
+        except (OSError, ValueError) as error:
+            problems.append(f"--norms-config {values['norms_config']}: {error}")
     return problems
 
 

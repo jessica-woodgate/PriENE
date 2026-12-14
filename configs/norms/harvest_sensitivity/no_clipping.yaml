@@ -1,0 +1,8 @@
+# Sensitivity check: no clipping (docs/norms_analysis.md, Sensitivity checks). Every other setting is the main config's.
+# An agent adds at most one behaviour per step, and a Harvest test episode has 200 steps, so a base never holds more than 200 behaviours
+# and a cap of 200 never clips (clipping removes behaviours only above the cap). The runs' behaviours_clipped_<id> columns
+# (<filepath>_norm_episodes.csv) confirm it. A Fruit Market alternative would need its episode length, 1000.
+# The plan says to skip this check in Harvest if the pilot shows bases stay under 100 (behaviour_base_sizes.csv of the antecedent
+# selection): it would then change nothing.
+extends: ../harvest_final.yaml
+n_max_behaviours: 200

@@ -12,6 +12,7 @@ under the current directory, the same way. A complete run stops there (a complet
 or the prompt does), an incomplete or stopped training run continues from its checkpoint, an incomplete test run restarts with its earlier
 outputs moved aside; SIGTERM or SIGUSR1 stop a training run at the end of its episode (with a checkpoint) and a test run at once.
 """
+import contextlib
 import datetime
 import glob
 import os
@@ -355,6 +356,34 @@ def attach_step_log(config, model_inst, file_string, society, condition):
     return model_inst.step_log
 
 
+def norms_config_of(config):
+    """
+    A test run's norms config (--norms-config; src/norms_config.py), read before the run enters its run folder (a relative path is the
+    working directory's when the run was launched): (NormsConfig, what run.json records of it), or (None, None) when none is given, so
+    every other run's run.json is as before
+    """
+    options = config.test_options
+    if options is None or options.norms_config is None or config.mode != "test":
+        return None, None
+    from src import norms_config
+    path = os.path.abspath(options.norms_config)
+    return norms_config.load(path), norms_config.run_record(path)
+
+
+@contextlib.contextmanager
+def norms_settings(norms):
+    """The run's norms config, set where every model reads it (SocietyModel.norms_config) for as long as the run lasts, then the one
+    before it put back, so a later run in the same process (a test) starts from the defaults"""
+    from src.society_model import SocietyModel
+    before = SocietyModel.norms_config
+    if norms is not None:
+        SocietyModel.norms_config = norms
+    try:
+        yield
+    finally:
+        SocietyModel.norms_config = before
+
+
 def save_observations(observer, file_string, stop):
     """The observer's record of a run that finished (a stopped run's is left unwritten)"""
     if observer is not None and not stop.requested:
@@ -442,10 +471,12 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         training_config = training_config_of(config, checkpoint_path)[0]
     flags = {"continue_run": config.training_options.continue_run}
     condition = naming.fruit_market_condition(settings, mix, naming.config_name(config))
+    norms, norms_record = norms_config_of(config)
     enter_run_folder(config, condition,
                      {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
                       "write_data": config.outputs.write_data, "max_episodes": max_episodes,
-                      "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags, ask_continue)
+                      "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict(),
+                      **({"norms_config": norms_record} if norms_record else {})}, flags, ask_continue)
     start_episodes = {}
     track_norms, norms_module_type = False, "rule_based"
     if training:
@@ -497,7 +528,8 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
             model_inst.backend.close()
             if stop.requested:
                 raise RunStopped(signal.Signals(stop.requested[0]).name)
-    run_recorded(config, run, stop)
+    with norms_settings(norms):
+        run_recorded(config, run, stop)
 
 
 def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
@@ -543,12 +575,14 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
     agent_type = config.society.agent_types
     condition = naming.harvest_condition(config.scenario.name, seasons, season_length, num_allocations, mixed_allotments,
                                          config.society.mix, num_agents, max_days, commons_parameters, config_name)
+    norms, norms_record = norms_config_of(config)
     enter_run_folder(config, condition,
                      {"scenario": config.scenario.name, "seasons": seasons, "season_length": season_length if seasons else None,
                       "max_days": max_days, "society_mix": config.society.mix, "agent_type": agent_type, "num_agents": num_agents,
                       "num_allocations": num_allocations, "mixed_allotments": mixed_allotments, "commons_parameters": commons_parameters,
                       "write_data": write_data, "max_episodes": max_episodes, "checkpoint": None if training else checkpoint_path,
-                      "training_config": training_config.to_dict()}, flags, ask_continue)
+                      "training_config": training_config.to_dict(), **({"norms_config": norms_record} if norms_record else {})},
+                     flags, ask_continue)
     start_episodes = {}
     if training:
         training_types = agent_types_to_run(config.society.mix) if agent_type == "all" else [agent_type]
@@ -589,4 +623,5 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
         for this_type in types:
             build_and_run(config, scenario, {**common, "agent_type": this_type, "start_episode": start_episodes.get(this_type, 1)}, stop,
                           condition)
-    run_recorded(config, run, stop)
+    with norms_settings(norms):
+        run_recorded(config, run, stop)

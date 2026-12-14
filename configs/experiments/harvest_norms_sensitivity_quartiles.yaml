@@ -1,0 +1,24 @@
+# A norms sensitivity check (docs/norms_analysis.md, Sensitivity checks): bucket boundaries at quartiles (main tertiles), every other setting
+# the main one (configs/norms/harvest_sensitivity/quartiles.yaml extends configs/norms/harvest_final.yaml). Every society and training seed in
+# one test condition, colours without seasons (decided 14 Dec 2026), at the final test seed and 200 episodes per network. Test episode k
+# is reseeded from (test seed, k), so these are the first 200 episodes of harvest_norms_final's colours runs: compare with those
+# (src/data_analysis/norm_sensitivity.py). Freeze after harvest_norms_final, with the same code.
+#   python run.py experiments configs/experiments/harvest_norms_sensitivity_quartiles.yaml --freeze
+#   python run.py experiments configs/experiments/harvest_norms_sensitivity_quartiles.yaml --max-workers 8
+#   python run.py experiments configs/experiments/harvest_norms_sensitivity_quartiles.yaml --status
+kind: norms_test
+name: harvest_norms_sensitivity_quartiles
+output_root: runs
+training_experiment: runs/harvest/harvest_final
+purpose: final
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+test_seed: 4000
+test_episodes: 200
+norms: y
+norms_module: rule_based
+norms_config: configs/norms/harvest_sensitivity/quartiles.yaml
+log_steps: n
+num_threads: 1
+tests:
+  - {scenario: colours, seasons: n}

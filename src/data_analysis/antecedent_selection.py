@@ -5,6 +5,8 @@ src/fruit_market/antecedent_schema.py), and the candidates, labels and boundarie
 
     python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot
     python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --out <folder>
+    python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --refit <antecedent.json> --buckets 4
+        # the bucket-boundary sensitivity check: the chosen features, refitted into quartiles (refit)
 
 It reads every step log (reports/step_log_*.csv.gz, run.py --log-steps) under the experiment folder, then:
     1. fits each candidate's bucket boundaries (Step 1B): tertiles of its values, each society x condition weighted equally; own
@@ -176,11 +178,11 @@ def scan(task):
             "rows": len(frame), "histograms": histograms, "well_being": _well_being_check(frame, steps, schema, num_agents)}
 
 
-def fit_specs(scans, schema, num_agents, blocks):
+def fit_specs(scans, schema, num_agents, blocks, buckets=ant.BUCKETS):
     """
     Every candidate fitted on the episode blocks given: each society x condition counts equally, its weight spread evenly over its values
-    (agent-steps; for well-being, own and living others' values pooled). Returns the fitted specs (sorted by name) and the well-being
-    boundaries
+    (agent-steps; for well-being, own and living others' values pooled), into buckets quantiles (3: tertiles, the main analysis; 4:
+    quartiles, the sensitivity check). Returns the fitted specs (sorted by name) and the well-being boundaries
     """
     by_group = {}
     for s in scans:
@@ -198,7 +200,7 @@ def fit_specs(scans, schema, num_agents, blocks):
                 weights.append(group_counts / group_counts.sum())
         if not values:
             return [], None
-        return ant.fit_boundaries(np.concatenate(values), np.concatenate(weights))
+        return ant.fit_boundaries(np.concatenate(values), np.concatenate(weights), buckets)
 
     well_being, well_being_values = boundaries_for("well_being")
     out = []
@@ -651,6 +653,7 @@ def run(folder, out=None, environment=None, workers=1, min_gain=MIN_GAIN, max_fe
               "observation_size": loaded["observation_size"], "well_being_boundaries": loaded["well_being"]["all"],
               "features": [specs[name] for name in chosen],
               "fitted": {"on": "the pilot's step logs, every episode", "weighting": "each society x condition equally",
+                         "buckets": ant.BUCKETS,
                          "episodes": [loaded["episodes"][0], loaded["episodes"][-1]],
                          "groups": [{"society": s, "condition": c} for s, c in data.groups]},
               "selection": {"experiment": os.path.relpath(folder, REPO), "min_gain": min_gain, "max_features": max_features,
@@ -667,6 +670,79 @@ def run(folder, out=None, environment=None, workers=1, min_gain=MIN_GAIN, max_fe
     log(f"chosen: {', '.join(chosen) or '(none)'}; fidelity {score:.4f}; written to {out}")
     return {"out": out, "chosen": chosen, "fidelity": score, "selections": selections, "fidelity_table": fidelity_table,
             "action_table": action_table, "checks": checks, "scale": scale, "record": record, "bases": bases}
+
+
+def refit(folder, artefact, buckets, out=None, workers=1, log=print):
+    """
+    The bucket-boundary sensitivity check's antecedent (docs/norms_analysis.md, Sensitivity checks): the features artefact chose, in its
+    order, with their boundaries fitted again on the same pilot logs into buckets quantiles (4: quartiles) instead of tertiles, by the
+    same rule and weighting (fit_specs). The features are not chosen again, so the check changes only the boundaries. Writes, into out
+    (default <experiment>/analysis/antecedent_selection_<buckets>_buckets/, which must not exist):
+        antecedent.json   the refitted antecedent, for the alternative's norms config
+        boundaries.csv    each chosen feature's boundaries and labels, the main artefact's and the refit's
+        summary.md, provenance.json
+    """
+    folder = os.path.abspath(folder)
+    out = os.path.abspath(out or os.path.join(folder, f"{OUT}_{buckets}_buckets"))
+    if os.path.exists(out):
+        raise SystemExit(f"{out} exists: choose another --out, or move it aside (outputs are never overwritten)")
+    with open(artefact) as file:
+        main = json.load(file)
+    ant.check(main)
+    paths = find_logs(folder)
+    if not paths:
+        raise SystemExit(f"no step logs ({FILE_PREFIX}*{FILE_SUFFIX}) under {folder}: refit on the pilot the artefact was chosen on")
+    layouts = {log_layout(path) for path in paths}
+    if layouts != {(main["num_agents"], main["observation_size"])}:
+        raise SystemExit(f"the step logs' agents and observation sizes {sorted(layouts)} aren't the artefact's "
+                         f"({main['num_agents']}, {main['observation_size']})")
+    environment = main["environment"]
+    schema = environment_schema(environment, main["num_agents"], main["observation_size"])
+    log(f"{len(paths)} step logs, {environment}: refitting {', '.join(s['name'] for s in main['features']) or '(no features)'} into "
+        f"{buckets} buckets")
+    #one block holding every episode: the main fit's episodes
+    scans = _map(scan, [(path, environment, main["num_agents"], main["observation_size"], []) for path in paths], workers)
+    episodes = sorted({e for s in scans for e in s["episodes"]})
+    if main.get("fitted", {}).get("episodes") not in (None, [episodes[0], episodes[-1]]):
+        raise SystemExit(f"the logs' episodes {episodes[0]}-{episodes[-1]} aren't those the artefact was fitted on "
+                         f"({main['fitted']['episodes']})")
+    specs, well_being = fit_specs(scans, schema, main["num_agents"], [0], buckets)
+    by_name = {spec["name"]: spec for spec in specs}
+    missing = [s["name"] for s in main["features"] if s["name"] not in by_name]
+    if missing:
+        raise SystemExit(f"the artefact's features {missing} aren't candidates of {environment}'s schema")
+    record = {**main, "well_being_boundaries": well_being, "features": [by_name[s["name"]] for s in main["features"]],
+              "fitted": {**main.get("fitted", {}), "buckets": buckets},
+              "selection": {**main.get("selection", {}), "refitted_from": os.path.relpath(os.path.abspath(artefact), REPO),
+                            "refitted_from_sha256": _sha256(artefact),
+                            "note": f"the features {os.path.basename(artefact)} chose, in its order, refitted into {buckets} buckets; "
+                                    "not chosen again, so the selection's fidelities are the main artefact's"}}
+    os.makedirs(out)
+    ant.write(os.path.join(out, "antecedent.json"), record)
+    rows = []
+    for old, new in zip(main["features"], record["features"]):
+        rows.append({"feature": old["name"], "kind": old["kind"] + (f" ({old['reduce']})" if old.get("reduce") else ""),
+                     "main_boundaries": json.dumps(old.get("boundaries", [])), "refit_boundaries": json.dumps(new.get("boundaries", [])),
+                     "main_labels": json.dumps(old["vocabulary"]), "refit_labels": json.dumps(new["vocabulary"])})
+    rows.append({"feature": "(well-being, shared)", "kind": "boundaries", "main_boundaries": json.dumps(main["well_being_boundaries"]),
+                 "refit_boundaries": json.dumps(well_being), "main_labels": "", "refit_labels": ""})
+    table = pd.DataFrame(rows, columns=["feature", "kind", "main_boundaries", "refit_boundaries", "main_labels", "refit_labels"])
+    table.to_csv(os.path.join(out, "boundaries.csv"), index=False)
+    lines = [f"# Antecedent refitted into {buckets} buckets: {environment}", "",
+             f"The features of `{record['selection']['refitted_from']}` (SHA-256 {record['selection']['refitted_from_sha256'][:12]}...), "
+             f"in its order, with boundaries fitted again on the same {len(paths)} step logs (episodes {episodes[0]}-{episodes[-1]}), each "
+             f"society x condition weighted equally, into {buckets} quantiles (docs/norms_analysis.md, Sensitivity checks). The features "
+             "are not chosen again.", "", "| feature | main boundaries | refit boundaries |", "|---|---|---|"]
+    lines += [f"| {r.feature} | {r.main_boundaries} | {r.refit_boundaries} |" for r in table.itertuples()]
+    lines += ["", "Labels: boundaries.csv. Use antecedent.json, with its SHA-256, in the quartiles alternative's norms config.", ""]
+    with open(os.path.join(out, "summary.md"), "w") as file:
+        file.write("\n".join(lines))
+    arguments = {"experiment": folder, "out": out, "refit": os.path.abspath(artefact), "buckets": buckets, "workers": workers}
+    with open(os.path.join(out, "provenance.json"), "w") as file:
+        json.dump(provenance(folder, out, arguments, paths), file, indent=2)
+        file.write("\n")
+    log(f"refitted into {buckets} buckets: {os.path.join(out, 'antecedent.json')} (SHA-256 {_sha256(os.path.join(out, 'antecedent.json'))})")
+    return {"out": out, "record": record, "boundaries": table}
 
 
 def write_summary(out, loaded, main, score, fidelity_table, action_table, distinct, checks, selections, bases, scale):
@@ -703,7 +779,14 @@ def main():
     parser.add_argument("--max-features", type=int, default=MAX_FEATURES)
     parser.add_argument("--stability-episodes", type=int, nargs="+", default=list(STABILITY_EPISODES),
                         help="The first-k episode subsets of the stability check; the halves split at half the largest")
+    parser.add_argument("--refit", default=None, metavar="ANTECEDENT_JSON",
+                        help="Don't choose features: refit this artefact's features into --buckets quantiles on the same logs (the "
+                             "bucket-boundary sensitivity check); default out <experiment>/analysis/antecedent_selection_<buckets>_buckets")
+    parser.add_argument("--buckets", type=int, choices=[3, 4], default=4, help="With --refit: 4 for quartiles")
     args = parser.parse_args()
+    if args.refit:
+        refit(args.experiment_folder, args.refit, args.buckets, args.out, args.workers)
+        return
     run(args.experiment_folder, args.out, args.environment, args.workers, args.min_gain, args.max_features, tuple(args.stability_episodes))
 
 

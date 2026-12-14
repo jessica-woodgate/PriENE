@@ -26,7 +26,10 @@ An experiment file:
     test_episodes: 200
     norms: y
     norms_module: rule_based
-    norms_config: null                  # the norms settings (configs/norms/, a later phase of the norms analysis); null: the norm code's own
+    norms_config: null                  # the norms settings: a norms config (configs/norms/<file>.yaml, relative to the repository), passed
+                                        # to every run as --norms-config; null: the norm code's own. One that names an antecedent artefact
+                                        # must pin it with antecedent_sha256. Freezing records its settings and the artefact's SHA-256, and
+                                        # a launch refuses if they have changed
     log_steps: y                        # the step logs (src/step_log.py) the antecedent is chosen from
     num_threads: 1
     tests:                              # the training experiment's test conditions, or some of them
@@ -110,8 +113,7 @@ def load(path):
     if experiment["norms_module"] not in final_runs.NORMS_MODULES:
         raise NormsTestError(f"norms_module must be one of {final_runs.NORMS_MODULES}")
     if experiment["norms_config"] is not None:
-        #the norms config (antecedent artefact, fitness, emergence rule) comes with the new norm code (docs/norms_analysis.md, checklist)
-        raise NormsTestError("norms_config: only null for now (the norm code's own settings); norms configs come with the new norm code")
+        _check_norms_config(experiment)
     training_folder, trained, manifest = _training(experiment["training_experiment"])
     for key in ["societies", "seeds"]:
         extra = [value for value in experiment[key] if value not in trained[key]]
@@ -135,6 +137,41 @@ def load(path):
     return experiment
 
 
+def _check_norms_config(experiment):
+    """
+    The experiment's norms config (a repository-relative path, src/norms_config.py), refused unless rule-based norms are tracked, it
+    loads, and an antecedent artefact it names is pinned by its SHA-256: the final and sensitivity runs must say which artefact they
+    describe norms with, and a refitted artefact at the same path must not slip in unnoticed
+    """
+    from . import norms_config
+    path = experiment["norms_config"]
+    if not isinstance(path, str) or os.path.isabs(path):
+        raise NormsTestError(f"norms_config {path!r}: a path relative to the repository (configs/norms/...), or null")
+    if not final_runs._yes(experiment["norms"]) or experiment["norms_module"] != "rule_based":
+        raise NormsTestError("norms_config: only for rule-based norms (norms: y, norms_module: rule_based)")
+    try:
+        config = norms_config.load(final_runs._repo_path(path))
+    except (OSError, ValueError) as error:
+        raise NormsTestError(f"norms_config {path}: {error}") from None
+    if not config.legacy_antecedent and config.antecedent_sha256 is None:
+        raise NormsTestError(f"norms_config {path}: give antecedent_sha256, the SHA-256 of {config.antecedent}, so the runs name one "
+                             "artefact and no other")
+    try:
+        config.record()
+    except (OSError, ValueError) as error:
+        raise NormsTestError(f"norms_config {path}: {error}") from None
+
+
+def norms_config_record(experiment):
+    """What freezing records of the norms config (None without one): its path, SHA-256 and every setting (norms_config.run_record),
+    checked again at every launch"""
+    if experiment["norms_config"] is None:
+        return None
+    from . import norms_config
+    record = norms_config.run_record(final_runs._repo_path(experiment["norms_config"]))
+    return {**record, "file": experiment["norms_config"]}
+
+
 def training_path(experiment):
     """The training experiment's folder, relative to this experiment's (as commands reach it)"""
     return os.path.relpath(experiment["training_folder"], experiment["folder"])
@@ -144,6 +181,8 @@ def plan(experiment):
     """Every run: its id (its folder, relative to the experiment folder), mode, society, seed, condition and command"""
     training = "{experiment}/" + training_path(experiment)
     norms = (["--norms", "y", "--norms-module", experiment["norms_module"]] if final_runs._yes(experiment["norms"]) else ["--norms", "n"])
+    if experiment["norms_config"] is not None:
+        norms += ["--norms-config", "{repo}/" + experiment["norms_config"]]
     runs = []
     for test in experiment["tests"]:
         condition = final_runs.test_condition(test)
@@ -205,6 +244,7 @@ def freeze(experiment, allow_dirty=False, repo=final_runs.REPO, log=print):
     state["files"][FROZEN_EXPERIMENT]["source"] = os.path.relpath(experiment["path"], repo)
     manifest = {"experiment": experiment["name"], "kind": KIND, "frozen": datetime.datetime.now().isoformat(timespec="seconds"), **state,
                 "training_experiment": _training_record(experiment),
+                **({"norms_config": norms_config_record(experiment)} if experiment["norms_config"] is not None else {}),
                 "paths": "relative to the experiment folder; in commands {python}, {repo} and {experiment} are the running machine's",
                 "runs": plan(experiment)}
     _write_json(manifest_path(experiment), manifest)
@@ -227,6 +267,14 @@ def check_frozen(experiment, repo=final_runs.REPO):
         problems.append("the experiment's runs differ from the frozen manifest's")
     if _training_record(experiment) != manifest["training_experiment"]:
         problems.append(f"the training experiment ({experiment['training_folder']}) has changed since this experiment was frozen")
+    try:
+        norms = norms_config_record(experiment)
+    except (OSError, ValueError) as error:
+        norms = f"unreadable ({error})"
+    if norms != manifest.get("norms_config"):
+        #the norms config, a file it extends, or its antecedent artefact changed: the runs would describe norms differently
+        problems.append(f"the norms config {experiment['norms_config']} (its settings, or its antecedent artefact) has changed since this "
+                        "experiment was frozen")
     if problems:
         raise NormsTestError("refusing to run: " + "; ".join(problems))
     return manifest
@@ -357,6 +405,8 @@ def write_readme(experiment, manifest):
              f"- Conditions: {', '.join(tests)}; purpose {experiment['purpose']}, test seed {experiment['test_seed']}, "
              f"{experiment['test_episodes']} episodes; norms {'on (' + experiment['norms_module'] + ')' if final_runs._yes(experiment['norms']) else 'off'}; "
              f"step logs {'on' if final_runs._yes(experiment['log_steps']) else 'off'}; {len(manifest['runs'])} runs.",
+             "- Norms config: " + (f"`{experiment['norms_config']}` (settings and antecedent SHA-256 in manifest.json)"
+                                   if experiment["norms_config"] else "none (the norm code's defaults)") + ".",
              f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + ".",
              "", "## How to", "",
              f"- Run (from the repository): `python run.py experiments {file} --max-workers 8`; complete runs are skipped.",

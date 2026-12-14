@@ -19,9 +19,20 @@ A norms config file (configs/norms/*.yaml) gives any of these keys; a key left o
                          instead of the single "throw". It splits throw norms in two, so it is a sensitivity check; it needs an antecedent
                          artefact, whose well-being boundaries decide the buckets
 Unknown keys are refused, so a misspelt setting never silently takes its default.
+
+Two more keys say where things are:
+    extends              the path of another norms config, relative to this file: its settings are taken, and this file's keys replace
+                         theirs. A sensitivity alternative (docs/norms_analysis.md, Sensitivity checks) extends the main config and gives
+                         only the one setting it changes, so it can't drift from the main config in any other
+    antecedent           a relative path is relative to the repository, not to wherever the run happens to be working: a run works in
+                         its own run folder (src/run_interface/execute.py), and a repository-relative path also reads the same on Isambard
+
+A run is given a norms config by run.py's --norms-config (a norms_test experiment's norms_config), and records it in run.json
+(run_record): the file, its SHA-256, and every setting with the artefact's SHA-256.
 """
 import hashlib
 import json
+import os
 from dataclasses import asdict, dataclass, fields
 from functools import lru_cache
 
@@ -30,6 +41,13 @@ import yaml
 from .antecedent import Antecedent
 
 LEGACY = "legacy"
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXTENDS = "extends"
+
+
+def repo_path(path):
+    """A path as the norms configs give it: absolute as it is, relative to the repository otherwise"""
+    return path if os.path.isabs(path) else os.path.join(REPO, path)
 
 
 class NormsConfigError(ValueError):
@@ -87,29 +105,59 @@ class NormsConfig:
         """What a run records of its norms settings: every setting, with the artefact's hash when there is one"""
         values = asdict(self)
         if not self.legacy_antecedent:
-            values["antecedent_sha256"] = _load_artefact(self.antecedent)[0]
+            digest = _load_artefact(self.antecedent)[0]
+            if self.antecedent_sha256 is not None and digest != self.antecedent_sha256:
+                raise NormsConfigError(f"{self.antecedent} has SHA-256 {digest}, not the config's {self.antecedent_sha256}")
+            values["antecedent_sha256"] = digest
         return values
 
 
 @lru_cache(maxsize=None)
 def _load_artefact(path):
     #read once per process however many agents share it: (SHA-256 of the file, Antecedent)
-    with open(path, "rb") as file:
-        content = file.read()
+    try:
+        with open(repo_path(path), "rb") as file:
+            content = file.read()
+    except FileNotFoundError:
+        raise NormsConfigError(f"antecedent {path}: no such file (a relative path is relative to the repository, {REPO})") from None
     return hashlib.sha256(content).hexdigest(), Antecedent(json.loads(content))
 
 
-def load(path):
-    """A NormsConfig from a norms config file (see the module docstring)"""
+def settings(path, _seen=()):
+    """
+    A norms config file's settings, as a mapping, with those of the file it extends (recursively) underneath its own. Refuses a file
+    that isn't a mapping, unknown settings, and a file that extends itself
+    """
+    path = os.path.abspath(path)
+    if path in _seen:
+        raise NormsConfigError(f"{path}: extends itself (through {' -> '.join(_seen)})")
     with open(path) as file:
         values = yaml.safe_load(file) or {}
     if not isinstance(values, dict):
         raise NormsConfigError(f"{path}: a norms config is a mapping of settings")
     known = {f.name for f in fields(NormsConfig)}
-    unknown = sorted(set(values) - known)
+    unknown = sorted(set(values) - known - {EXTENDS})
     if unknown:
-        raise NormsConfigError(f"{path}: unknown settings {unknown} (a norms config has {sorted(known)})")
-    return NormsConfig(**values)
+        raise NormsConfigError(f"{path}: unknown settings {unknown} (a norms config has {sorted(known)}, and {EXTENDS})")
+    base = values.pop(EXTENDS, None)
+    if base is None:
+        return values
+    if not isinstance(base, str):
+        raise NormsConfigError(f"{path}: {EXTENDS} is the path of another norms config")
+    return {**settings(os.path.join(os.path.dirname(path), base), _seen + (path,)), **values}
+
+
+def load(path):
+    """A NormsConfig from a norms config file (see the module docstring)"""
+    return NormsConfig(**settings(path))
+
+
+def run_record(path):
+    """What a run records of the norms config it was given (run.json's norms_config): the file as given, its SHA-256 (the file alone,
+    not the one it extends, whose settings are in settings), and every setting, with the antecedent artefact's SHA-256"""
+    with open(path, "rb") as file:
+        digest = hashlib.sha256(file.read()).hexdigest()
+    return {"file": path, "sha256": digest, "settings": load(path).record()}
 
 
 DEFAULT = NormsConfig()

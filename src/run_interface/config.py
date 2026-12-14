@@ -116,6 +116,9 @@ class TestOptions:
     #write the step log (src/step_log.py, reports/step_log_<file string>.csv.gz): every living agent's observation, well-being and action
     #label at every step, which the norms antecedent is chosen from (docs/norms_analysis.md, Step 1)
     log_steps: bool = False
+    #the rule-based norms' settings (src/norms_config.py; configs/norms/): the antecedent artefact, fitness, clipping, holding and
+    #emergence. None: the norm code's defaults. Recorded in run.json with its SHA-256 and the artefact's
+    norms_config: str = None
 
 
 @dataclass(frozen=True)

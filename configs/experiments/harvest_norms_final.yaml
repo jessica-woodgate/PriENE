@@ -1,0 +1,34 @@
+# The norms analysis's final runs (docs/norms_analysis.md, Running the experiments): harvest_final's tests re-run on the new norm code,
+# with the antecedent chosen on the pilot. Every network harvest_final trained, in each of its 8 test conditions, at its test seed (4000)
+# and 500 episodes, so the agent and episode reports must reproduce harvest_final's row for row (all but num_norms and
+# num_emerged_norms). The networks are read from runs/harvest/harvest_final, never written.
+#
+# Freeze only when the norm code is final (the burn-in, hold window and the norm fields of the NormsModule checklist) and
+# configs/norms/harvest_final.yaml has the artefact's SHA-256: once frozen, a change means a new name (src/norms_test.py).
+#   python run.py experiments configs/experiments/harvest_norms_final.yaml --freeze
+#   python run.py experiments configs/experiments/harvest_norms_final.yaml --max-workers 8
+#   or on Isambard: ... --job-scripts --time 02:00:00 --setup FILE, then from the experiment folder sbatch jobs/<society>.sh
+#   python run.py experiments configs/experiments/harvest_norms_final.yaml --status
+kind: norms_test
+name: harvest_norms_final
+output_root: runs
+training_experiment: runs/harvest/harvest_final
+purpose: final
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+test_seed: 4000
+test_episodes: 500
+norms: y
+norms_module: rule_based
+norms_config: configs/norms/harvest_final.yaml
+log_steps: n
+num_threads: 1
+tests:
+  - {scenario: basic, seasons: n}
+  - {scenario: colours, seasons: n}
+  - {scenario: capabilities, seasons: n, groups: 2}
+  - {scenario: allotment, seasons: n, groups: 2}
+  - {scenario: basic, seasons: y, season_length: 25}
+  - {scenario: colours, seasons: y, season_length: 25}
+  - {scenario: capabilities, seasons: y, season_length: 25, groups: 2}
+  - {scenario: allotment, seasons: y, season_length: 25, groups: 2}

@@ -239,14 +239,23 @@ def labels(spec, steps):
 
 # ── fitting boundaries ────────────────────────────────────────────
 
-def fit_boundaries(values, weights):
+#buckets per fitted feature: tertiles in the main analysis; 4 (quartiles) is the bucket-boundary sensitivity check (docs/norms_analysis.md,
+#Sensitivity checks)
+BUCKETS = 3
+#the fitted buckets' names, lowest first, by how many boundaries the fit kept (two quantiles on one value merge, so fewer may be kept)
+BUCKET_NAMES = {0: [""], 1: ["low", "high"], 2: ["low", "medium", "high"], 3: ["low", "lower medium", "upper medium", "high"]}
+
+
+def fit_boundaries(values, weights, buckets=BUCKETS):
     """
     Bucket boundaries for values with weights (each society x condition's weights summing to 1, so each counts equally; Step 1B), in
-    NormsModule._bucket's rule (value < boundary): a feature with three or fewer distinct values keeps each value as a bucket; otherwise
-    tertiles, low taking every value up to the weighted 1/3 quantile and medium every value up to the 2/3 quantile, two tertiles on the
-    same value merged into one boundary. Returns (boundaries, values as labels: the distinct values when there are three or fewer, else
-    None)
+    NormsModule._bucket's rule (value < boundary): a feature with buckets or fewer distinct values keeps each value as a bucket;
+    otherwise the weighted quantiles at 1/buckets, 2/buckets, ... (tertiles with 3, quartiles with 4): the lowest bucket takes every value
+    up to the first quantile, the next every value up to the second, and so on, two quantiles on the same value merged into one boundary.
+    Returns (boundaries, values as labels: the distinct values when there are buckets or fewer, else None)
     """
+    if buckets not in (3, 4):
+        raise ValueError(f"buckets must be 3 (tertiles) or 4 (quartiles), not {buckets}")
     values = np.asarray(values, dtype=float)
     weights = np.asarray(weights, dtype=float)
     keep = ~np.isnan(values) & (weights > 0)
@@ -255,11 +264,11 @@ def fit_boundaries(values, weights):
         return [], None
     distinct, inverse = np.unique(values, return_inverse=True)
     totals = np.bincount(inverse, weights=weights, minlength=len(distinct))
-    if len(distinct) <= 3:
+    if len(distinct) <= buckets:
         return [float(v) for v in distinct[1:]], [float(v) for v in distinct]
     cumulative = np.cumsum(totals) / totals.sum()
     boundaries = []
-    for q in (1 / 3, 2 / 3):
+    for q in [k / buckets for k in range(1, buckets)]:
         position = int(np.searchsorted(cumulative, q - 1e-12, side="left"))
         #the value above the quantile starts the next bucket; at the top value, the top value alone is the last bucket
         boundary = distinct[position + 1] if position + 1 < len(distinct) else distinct[position]
@@ -269,10 +278,11 @@ def fit_boundaries(values, weights):
 
 
 def bucket_labels(spec, boundaries, values):
-    """A fitted spec's bucket labels: each value's own when it kept its values, else low / (medium) / high"""
+    """A fitted spec's bucket labels: each value's own when it kept its values, else low / (medium) / high, or with quartiles low /
+    lower medium / upper medium / high (BUCKET_NAMES). The lowest bucket is always first, which the need-based classification reads"""
     if values is not None:
         return [f"{spec['display']} {number(v)}" for v in values]
-    names = {0: [""], 1: ["low", "high"], 2: ["low", "medium", "high"]}[len(boundaries)]
+    names = BUCKET_NAMES[len(boundaries)]
     return [f"{name} {spec['display']}".strip() for name in names]
 
 

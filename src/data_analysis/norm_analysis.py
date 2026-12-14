@@ -309,7 +309,8 @@ BY_RUN_COLUMNS = RUN_KEYS + ["norm", "consequent", "cooperative", "need_class", 
 def norm_content(runs, classifier=None):
     """
     Every run's norms (Step 6), read once: runs is [{"test_condition", "society", "training_seed", "path" (its emerged norms file),
-    "cooperative_labels" (None if its environment isn't known)}]. Returns
+    "cooperative_labels" (None if its environment isn't known), and optionally "max_episode": only episodes up to it are read (the
+    sensitivity comparison's, src/data_analysis/norm_sensitivity.py)}]. Returns
         by_run -- one row per run and norm (BY_RUN_COLUMNS): merged over the run's episodes (norm_processing.merge_episode_norms), its
             consequent, whether it is cooperative, and its need class (cooperative norms only, with a classifier)
         runs -- the runs read (RUN_KEYS, episodes)
@@ -320,6 +321,8 @@ def norm_content(runs, classifier=None):
     for run in sorted(runs, key=lambda r: (r["test_condition"], r["society"], r["training_seed"], r["path"])):
         with open(run["path"]) as file:
             episodes = json.load(file)
+        if run.get("max_episode") is not None:
+            episodes = {key: value for key, value in episodes.items() if int(key) <= run["max_episode"]}
         ids = {key: run[key] for key in RUN_KEYS}
         read.append({**ids, "episodes": len(episodes)})
         labels = run["cooperative_labels"]

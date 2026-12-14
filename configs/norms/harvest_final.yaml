@@ -1,0 +1,15 @@
+# The rule-based norms' settings for Harvest's final norm runs (harvest_norms_final) and the main values the sensitivity alternatives
+# change one at a time (configs/norms/harvest_sensitivity/). docs/norms_analysis.md, Steps 1-3 and Sensitivity checks; src/norms_config.py
+# describes every key.
+#
+# Before freezing any experiment that uses it: run the antecedent selection on the pilot, then put the artefact's SHA-256 below
+# (shasum -a 256 <antecedent.json>). norms_test refuses a config that names an artefact without its SHA-256, so the runs can only ever
+# describe norms with the artefact chosen on the pilot.
+antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json   # relative to the repository
+# antecedent_sha256: <the SHA-256 of that antecedent.json>
+decay_rate: 0.95            # λ (Step 2)
+n_max_behaviours: 100       # the behaviour base's cap
+clipping_frequency: 10
+min_uses: 1                 # a behaviour is held once used
+min_agents_for_norm: 3      # Step 3
+recipient_label: false      # one throw label

@@ -449,6 +449,9 @@ described.add_argument("--agent-report", choices=["y", "n"], default=None, help=
 #the norms analysis's pilot (docs/norms_analysis.md, Step 1)
 described.add_argument("--log-steps", choices=["y", "n"], default=None,
                        help="Test: write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)")
+#the norms analysis's final and sensitivity runs (docs/norms_analysis.md, Running the experiments)
+described.add_argument("--norms-config", default=None,
+                       help="Test: the rule-based norms' settings, a norms config file (configs/norms/); recorded in run.json")
 #each prompt's answer (see PROMPT_FLAGS); a prompt whose flag isn't given is asked
 answers = parser.add_argument_group("answers", "Each answers a prompt, which is then not asked")
 answers.add_argument("--scenario")
@@ -591,7 +594,8 @@ def described_run(mode):
 #the prompts
 if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run or args.learning or args.rewards
                                          or args.sanction is not None or args.purpose or args.test_epsilon is not None
-                                         or args.random_actions or args.observe_sanctions or args.agent_report or args.log_steps):
+                                         or args.random_actions or args.observe_sanctions or args.agent_report or args.log_steps
+                                         or args.norms_config):
     described_run(args.option)
     raise SystemExit(0)
 

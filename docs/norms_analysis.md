@@ -977,7 +977,7 @@ It is still only association, and two things push it in the same direction regar
 
 *Phase: final test, on a subset of runs; analysed with Steps 4–7.*
 
-Each uncertain setting is checked with one alternative, changing one setting at a time. Run every society and training seed in **one test condition per environment** (the one closest to the paper's main scenario), on the final test seed, with 200 episodes per network.
+Each uncertain setting is checked with one alternative, changing one setting at a time. Run every society and training seed in **one test condition per environment** (the one closest to the paper's main scenario), on the final test seed, with 200 episodes per network. Harvest's condition is **colours without seasons** (decided 14 Dec 2026). Fruit Market's is chosen once its final training experiment exists.
 
 | Setting | Main value | Alternative | Why it matters |
 | --- | --- | --- | --- |
@@ -997,8 +997,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **Seeds and running (before the pilot)**
 
 - [x] Register the pilot test seed: `norms_pilot: [6000]` in `configs/seeds.yaml`, sharing the final training seeds; `--purpose norms_pilot` accepted (`src/run_interface/resolve.py`)
-- [x] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)) (Phase 1: `norms_config` only null until the norms configs in `configs/norms/` come with the new norm code)
-- [ ] Norms configs in `configs/norms/`
+- [x] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)) (Phase 1: `norms_config` only null; Phase 6: a norms config is accepted, frozen and checked at launch)
+- [x] Norms configs in `configs/norms/` (Phase 6: `harvest_final.yaml` and the four alternatives; `run.py --norms-config`, recorded in `run.json`)
 - [x] Shared well-being reading in `LearningAgent`, through the model interface `ethics_well_being(agent)` and `ethics_index(agent)` ([Well-being scale](#well-being-scale)); the ethics module's sanctions are unchanged (reference outputs identical)
 - [x] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: written by `LearningAgent` from the same per-step reading, at Harvest's `HarvestAgent.perform_transition` (`agent.py:139`) and Fruit Market's `FruitMarketAgent.settle`, when the label is known; buffered per episode (Phase 1: through `TestOptions`, not `OutputConfig`; see its notes)
 
@@ -1056,8 +1056,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **Sensitivity checks**
 
-- [ ] Choose the condition per environment; run the alternatives, one at a time, each as a norms config
-- [ ] Report which conclusions change
+- [ ] Choose the condition per environment; run the alternatives, one at a time, each as a norms config (Phase 6: Harvest's condition chosen, colours without seasons; its four norms configs and experiment files written, not run; Fruit Market waits for its final training experiment)
+- [x] Report which conclusions change (Phase 6: `src/data_analysis/norm_sensitivity.py`; not yet run on real runs)
 
 **Tests**
 
@@ -1877,3 +1877,140 @@ python -m src.data_analysis.multiseed_analysis <experiment folder or file> [--an
 - Fruit Market's descriptive trade metrics (`trades_per_agent` and the rest).
 - Counting norms that emerged with 3 against 4 living agents (Potential issues).
 - Running `legacy_analysis` on the norm metrics (optional in Step 5).
+
+### Phase 6: sensitivity checks and documentation (14 December 2026)
+
+Covers [Sensitivity checks](#sensitivity-checks) and the commands of [Order of work](#order-of-work). Training, the DQN, its observation and the reward are unchanged, and so is the Bayesian norms module. A run given no norms config records and does exactly what it did before. A run given one acts as before: a test checks that its agent and episode reports are byte-identical to a plain run's. Nothing was run: no pilot, final or sensitivity runs.
+
+**Decided:** Harvest's sensitivity condition is colours without seasons (`{scenario: colours, seasons: n}`).
+
+**What was built**
+
+- **A norms config reaches a run.** Phases 2 and 3 left no way to pass one, and the sensitivity runs need one, so this phase adds it (agreed for this phase).
+  - `run.py test ... --norms-config FILE`: `TestOptions.norms_config` (`src/run_interface/config.py`) and the `norms_config` field (`resolve.py`). It applies only to rule-based norms in test runs. `_mode_rules` reads the file, and its artefact if it names one, when the run is resolved, so a missing file, an unknown setting or a wrong hash is found before anything runs.
+  - `execute.norms_config_of(config)` reads it before the run enters its run folder. `execute.norms_settings(norms)` sets `SocietyModel.norms_config` for the run and puts the previous value back afterwards. Both `execute` (Harvest) and `execute_fruit_market` use them.
+  - `run.json` records `configuration.norms_config` (`norms_config.run_record`) only when a config is given:
+    - `file`: the path as given;
+    - `sha256`: the file's hash;
+    - `settings`: every setting, with the artefact's SHA-256.
+
+    This also records `min_agents_for_norm` (Phase 3 left it to the per-episode norms file).
+- **`norms_config`** (`src/norms_config.py`):
+  - **`extends`**: the path of another norms config, relative to this file. Its settings are read first, and this file's keys replace them. Each alternative extends the main config and gives only the setting it changes.
+  - **`settings(path)`**: a file's settings with its bases'. It refuses unknown keys and a file that extends itself.
+  - **`run_record(path)`**: what `run.json` records.
+  - **A relative `antecedent` path is relative to the repository** (`repo_path`), not to the working directory, since a run works in its own folder.
+  - **`record()` refuses an artefact whose hash isn't `antecedent_sha256`.** Before, only `load_antecedent` checked it.
+- **`norms_test`** (`src/norms_test.py`):
+  - **Accepts** `norms_config`: a repository-relative path, for rule-based norms only.
+  - **Refuses** a config that names an artefact without `antecedent_sha256`, so the final and sensitivity runs always name one artefact.
+  - **Plans** `--norms-config {repo}/<path>` in every run's command.
+  - **Freezing** records `manifest.json`'s `norms_config` (`norms_config_record`). A launch refuses if the file, a file it extends, or the artefact has changed since freezing. The README names the config.
+- **Quartiles** (`src/antecedent.py`, `src/data_analysis/antecedent_selection.py`):
+  - **`fit_boundaries(values, weights, buckets=3)`**: 4 gives quartiles, by the same rule. A feature with 4 or fewer values keeps its values, and quantiles on one value merge. The labels (`BUCKET_NAMES`) are low, lower medium, upper medium, high. The lowest bucket stays first, as the need-based classification reads it.
+  - **`fit_specs(..., buckets)`** passes the count through. The main artefact's `fitted` now records `buckets: 3`.
+  - **`antecedent_selection.refit(folder, artefact, buckets)`**, run as `--refit ANTECEDENT_JSON --buckets 4`. It keeps the main artefact's features and their order, and refits only their boundaries, own and others' well-being included, on the same pilot logs, weighted the same way. It refuses logs of another layout or other episodes.
+    - It writes `antecedent.json`, `boundaries.csv` (main against refit), `summary.md` and `provenance.json` into `<pilot>/analysis/antecedent_selection_4_buckets/`, a folder that must not exist.
+    - The artefact's `selection` names the main artefact and its SHA-256.
+- **Norms configs** (`configs/norms/`):
+
+  | File | Setting | Value (main) |
+  | --- | --- | --- |
+  | `harvest_final.yaml` | the main config: the pilot's artefact (SHA-256 to fill in), λ 0.95, cap 100, clip every 10, `min_uses` 1, `min_agents_for_norm` 3, one throw label | |
+  | `harvest_sensitivity/decay_099.yaml` | `decay_rate` | 0.99 (0.95) |
+  | `harvest_sensitivity/quartiles.yaml` | `antecedent` (and its `antecedent_sha256`) | the refit artefact (the tertile one) |
+  | `harvest_sensitivity/no_clipping.yaml` | `n_max_behaviours` | 200 (100) |
+  | `harvest_sensitivity/two_uses.yaml` | `min_uses` | 2 (1) |
+
+- **Experiment files** (`configs/experiments/`):
+  - `harvest_norms_final.yaml`: `harvest_final`'s 320 tests at seed 4000 and 500 episodes, with `configs/norms/harvest_final.yaml`.
+  - `harvest_norms_sensitivity_<decay_099|quartiles|no_clipping|two_uses>.yaml`: the 40 networks in colours without seasons, at seed 4000 and 200 episodes, each with its alternative's norms config. They differ from the final file only in `name`, `norms_config`, `test_episodes` and `tests`.
+- **The comparison** (`src/data_analysis/norm_sensitivity.py`, environment-independent):
+  - **Episodes.** Each alternative is compared with the main runs on the same runs and the same episodes, 1..N. N is the fewest episodes any compared run has, so 200 for Harvest. Test episode k is reseeded from (test seed, k), so these are the episodes the alternative played.
+  - **Reproduction check** (`runs_compared.csv`). In every compared episode, the episode report's `episode_*` columns and the episode length must agree. The summary reports any episode that differs.
+  - **Need-based shares.** Each experiment's artefact comes from its manifest's norms config, so the quartile runs are classified with their own artefact.
+  - **What counts as a changed conclusion.** Each is a row of `conclusions.csv`:
+    - **norm metric order:** the order of societies by the mean of their run means changes, on any norm metric but `norm_window_end`. `cooperative_proportion` is the run's ratio of sums. Equal means are shown as `a = b`, so a pair becoming equal also counts as a change. `society_pairs.csv` lists each swapped pair, with both sides' consistency counts. These separate a swap of two societies that were never apart from the reversal of a 5-of-5 difference;
+    - **need-based share:** the order of societies by their runs' mean need-based share changes, or a society's sharing stops (or starts) being mostly need-based (mean share ≥ 0.5);
+    - **emergence curves:** for each kind (any norm, cooperative norm), the order of societies by the share of episodes with such a norm by the last step changes (Kaplan–Meier on a horizon common to both). Or a society's curve stops (or starts) reaching 50% in most seeds. `emergence.csv` also has the largest gap between the mean curves, and both median steps.
+  - **`settings.csv`** lists the norms settings each alternative changes, from the two manifests. The summary warns if an alternative changes more than one.
+- **`norm_analysis.norm_content`** reads only episodes up to a run's `max_episode`, if one is given.
+
+**File formats** (`<main experiment>/analysis/norm_sensitivity/`; a folder that exists is refused; every file sorted)
+
+| File | Columns |
+| --- | --- |
+| `conclusions.csv` | `alternative`, `test_condition`, `area` (norm metric order, need-based share, emergence curves), `item`, `main_conclusion`, `alternative_conclusion`, `changed`, `detail` |
+| `society_order.csv` | `alternative`, `test_condition`, `metric`, `area`, `main_order`, `alternative_order`, `same_order`, `main_top`, `alternative_top`, `pairs_swapped` |
+| `society_pairs.csv` | `alternative`, `test_condition`, `metric`, `area`, `society_a`, `society_b`, both means on each side, `main_seeds`, `main_a_higher`, `alternative_seeds`, `alternative_a_higher`, `swapped` |
+| `need_based.csv` | `alternative`, `test_condition`, `society`, `main_share`, `alternative_share`, `main_mostly_need_based`, `alternative_mostly_need_based`, `changed` |
+| `emergence.csv` | `alternative`, `test_condition`, `society`, `kind`, `seeds`, `horizon`, the share by the horizon, seeds reaching 50%, mostly reached and the median step on each side, `max_curve_gap`, `changed` |
+| `run_values.csv` | `alternative`, `experiment` (`main` or the alternative), `test_condition`, `society`, `training_seed`, `metric`, `value` |
+| `runs_compared.csv` | `alternative`, the run keys, `episodes`, both run folders, `episodes_compared`, `episodes_differing`, `columns_compared` |
+| `settings.csv` | `alternative`, `setting`, `main`, `alternative_value` (JSON) |
+| `summary.md`, `provenance.json` | per alternative: settings changed, the reproduction check, and the conclusions that change; the commit, arguments, and SHA-256 of every report read and file written |
+
+The metrics in `run_values.csv` are the norm metrics, `need_based_share`, and `emergence_share_by_horizon_any_norm` and `emergence_share_by_horizon_cooperative_norm`.
+
+**Commands** (in order in `docs/data_analysis.md`, Norms)
+
+```bash
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot \
+    --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json --buckets 4
+# put each artefact's SHA-256 into configs/norms/harvest_final.yaml and configs/norms/harvest_sensitivity/quartiles.yaml, commit
+python run.py experiments configs/experiments/harvest_norms_final.yaml --freeze            # once the norm code is final
+python run.py experiments configs/experiments/harvest_norms_final.yaml --max-workers 8
+python run.py experiments configs/experiments/harvest_norms_sensitivity_<setting>.yaml --freeze   # each of the four
+python run.py experiments configs/experiments/harvest_norms_sensitivity_<setting>.yaml --max-workers 8
+python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final runs/harvest/harvest_norms_sensitivity_<setting> ...
+python run.py test ... --norms-config configs/norms/<file>.yaml                           # a single run
+```
+
+**Tests** (`tests/test_norm_sensitivity.py`, 21 tests)
+
+- **Switches.**
+  - Each alternative's settings differ from the main config's only in its own setting (the quartiles: `antecedent` and its hash).
+  - The values are the plan's.
+  - `extends` replaces only what is given, and refuses a loop and an unknown key.
+  - A relative artefact is the repository's, and a wrong hash is refused.
+- **Experiment files.** The sensitivity files differ from the final file only in name, norms config, episodes (200) and the one condition (colours, no seasons). Every society and seed is included.
+- **Quartiles.**
+  - Quartiles split 0..99 at 25, 50 and 75. Tertiles are unchanged.
+  - Four values keep their own labels. The labels are as named.
+  - The refit on synthetic logs keeps the chosen features, gives three well-being boundaries where the main fit had two, records the main artefact's hash, and never overwrites.
+- **Plumbing.**
+  - `--norms-config` resolves into the test options. A missing file is a problem, as is a Bayesian or training run.
+  - The run sets and restores `SocietyModel.norms_config`.
+  - `norms_test` puts the flag in the commands and freezes the config's settings. It refuses once the file changes, and refuses an unpinned artefact, an absolute path and norms off.
+  - A real test run through `run.py` (a 2-episode trained network, 3 test episodes) records the config in `run.json`, and its agent and episode reports are byte-identical to a plain run's.
+- **Comparison, on hand-made results:**
+  - A swap in the order of societies is flagged, with the swapped pair and both sides' consistency counts. An unchanged order is not. Identical results change nothing.
+  - A society whose sharing stops being mostly need-based is flagged.
+  - A cooperative-norm curve that newly reaches 50% is flagged, and so is two societies becoming equal by the horizon (`a > b` → `a = b`).
+  - End to end, on two small Harvest experiments:
+    - the need-based order swaps;
+    - the settings changed are listed;
+    - the files are the same on a second run, and never overwritten;
+    - a changed episode report shows as differing episodes;
+    - only the alternative's episodes of the main runs are compared.
+- `tests/test_norms_test.py`'s refusal of `norms_config: configs/norms/x.yaml` still passes, now because the file doesn't exist.
+- `tests/sanction_calibration/test_run_options.py`: a run's recorded test options now include `norms_config: None`, as Phase 1 added `log_steps: false`. Only runs with test options other than the defaults record them (calibration rollouts, the pilot), so every other run's `run.json` is unchanged.
+
+**Differences from the plan and the phase brief, and why**
+
+- **The plan and notes files.** The brief names `docs/norms_analysis_plan.md` and `docs/norms_implementation_notes.md`. Since Phase 0 both are this file.
+- **The runner plumbing was built here.** The brief asks for configs. They can't run without `--norms-config` and a `norms_test` that accepts them, which Phases 2 and 3 had put off.
+- **Fruit Market has no sensitivity experiment file.** It has no final training experiment, and `norms_test` tests only Harvest (`final_runs.ENVIRONMENT`). The norms configs, `extends`, the refit and the comparison are environment-independent. A Fruit Market no-clipping alternative needs a cap of at least its episode length, 1000.
+- **No main experiment at 200 episodes.** The alternatives are compared with the first 200 episodes of `harvest_norms_final`'s colours runs, which are the same episodes. A fifth 200-episode run of the main config would repeat them.
+- **No clipping is a cap of 200.** An agent adds at most one behaviour per step, so a 200-step Harvest episode never holds more than 200, and a cap of 200 never clips. The per-episode norms file's `behaviours_clipped_<id>` confirms it.
+- **"Used at least twice after day 5"** is `min_uses: 2` counting every use, because the burn-in isn't built (Phase 2, Differences). Once it is, the alternative takes its meaning from the burn-in's count.
+- **The quartile alternative keeps the main features.** The plan says "a second antecedent artefact, fitted on the same pilot logs". The features are not chosen again, so only the boundaries change, as one-at-a-time requires. Choosing again under quartiles would also change the features.
+- **The SHA-256s are left to fill in.** The artefacts don't exist until the pilot is analysed. `norms_test` refuses the configs until the hashes are given.
+- **`harvest_norms_final.yaml` is written but must not be frozen yet.** Its runs would be the final ones, and the norm code isn't final: the burn-in, `hold_window`, `steps_held`, `days_active` and the norm fields are still open.
+- **`multiseed_analysis` is given the experiment's folder.** It reads `final_training` experiment files but not `norms_test` ones, so it can't list missing planned runs for them.
+
+**Not done in this phase**
+
+- No runs (pilot, final or sensitivity), as the brief says.
+- The reproduction check of `harvest_norms_final` against `harvest_final` (all the agent and episode report columns but `num_norms` and `num_emerged_norms`) has no command yet. The comparison's own check covers only the sensitivity runs against the final runs.
+- Fruit Market's sensitivity condition, and the role-specific emergence check (Open questions).

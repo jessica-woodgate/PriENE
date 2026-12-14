@@ -387,6 +387,69 @@ plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often
   against the original's, as a sensitivity analysis; D's curves (`analysis/analysis_step_mean/trajectories/<condition>_<variable>.png`,
   one panel per metric, one line per society, with a band of ± 1 sd across runs), as description only.
 
+## Norms
+
+The rule-based norms are analysed by their own plan, `docs/norms_analysis.md`. It is the specification and also the record of what
+each phase built. Every norm metric is described, never tested, and the training seed is the unit of replication. The norm work runs
+in four phases. The pilot chooses the antecedent. The final runs re-run `harvest_final`'s tests on the new norm code. Then come the
+sensitivity runs, one setting changed at a time in one condition (colours, no seasons). The analysis comes last. The commands, in
+order:
+
+1. **Pilot.** 320 runs: every `harvest_final` network in all 8 conditions, test seed 6000, 200 episodes, step logs on.
+
+       python run.py experiments configs/experiments/harvest_norms_pilot.yaml --freeze
+       python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8
+       #   or on Isambard: --job-scripts --time 01:00:00 --setup FILE, then from the experiment folder: sbatch jobs/<society>.sh
+       python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
+
+2. **Antecedent selection** (Step 1). The second command refits the chosen features into quartiles, for the bucket-boundary
+   sensitivity check.
+
+       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
+       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot \
+           --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json --buckets 4
+
+   Read `summary.md` and `pilot_checks.csv` first. If `behaviour_base_sizes.csv` shows no base over 100, the no-clipping check
+   changes nothing, and the plan says to skip it. Then put each artefact's SHA-256 (`shasum -a 256 <antecedent.json>`) into
+   `antecedent_sha256`: the main one in `configs/norms/harvest_final.yaml`, the quartile one in
+   `configs/norms/harvest_sensitivity/quartiles.yaml`. Commit both. `norms_test` refuses an artefact that isn't pinned this way.
+
+3. **Final test runs.** 320 runs: test seed 4000, 500 episodes. Freeze only once the norm code is final, meaning the day-5 burn-in,
+   the hold window and the norm fields in `docs/norms_analysis.md`'s checklist are done.
+
+       python run.py experiments configs/experiments/harvest_norms_final.yaml --freeze
+       python run.py experiments configs/experiments/harvest_norms_final.yaml --max-workers 8   # or --job-scripts on Isambard
+       python run.py experiments configs/experiments/harvest_norms_final.yaml --status
+
+   Then check that the agent and episode reports reproduce `harvest_final`'s row for row, apart from `num_norms` and
+   `num_emerged_norms` (Running the experiments in the norms plan).
+
+4. **Sensitivity runs.** 40 runs each: colours without seasons, test seed 4000, 200 episodes. Use the commit the final runs were
+   frozen at.
+
+       for s in decay_099 quartiles no_clipping two_uses; do
+           python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --freeze
+           python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --max-workers 8
+       done
+
+5. **Analysis.** The norms are described in `analysis/analysis_shared/` (Steps 4–7). The comparison writes
+   `analysis/norm_sensitivity/`: which conclusions change under which alternative.
+
+       python -m src.data_analysis.multiseed_analysis runs/harvest/harvest_norms_final \
+           --aggregations veto optimist average majoritarian \
+           --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json
+       python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final \
+           runs/harvest/harvest_norms_sensitivity_decay_099 runs/harvest/harvest_norms_sensitivity_quartiles \
+           runs/harvest/harvest_norms_sensitivity_no_clipping runs/harvest/harvest_norms_sensitivity_two_uses
+
+   `multiseed_analysis` is given the experiment's folder: it reads experiment files only of the `final_training` kind, not
+   `norms_test`, so it can't list the planned runs that are missing. Check `--status` before analysing. The comparison uses the main
+   runs' first 200 colours episodes. Those are the episodes the alternatives played, because each episode
+   is reseeded from (test seed, episode). It checks this: in each compared episode, the episode report's columns and the episode
+   length must agree.
+
+Fruit Market follows the same steps once its final training experiment exists. It has no experiment files yet.
+
 ## Reproduce
 
     git checkout <commit recorded in analysis/provenance.json>
