@@ -422,7 +422,10 @@ order:
        python run.py experiments configs/experiments/harvest_norms_final.yaml --status
 
    Then check that the agent and episode reports reproduce `harvest_final`'s row for row, apart from `num_norms` and
-   `num_emerged_norms` (Running the experiments in the norms plan).
+   `num_emerged_norms` (Running the experiments in the norms plan). The check writes `analysis/reproduction/` and exits with 1 if
+   any run differs. It takes about 80 s with 8 workers for 320 runs.
+
+       python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_final --workers 8
 
 4. **Sensitivity runs.** 40 runs each: colours without seasons, test seed 4000, 200 episodes. Use the commit the final runs were
    frozen at.
@@ -430,7 +433,10 @@ order:
        for s in decay_099 quartiles no_clipping two_uses; do
            python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --freeze
            python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --max-workers 8
+           python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_sensitivity_$s --workers 8
        done
+
+   The sensitivity runs reproduce `harvest_final`'s first 200 colours episodes. The check reports these as `identical (first 200)`.
 
 5. **Analysis.** The norms are described in `analysis/analysis_shared/` (Steps 4–7). The comparison writes
    `analysis/norm_sensitivity/`: which conclusions change under which alternative.

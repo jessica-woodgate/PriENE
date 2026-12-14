@@ -1065,7 +1065,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`)
 - [x] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
 - [x] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative (Phase 3: in the norms module and `COOPERATIVE_NORM_LABELS`; the analysis's `is_cooperative` is still the text search)
-- [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
+- [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly (Phase 6: the check is `src/data_analysis/norms_reproduction.py`; to be run on the final runs)
 - [x] Emergence: no norm with 2 living agents; a norm with 3 of 3
 - [x] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total (Phase 4: the NaN in `_count_norms`; Phase 5: the run ratio, on Step 4's worked example)
 - [x] Emergence curve: on a hand-made set of episodes with known first steps and censoring, the curve matches a hand calculation
@@ -2012,5 +2012,29 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 **Not done in this phase**
 
 - No runs (pilot, final or sensitivity), as the brief says.
-- The reproduction check of `harvest_norms_final` against `harvest_final` (all the agent and episode report columns but `num_norms` and `num_emerged_norms`) has no command yet. The comparison's own check covers only the sensitivity runs against the final runs.
+
+**Added after review (14 Dec 2026): the reproduction check** (`src/data_analysis/norms_reproduction.py`)
+
+- **What it compares.** Each complete run of a norms experiment against the reference experiment's run of the same id (`test/<condition>/<society>/train_seed_<s>`). The reference is by default the training experiment its manifest names, `harvest_final`. Two reports are compared, as the text the files hold:
+  - the agent report, every column but `num_norms`;
+  - the episode report, every column but `num_emerged_norms`.
+
+  Only the new run's episodes are compared, so a sensitivity run's 200 episodes are checked against the first 200 of the reference's 500.
+- **Statuses.** Each run and report gets one:
+  - `identical`;
+  - `identical (first N)`: the new run has only the reference's first N episodes;
+  - `differs`: a row, a column or the episodes differ;
+  - `missing`: no reference run, or a report is missing.
+- **Outputs** (`<experiment>/analysis/reproduction/`; a folder that exists is refused):
+  - `reproduction.csv`: per run and report, the status, episodes and rows of each side, columns compared, rows differing, and the differing columns and columns only one side has;
+  - `differences.csv`: the first 20 differing rows of each run and report, cell by cell;
+  - `summary.md`, `provenance.json`.
+- **Exit code.** The command exits with 1 if anything differs or is missing.
+- **Command:** `python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_final [--reference FOLDER] [--out DIR] [--workers N]`.
+- **Smoke test.** `harvest_final` against itself: all 320 runs identical, in 78 s with 8 workers on the Mac.
+- **Tests** (`tests/test_norms_reproduction.py`, 4 tests):
+  - only the norm columns may differ, and the reference is read from the manifest;
+  - a changed value is a difference, with its cell shown;
+  - a shorter run is checked on its own episodes, and a missing run is reported;
+  - other episodes, or an extra column, are a difference.
 - Fruit Market's sensitivity condition, and the role-specific emergence check (Open questions).
