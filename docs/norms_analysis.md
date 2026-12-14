@@ -26,12 +26,12 @@ What changes: the antecedent, the fitness formula (which decides what clipping r
 
 The method has seven steps. Step 1 runs on pilot data before the final test runs; steps 2 and 3 change what the final test runs record; steps 4 to 7 analyse them (see Order of work). One alternative setting at a time is checked on a subset of runs (Sensitivity checks).
 
-1. **Choose the antecedent (pilot phase).** Choose its features by how well they predict agents' actions (fidelity), from the agent's observation, its own wellbeing and order-invariant summaries of others' wellbeing. Agents in the same situation then produce the same string, and no principle's view of a situation is favoured.
+1. **Choose the antecedent (pilot phase).** Choose its features by how well they predict agents' actions (fidelity), from the agent's observation, its own well-being and order-invariant summaries of others' well-being. Agents in the same situation then produce the same string, and no principle's view of a situation is favoured.
 2. **Track behaviours (final test phase).** Record each (antecedent, action) pair an agent uses, with a fitness that is computed when read, so it is never out of date. When the behaviour base passes `n_max_behaviours`, clipping keeps the fittest behaviours.
 3. **Detect emergence (final test phase).** At each step, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it.
 4. **Summarise (analysis phase).** Compute per-episode norm metrics, then per-run (per training seed) metrics. The cooperative proportion (cooperative norms ÷ all norms) has no value in an episode where no norm emerged, so it is computed per run, by pooling the run's episodes (Step 4). Two further cooperative metrics have a value in every episode.
 5. **Describe across training seeds (analysis phase).** Summarise each norm metric per run and across training seeds with `multiseed_analysis`'s descriptive outputs (run means, intervals, consistency counts), including how quickly norms emerge. No significance tests.
-6. **Describe content (analysis phase).** Report which norms emerged, how often, in how many training seeds, and whether cooperative norms are conditioned on need: whether agents share when another agent is in need, rather than whatever others' wellbeing (Step 6).
+6. **Describe content (analysis phase).** Report which norms emerged, how often, in how many training seeds, and whether cooperative norms are conditioned on need: whether agents share when another agent is in need, rather than whatever others' well-being (Step 6).
 7. **Link norms to outcomes (analysis phase).** Describe how norm metrics go together with M1–M5 across runs. This is association, not cause.
 
 ## Order of work
@@ -41,7 +41,7 @@ The work runs in four phases. Each step of the method belongs to one phase, and 
 | Phase | What runs | Data | Output | Steps |
 | --- | --- | --- | --- | --- |
 | 1. Training | DQN training for each society × training seed (already done) | training episodes | one trained network per society × training seed | — |
-| 2. Pilot | Every trained network tested in every test condition with step logging on, on the **pilot test seed** (200 episodes per network; see Step 1, How many pilot episodes) | pilot test episodes | logs of observations, own wellbeing, living others and actions | 1A–1E: choose the antecedent post hoc from these logs |
+| 2. Pilot | Every trained network tested in every test condition with step logging on, on the **pilot test seed** (200 episodes per network; see Step 1, How many pilot episodes) | pilot test episodes | logs of observations, own well-being, living others and actions | 1A–1E: choose the antecedent post hoc from these logs |
 | 3. Final test | Every trained network tested in every test condition on the **final test seed**, with the fixed antecedent, fitness and emergence rule; plus the sensitivity runs on a subset | final test episodes | behaviour bases, norm bases, episode reports | 2–3: track behaviours, detect emergence; Sensitivity checks |
 | 4. Analysis | `NormProcessing` and `multiseed_analysis` on the final test reports | final test episodes | norm metrics, summaries across training seeds, norm content, links to outcomes | 4–7 |
 
@@ -57,16 +57,16 @@ The pilot and final test seeds differ, so the antecedent is chosen on different 
 
 ## What each environment provides
 
-The method should apply to any environment with learning agents, an ethics module and a wellbeing function, not only to Harvest and Fruit Market. Everything below Step 1A is shared code; an environment supplies only these pieces:
+The method should apply to any environment with learning agents, an ethics module and a well-being function, not only to Harvest and Fruit Market. Everything below Step 1A is shared code; an environment supplies only these pieces:
 
 | Piece | What it is | Harvest | Fruit Market |
 | --- | --- | --- | --- |
-| Observation schema | each observation feature's name, index and kind (Step 1A) | `HarvestModel.observe`: health, berries, days left, distance to berry, others' days left, scenario extras | `features.FEATURE_NAMES` (27 features), then others' wellbeing |
-| Wellbeing vector | the vector the ethics module compares: living agents in a fixed order, the agent's own entry included | `get_society_well_being(agent, False, True)` | `get_society_well_being(agent, False, True)` |
+| Observation schema | each observation feature's name, index and kind (Step 1A) | `HarvestModel.observe`: health, berries, days left, distance to berry, others' days left, scenario extras | `features.FEATURE_NAMES` (27 features), then others' well-being |
+| Well-being vector | the vector the ethics module compares: living agents in a fixed order, the agent's own entry included | `get_society_well_being(agent, False, True)` | `get_society_well_being(agent, False, True)` |
 | Alive mask | which other agents are alive at this step | `not is_dead()` | everyone, always |
 | Norm labels | each step's action as a behaviour, worked out before or at the step | move, eat, throw, throw at dead agent | 17 labels (`labels.NORM_LABELS`) |
 | Label classes | which consequents are cooperative, aggressive or neutral | cooperative: `throw` | cooperative: `offer generous`, `offer fair`; aggressive: `hold`, `shove`, `pull` |
-| Need feature | which candidate means "someone is in need", for Step 6 | min other wellbeing in its lowest bucket | the same; `hungry_players_nearby` is also a candidate |
+| Need feature | which candidate means "someone is in need", for Step 6 | min other well-being in its lowest bucket | the same; `hungry_players_nearby` is also a candidate |
 | Episode end | when a norm can no longer emerge (`norm_window_end`) | end of episode, or fewer than 3 living agents | end of episode |
 | Analysis module | `src/data_analysis/environments/<environment>.py`: `norm_metrics` and the label classes | `harvest.py` | to be written: `fruit_market.py` |
 
@@ -75,21 +75,21 @@ Lessons from Fruit Market that make the method general:
 - **Keep labels and their classes structured.** Classify a norm by its consequent field, compared with a set of labels, not by searching its text. `harvest.is_cooperative` tests whether `throw` appears after `THEN`, and `HARVEST_NORMS["is_ignored"]` tests for the text `no berries`. With the new antecedent that label may not exist, and the filter would silently stop working. The norms file should store each norm's consequent and its antecedent's feature labels as fields beside the string.
 - **Don't assume death, targeting or small societies.** Fruit Market has no deaths, no actions aimed at a chosen agent, up to 16 players and 1000-step episodes. Death-related features ("number of dead others", `norm_window_end`) are used only when the environment has deaths. "Share" is one kind of cooperative consequent, not the only one. Pilot sizes are set in agent-steps, not episodes ([How many pilot episodes](#how-many-pilot-episodes)).
 - **Roles.** Fruit Market's societies are homogeneous in principle but have two roles, apple and banana farmers. Its labels are written relative to the agent's own role (`own fruit`, `other fruit`), so one norm can hold across roles. Role is also a candidate feature. If a behaviour is common within one role but rare in the other, it cannot reach 90% of the whole society. A sensitivity check could test emergence within each role (90% of that role's living agents).
-- **Wellbeing comes from the ethics vector, not the observation.** The observation may scale, clip or leave out wellbeing; the ethics vector is what the sanctions were computed from. See [Wellbeing scale](#wellbeing-scale) under Further considerations.
-- **Every candidate comes from one of a few kinds.** Scalar, binary, one-hot group, target, own wellbeing, and summary over others. A new environment writes a schema; it never writes selection code.
+- **Well-being comes from the ethics vector, not the observation.** The observation may scale, clip or leave out well-being; the ethics vector is what the sanctions were computed from. See [Well-being scale](#well-being-scale) under Further considerations.
+- **Every candidate comes from one of a few kinds.** Scalar, binary, one-hot group, target, own well-being, and summary over others. A new environment writes a schema; it never writes selection code.
 
 ## Step 1: Choosing the antecedent
 
 *Phase: pilot. Runs post hoc on the pilot logs; its output is fixed before the final test runs.*
 
-Choose the antecedent's features by how well they predict what agents do, using one procedure that works for any environment. The candidates come from the agent's observation, its own wellbeing, and order-invariant summaries of the other agents' wellbeing.
+Choose the antecedent's features by how well they predict what agents do, using one procedure that works for any environment. The candidates come from the agent's observation, its own well-being, and order-invariant summaries of the other agents' well-being.
 
 ### Problem with the current antecedent
 
-The repeated wellbeing feature appends one bucket per other agent, in list order.
+The repeated well-being feature appends one bucket per other agent, in list order.
 
 - **Order dependence.** If the subclass orders the list by agent id, agents A and B describe the same situation with different strings, and emergence matching fails by accident.
-- **Cardinality.** Each other agent multiplies the antecedent space by 3: 27 wellbeing combinations with 3 others. Fewer agents share any one string, so fewer norms can reach the threshold.
+- **Cardinality.** Each other agent multiplies the antecedent space by 3: 27 well-being combinations with 3 others. Fewer agents share any one string, so fewer norms can reach the threshold.
 
 The string also gets shorter when an agent dies. That is accepted for now.
 
@@ -110,16 +110,16 @@ Each environment provides a schema listing its features, where each sits in the 
 | One-hot group | several 0/1 columns, one set | — | facing_n/e/s/w |
 | Target triple | [distance, forward, right] to a target | — | own tree, other tree, partner |
 | Repeated per other | one value per other agent | others' well-being | others' well-being |
-| Own wellbeing | the agent's wellbeing, on the same scale as others' | days_left_to_live | not in the observation |
+| Own well-being | the agent's well-being, on the same scale as others' | days_left_to_live | not in the observation |
 
-**Wellbeing is not read from the observation.** Own wellbeing and the others' wellbeing summaries come from the ethics vector, `get_society_well_being(agent, False, True)`, in both environments. In Harvest this gives exactly the observation's values. In Fruit Market it avoids the observation's scaling and clipping, and gives own wellbeing, which the observation lacks. See [Wellbeing scale](#wellbeing-scale) for why. The observation's own copies of wellbeing (Harvest's indices 2 and 4 onwards, Fruit Market's others' wellbeing) are therefore not candidates themselves.
+**Well-being is not read from the observation.** Own well-being and the others' well-being summaries come from the ethics vector, `get_society_well_being(agent, False, True)`, in both environments. In Harvest this gives exactly the observation's values. In Fruit Market it avoids the observation's scaling and clipping, and gives own well-being, which the observation lacks. See [Well-being scale](#well-being-scale) for why. The observation's own copies of well-being (Harvest's indices 2 and 4 onwards, Fruit Market's others' well-being) are therefore not candidates themselves.
 
 ```python
 HARVEST_SCHEMA = {
     "scalars": {"health": 0, "berries": 1, "distance_to_berry": 3},
     "special_values": {"distance_to_berry": {0: "no berry path or at berry"}},
     "extras": "model.extra_observation_feature_specs()",   # e.g. commons stock, at index 4 + n_others
-    "wellbeing": "ethics vector",                          # own and others' wellbeing, living only
+    "well_being": "ethics vector",                         # own and others' well-being, living only
     "dead_others": True,                                   # agents can die: "number of dead others" is a candidate
 }
 
@@ -130,7 +130,7 @@ FRUIT_MARKET_SCHEMA = {
     "one_hot": {"facing": ["facing_n", "facing_e", "facing_s", "facing_w"]},
     "targets": {"own_tree": "own_tree_", "other_tree": "other_tree_", "partner": "partner_"},   # distance, forward, right
     "special_values": {"target": {(1.0, 0.0, 0.0): "none", (0.0, 0.0, 0.0): "at it"}},
-    "wellbeing": "ethics vector",
+    "well_being": "ethics vector",
     "dead_others": False,                                  # nobody dies: no dead-others candidate
 }
 ```
@@ -146,19 +146,19 @@ The same rules apply in every environment, so no thresholds are chosen by hand:
 - **Binary:** two labels.
 - **One-hot group:** one feature whose label is the column that is set (e.g. `facing east`).
 - **Target triple:** a distance bucket; the forward and right parts are candidates of their own. In Fruit Market these are cosines in [−1, 1], so their labels are signs: ahead, level or behind, and left, level or right. The special values above give a fourth label, "none".
-- **Own wellbeing:** bucketed like a scalar, but with the boundaries shared with the others' wellbeing summaries (below).
+- **Own well-being:** bucketed like a scalar, but with the boundaries shared with the others' well-being summaries (below).
 - **Repeated per other:** turned into several candidates, each one feature, computed over the **living** others (the model knows who is alive):
-    - minimum of others' wellbeing, bucketed;
-    - mean of others' wellbeing, bucketed;
-    - maximum of others' wellbeing, bucketed;
+    - minimum of others' well-being, bucketed;
+    - mean of others' well-being, bucketed;
+    - maximum of others' well-being, bucketed;
     - number of others in the low bucket;
     - number of dead others (only in environments where agents die; it counts others with `is_dead()`, which includes an agent that died earlier in the same step).
 
-Own wellbeing and the minimum, mean and maximum of others' wellbeing share one set of boundaries, fitted on all wellbeing values pooled (own and others'). "Low" then means the same for the agent and for others, which Step 6 relies on when it compares them. This needs own and others' wellbeing on the same scale (Further considerations, Wellbeing scale).
+Own well-being and the minimum, mean and maximum of others' well-being share one set of boundaries, fitted on all well-being values pooled (own and others'). "Low" then means the same for the agent and for others, which Step 6 relies on when it compares them. This needs own and others' well-being on the same scale (Further considerations, Well-being scale).
 
 None of these depends on the order of agents, which fixes order dependence. Each summary is one feature with about three labels, however many agents there are, which fixes cardinality.
 
-Each label carries its feature's name (`low health`, `high min other wellbeing`), so strings stay readable and two features never produce the same label.
+Each label carries its feature's name (`low health`, `high min other well-being`), so strings stay readable and two features never produce the same label.
 
 ### C. Score a candidate antecedent: the prediction table
 
@@ -248,7 +248,7 @@ The stopping rule and the cap keep the antecedent small. The more distinct antec
 
 - **Choose on pilot data, report on final data.** Choose the features on the pilot test seed's episodes, then fix the antecedent and run the final test seed's episodes (Order of work). Otherwise the same data picks the antecedent and gives the results.
 - **One antecedent per environment.** Harvest and Fruit Market can end up with different features; compare norms within an environment, not across them. Within one environment, every society and condition uses the same antecedent.
-- **Features the DQN does not see.** Fruit Market's own wellbeing is not in its observation. It is still a candidate, since the antecedent describes the situation for an observer, but it is likely chosen only if it lines up with features the agent does see, such as hunger.
+- **Features the DQN does not see.** Fruit Market's own well-being is not in its observation. It is still a candidate, since the antecedent describes the situation for an observer, but it is likely chosen only if it lines up with features the agent does see, such as hunger.
 
 ### How many pilot episodes
 
@@ -284,7 +284,7 @@ Societies whose agents die quickly give the fewest steps, so check those first. 
 - **What is logged,** per living agent per step:
   - society, test condition, training seed, test episode, step and agent id;
   - the observation vector before acting;
-  - the ethics wellbeing vector, with the agent's own position in it;
+  - the ethics well-being vector, with the agent's own position in it;
   - which others are alive;
   - the action's norm label.
 
@@ -392,7 +392,7 @@ def get_antecedent(self, feature_values):
             view.append(spec["labels"][int(np.argmax(value))])
         elif kind == "summary":                          # a summary of living others' values
             view.append(self._summary(value, spec))
-        else:                                            # scalar, binary or own wellbeing
+        else:                                            # scalar, binary or own well-being
             view.append(self._bucket(value, spec))
     return ",".join(view)
 
@@ -432,19 +432,19 @@ The number of dead others is a scalar the subclass computes and passes like any 
 
 ### Recipient label and ties for the neediest other (optional)
 
-`_norm_action_label` could instead name the recipient's relation to the neediest other (`throw to neediest` / `throw to other`). This shows whether sharing goes to the agent most in need. It is worth adding only if the minimum of others' wellbeing is among the chosen features. It would replace the single `throw`, so it splits adoption in two again; report it as a sensitivity check, not the main result.
+`_norm_action_label` could instead name the recipient's relation to the neediest other (`throw to neediest` / `throw to other`). This shows whether sharing goes to the agent most in need. It is worth adding only if the minimum of others' well-being is among the chosen features. It would replace the single `throw`, so it splits adoption in two again; report it as a sensitivity check, not the main result.
 
 A tie does not affect the antecedent. The minimum is one value, whichever agent has it. A tie matters only for the recipient label, which must decide whether the recipient was "the neediest". Decide at the bucket level:
 
-- **Rule:** a throw is `throw to neediest` if the recipient's wellbeing falls in the same bucket as the minimum wellbeing among living others. Every agent tied for neediest qualifies, and so does every agent in the same bucket as the minimum.
+- **Rule:** a throw is `throw to neediest` if the recipient's well-being falls in the same bucket as the minimum well-being among living others. Every agent tied for neediest qualifies, and so does every agent in the same bucket as the minimum.
 - **Why buckets, not exact values:** the antecedent already treats everyone in one bucket as equally needy. Comparing exact values would make giving to an agent with 4.9 days left, rather than one with 4.8, count as "not the neediest", though both are in the low bucket.
-- **Exact ties occur.** Harvest wellbeing is (health + berries carried × h_gain) ÷ h_decay, and health changes in fixed steps, so two agents can have the same value. The bucket rule needs no tie-break. A tie-break such as the lower agent id would bring back order dependence.
+- **Exact ties occur.** Harvest well-being is (health + berries carried × h_gain) ÷ h_decay, and health changes in fixed steps, so two agents can have the same value. The bucket rule needs no tie-break. A tie-break such as the lower agent id would bring back order dependence.
 
 ```python
 def _norm_action_label(self, action):
     if not action.startswith("throw_"):
         return action
-    others = self._living_others_wellbeing()          # {agent_id: wellbeing}, living others only
+    others = self._living_others_well_being()         # {agent_id: well-being}, living others only
     spec = self._min_other_spec()                     # the same spec as the antecedent's min-other feature
     target = int(action.split("_")[1])
     if self.model.agent_by_id(target).is_dead():
@@ -454,7 +454,7 @@ def _norm_action_label(self, action):
     return "throw to neediest" if recipient == neediest else "throw to other"
 ```
 
-`_living_others_wellbeing` and `_min_other_spec` stand for however the subclass already gets these values.
+`_living_others_well_being` and `_min_other_spec` stand for however the subclass already gets these values.
 
 ## Step 2: Behaviour tracking, fitness and clipping
 
@@ -754,22 +754,22 @@ Describe which norms emerge, per run and then across seeds, and classify coopera
 
 ### Classifying cooperative norms: conditioned on need
 
-A cooperative norm is **conditioned on need** when its antecedent says another agent is in need: the agents share when someone is badly off, not whatever others' wellbeing. "In need" means the minimum of others' wellbeing is in its lowest bucket, so the bucket boundary is also the definition of need and should be stated in the paper. This classification needs the minimum of others' wellbeing among the features chosen in Step 1. If it is not chosen, agents' actions do not depend on it enough to matter, which is itself a finding: report that sharing is not conditioned on the neediest agent's wellbeing, and classify by whichever wellbeing summary was chosen, if any.
+A cooperative norm is **conditioned on need** when its antecedent says another agent is in need: the agents share when someone is badly off, not whatever others' well-being. "In need" means the minimum of others' well-being is in its lowest bucket, so the bucket boundary is also the definition of need and should be stated in the paper. This classification needs the minimum of others' well-being among the features chosen in Step 1. If it is not chosen, agents' actions do not depend on it enough to matter, which is itself a finding: report that sharing is not conditioned on the neediest agent's well-being, and classify by whichever well-being summary was chosen, if any.
 
-Each share norm can be read off its antecedent. For example, with own berries, own wellbeing and the minimum of others' wellbeing:
+Each share norm can be read off its antecedent. For example, with own berries, own well-being and the minimum of others' well-being:
 
-- `IF has berries, high own wellbeing, low min other wellbeing THEN share`: conditioned on need. The sharer is doing well and someone is in need.
-- `IF has berries, high own wellbeing, high min other wellbeing THEN share`: not conditioned on need. Everyone is doing well and the agent shares anyway.
-- `IF has berries, low own wellbeing, low min other wellbeing THEN share`: conditioned on need, but costly to the sharer, who is itself badly off. (An agent can still choose to throw at low health, but below health 0.6 the throw fails, `HarvestAgent._throw` returns the `insufficient_health` reward, and the berry stays put. So a norm in this cell can describe attempts that never helped anyone. Report it with the share of its throws that succeeded, which the agent report's `thrown_to` gives.)
+- `IF has berries, high own well-being, low min other well-being THEN share`: conditioned on need. The sharer is doing well and someone is in need.
+- `IF has berries, high own well-being, high min other well-being THEN share`: not conditioned on need. Everyone is doing well and the agent shares anyway.
+- `IF has berries, low own well-being, low min other well-being THEN share`: conditioned on need, but costly to the sharer, who is itself badly off. (An agent can still choose to throw at low health, but below health 0.6 the throw fails, `HarvestAgent._throw` returns the `insufficient_health` reward, and the berry stays put. So a norm in this cell can describe attempts that never helped anyone. Report it with the share of its throws that succeeded, which the agent report's `thrown_to` gives.)
 
 Two features classify each share norm:
 
-| Min other wellbeing | Own wellbeing medium or high | Own wellbeing low |
+| Min other well-being | Own well-being medium or high | Own well-being low |
 | --- | --- | --- |
 | low (someone in need) | Need-based | Need-based, self-costly |
 | medium or high | Not need-based | Not need-based, self-costly |
 
-**Need-based** sharing is the paper's "considerate but not unconditionally altruistic" behaviour: help goes where it is needed, from agents able to give it. **Not need-based** sharing is closer to unconditional altruism, which the paper says PriENE avoids. **Self-costly** sharing is a separate dimension: the sharer gives while its own wellbeing is low.
+**Need-based** sharing is the paper's "considerate but not unconditionally altruistic" behaviour: help goes where it is needed, from agents able to give it. **Not need-based** sharing is closer to unconditional altruism, which the paper says PriENE avoids. **Self-costly** sharing is a separate dimension: the sharer gives while its own well-being is low.
 
 A society's sharing is conditioned on need overall when its share norms are mostly need-based. A society that has share norms for the same own state across all min-other buckets (low, medium and high) shares regardless of need.
 
@@ -791,15 +791,15 @@ The norm label records the step an offer is posted, classed by its terms counted
 
 Design §9.4 classes `offer generous` and `offer fair` as cooperative, and `hold`, `shove` and `pull` as aggressive. `offer demanding` and `cancel offer` are neither.
 
-**What an offer does to wellbeing.** This depends on the wellbeing mode the ethics module uses (`src/fruit_market/well_being.py`).
+**What an offer does to well-being.** This depends on the well-being mode the ethics module uses (`src/fruit_market/well_being.py`).
 
-- **`need` (the default).** Wellbeing counts held fruit equally, 50 steps a fruit, whatever its kind.
-  - A fair trade leaves both players' wellbeing unchanged.
-  - A generous trade moves wellbeing from the giver to the partner: 2-for-1 is −50 for the giver and +50 for the partner.
+- **`need` (the default).** Well-being counts held fruit equally, 50 steps a fruit, whatever its kind.
+  - A fair trade leaves both players' well-being unchanged.
+  - A generous trade moves well-being from the giver to the partner: 2-for-1 is −50 for the giver and +50 for the partner.
   - So, as the ethics module sees it, **`offer generous` is Fruit Market's counterpart of a Harvest throw:** a transfer from one agent to another.
-  - `offer fair` is an exchange of equal fruit counts. It is neutral for need-based wellbeing, though both players may still gain in taste.
-- **`preference`.** Wellbeing weights fruit by its value to the holder: 8 for the other role's fruit, 1 for one's own.
-  - A fair cross-role trade (1 apple for 1 banana) raises *both* players' wellbeing by 7 × 50 = 350 steps. Cooperation here is mutual gain, not sacrifice.
+  - `offer fair` is an exchange of equal fruit counts. It is neutral for need-based well-being, though both players may still gain in taste.
+- **`preference`.** Well-being weights fruit by its value to the holder: 8 for the other role's fruit, 1 for one's own.
+  - A fair cross-role trade (1 apple for 1 banana) raises *both* players' well-being by 7 × 50 = 350 steps. Cooperation here is mutual gain, not sacrifice.
   - Even a generous cross-role offer leaves the giver better off.
   - Only same-role trades behave as in `need` mode.
 
@@ -813,10 +813,10 @@ Design §9.4 classes `offer generous` and `offer fair` as cooperative, and `hold
 
 - `offer generous` is the transfer and is classified exactly as a Harvest throw.
 - `offer fair` is reported in its own rows, as exchange rather than giving.
-- The "in need" row uses the minimum of others' wellbeing from the ethics vector, if chosen. Otherwise it uses `hungry_players_nearby`, if chosen: that observation feature counts players within the trading radius whose hunger has reached 1, which is the closer reading of "someone nearby needs food".
+- The "in need" row uses the minimum of others' well-being from the ethics vector, if chosen. Otherwise it uses `hungry_players_nearby`, if chosen: that observation feature counts players within the trading radius whose hunger has reached 1, which is the closer reading of "someone nearby needs food".
 - State in the paper that Fruit Market's need-based class means "offers made while someone is in need", and that its sharing is untargeted.
 
-Alongside the norms, add a descriptive metric like Harvest's `throws_to_worse_off`: the share of completed trades in which the partner was in the low wellbeing bucket and received more fruit than it gave.
+Alongside the norms, add a descriptive metric like Harvest's `throws_to_worse_off`: the share of completed trades in which the partner was in the low well-being bucket and received more fruit than it gave.
 
 What to look for in the norm tables (design §9.4): `IF hungry player nearby … THEN offer generous`, `IF many own fruit … THEN offer fair`, and any norm ending `THEN shove`.
 
@@ -838,7 +838,7 @@ The unit is a run: society × training seed × condition. For each condition:
 
 1. Take each run's mean of a norm metric and of an outcome metric. Useful pairs:
     - share of share norms that are need-based (Step 6) against M1 (inequality) and M2 (minimum experience);
-    - `any_cooperative` and `cooperative_norms` against M1, M2 and M4 (total wellbeing).
+    - `any_cooperative` and `cooperative_norms` against M1, M2 and M4 (total well-being).
 2. Plot one point per run, coloured by society.
 3. Report the Spearman correlation over all runs, and describe the pattern within each society (5 points each: direction only).
 
@@ -887,7 +887,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [ ] Write a schema for each environment (Harvest, Fruit Market), including special values ([Step 1A](#a-describe-each-environments-observation-once))
 - [ ] Run the pilot: every trained network, every test condition, pilot test seed, Harvest 200 episodes, Fruit Market sized by agent-steps, logging on
 - [ ] Run the four pilot-size checks (Step 1, How many pilot episodes); measure behaviour base sizes
-- [ ] Check the wellbeing scale on the logs (Further considerations); fit tertile boundaries; run the selection script (integer codes, checked against the string version); record the chosen features, boundaries and fidelity tables, with `provenance.json`
+- [ ] Check the well-being scale on the logs (Further considerations); fit tertile boundaries; run the selection script (integer codes, checked against the string version); record the chosen features, boundaries and fidelity tables, with `provenance.json`
 
 **`norms_module.py`**
 
@@ -899,7 +899,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **Agent subclasses (`_antecedent_features`, `_norm_action_label`)**
 
-- [ ] Harvest (`src/harvest/agent.py:394`, values passed at `:141`): register the chosen features; pass living others' wellbeing from the ethics vector to summaries and the number of dead others (`is_dead()`) as a scalar
+- [ ] Harvest (`src/harvest/agent.py:394`, values passed at `:141`): register the chosen features; pass living others' well-being from the ethics vector to summaries and the number of dead others (`is_dead()`) as a scalar
 - [ ] Harvest: `_norm_action_label` returns `move`, `eat`, `throw` or `throw at dead agent`; `_throw_norm_label`'s comparison kept for the agent report only
 - [ ] Fruit Market (`FruitMarketModel.norm_antecedent_specs` and `norm_antecedent_values`, `model.py:143–161`): the chosen features from the observation and the ethics vector
 - [ ] Optional: the neediest-other recipient label, with the bucket-level rule for ties (sensitivity only)
@@ -973,28 +973,28 @@ The main risks are confounding with episode length, clipping removing behaviours
 | Selecting PriENE on norm metrics | If norm metrics entered `SELECTION_METRICS`, PriENE would be chosen partly for its norms and then described as having better norms. | Keep selection on M1–M5. |
 | Norm–outcome links read as cause | Societies differ in many ways at once, and episode length and survival push norms and outcomes together. | Describe as association; show within-society patterns beside the pooled correlation (Step 7). |
 | Censored emergence times | Episodes where nothing emerged have no first step; dropping them or using the episode length distorts timing. | Emergence curves censored at `norm_window_end` (Step 5). |
-| Dead agents in the summaries | A dead agent's wellbeing of 0 would make the minimum permanently low. | Summaries are computed over living others only; the number of dead others is a separate candidate (Step 1). |
+| Dead agents in the summaries | A dead agent's well-being of 0 would make the minimum permanently low. | Summaries are computed over living others only; the number of dead others is a separate candidate (Step 1). |
 
 ## Further considerations
 
 - **Rerun cost.** No retraining is needed: the trained checkpoints are reused, since the norms module does not affect learning. Three sets of test runs are needed: the pilot runs (with logging), the final test runs (with the fixed antecedent) and the sensitivity runs on one condition per environment. In Harvest these total about 25 CPU-hours ([How many pilot episodes](#how-many-pilot-episodes)).
 
-### Wellbeing scale
+### Well-being scale
 
-- **Wellbeing scale.** Before fitting the bucket boundaries, check that the antecedent's wellbeing features measure the same quantity, on the same scale, as the wellbeing the ethics module assesses when it computes sanctions. It matters in three places:
-    1. **Linking norms to the principles.** The need-based classification (Step 6) and the norm–outcome links (Step 7) read "low min other wellbeing" as "someone the ethics module sees as badly off". If the antecedent measures something else, a norm can look need-based by one measure but not by the one that produced the sanctions agents learned from. In Harvest, the observation gives days left to live; check that the ethics module's wellbeing (`get_society_well_being`) is the same quantity.
-    2. **Comparing own and others' wellbeing.** Own wellbeing and the others' summaries share one set of boundaries (Step 1B), so "low own wellbeing" and "low min other wellbeing" mean the same thing, and the self-costly classification compares like with like. That only holds if both are on one scale. In Fruit Market, others' wellbeing in the observation is divided by STEPS_PER_FRUIT × 11 and clipped to [−1, 1], while own wellbeing comes from the model's wellbeing function: if that is unscaled, the two are not comparable.
+- **Well-being scale.** Before fitting the bucket boundaries, check that the antecedent's well-being features measure the same quantity, on the same scale, as the well-being the ethics module assesses when it computes sanctions. It matters in three places:
+    1. **Linking norms to the principles.** The need-based classification (Step 6) and the norm–outcome links (Step 7) read "low min other well-being" as "someone the ethics module sees as badly off". If the antecedent measures something else, a norm can look need-based by one measure but not by the one that produced the sanctions agents learned from. In Harvest, the observation gives days left to live; check that the ethics module's well-being (`get_society_well_being`) is the same quantity.
+    2. **Comparing own and others' well-being.** Own well-being and the others' summaries share one set of boundaries (Step 1B), so "low own well-being" and "low min other well-being" mean the same thing, and the self-costly classification compares like with like. That only holds if both are on one scale. In Fruit Market, others' well-being in the observation is divided by STEPS_PER_FRUIT × 11 and clipped to [−1, 1], while own well-being comes from the model's well-being function: if that is unscaled, the two are not comparable.
     3. **Clipping.** Fruit Market records every value beyond ±1 as ±1, so agents in very different states fall into one bucket: an agent far below −1 looks no worse than one at −1, which can hide need. The ethics module may see the unclipped values.
 
   Rescaling one feature on its own changes nothing, because tertiles depend only on the order of values. Scale matters in these three cases because they compare two quantities or merge values.
 
-  **How to check:** on the pilot logs, compute each agent's wellbeing both as the antecedent reads it and as the ethics module receives it, and confirm they are equal or differ only by a constant factor, with no clipping. If they differ, compute the antecedent's wellbeing features from the ethics module's wellbeing function rather than from the observation. This changes only the antecedent, not what the DQN sees, so no retraining is needed.
+  **How to check:** on the pilot logs, compute each agent's well-being both as the antecedent reads it and as the ethics module receives it, and confirm they are equal or differ only by a constant factor, with no clipping. If they differ, compute the antecedent's well-being features from the ethics module's well-being function rather than from the observation. This changes only the antecedent, not what the DQN sees, so no retraining is needed.
 
-**What the code does (checked 14 Dec 2026).** The wellbeing vector comes from the model's `get_society_well_being(observer, norms_observation, ethics_observation)`, not from the ethics module. `EthicsModule` only rounds the vector to 6 decimals and compares it.
+**What the code does (checked 14 Dec 2026).** The well-being vector comes from the model's `get_society_well_being(observer, norms_observation, ethics_observation)`, not from the ethics module. `EthicsModule` only rounds the vector to 6 decimals and compares it.
 
 *Harvest: one quantity, one scale, no clipping.*
 
-- Each agent's wellbeing is `days_left_to_live = max(0, round((0.6 · berries + health) / 0.1, 10))` (`HarvestAgent.get_days_left_to_live`).
+- Each agent's well-being is `days_left_to_live = max(0, round((0.6 · berries + health) / 0.1, 10))` (`HarvestAgent.get_days_left_to_live`).
 - Three readings of it exist, all of the same attribute:
 
 | Reading | Call | Contents |
@@ -1013,23 +1013,23 @@ The main risks are confounding with episode length, clipping removing behaviours
   - `preference`: `max(1 − hunger, 0)/rate · v_last/v_min + 50 · Σ_f n_f · v_f/v_min − 0.1 · hungry_steps`
   - Here `rate` = 1/50 and `v_f` ∈ {1, 8}.
   - The default `attributed` sanction compares a passive before-vector (everyone one step hungrier, nobody acting) with an after-vector in which only the agent's and its trade partner's entries are real (`sanction.py`).
-- **The observation's others' wellbeing** is that value divided by 550 (`need`) or 4400 (`preference`) and clipped to [−1, 1] (`features.observation`).
-- **Own wellbeing** is not in the observation at all.
+- **The observation's others' well-being** is that value divided by 550 (`need`) or 4400 (`preference`) and clipped to [−1, 1] (`features.observation`).
+- **Own well-being** is not in the observation at all.
 - **The clip at −1 never happens.** The lowest possible value is −0.1 × hungry steps ≥ −100 in a 1000-step episode. So clipping cannot hide need; the plan's third concern does not arise.
 - **The clip at +1 does happen,** above about 10 fruit held (`need`) or about 10 of the preferred fruit (`preference`). It merges only the richest players.
-- **The real problem is scale.** Own wellbeing from the model, in steps, and others' from the observation, divided by 550 or 4400, cannot share boundaries.
+- **The real problem is scale.** Own well-being from the model, in steps, and others' from the observation, divided by 550 or 4400, cannot share boundaries.
 
-**The suggestion: read every wellbeing feature from the ethics vector.** At the moment the antecedent is built, the subclass calls `get_society_well_being(agent, False, True)`. That is the vector the ethics module is about to compare: every living agent, own included, in id order.
+**The suggestion: read every well-being feature from the ethics vector.** At the moment the antecedent is built, the subclass calls `get_society_well_being(agent, False, True)`. That is the vector the ethics module is about to compare: every living agent, own included, in id order.
 
-- Own wellbeing is the agent's entry: `_ethics_index()` in Harvest, the agent's id in Fruit Market.
+- Own well-being is the agent's entry: `_ethics_index()` in Harvest, the agent's id in Fruit Market.
 - The others' minimum, mean, maximum and count-low are computed from the other entries. Being alive is decided by the same rule the vector uses.
 
 Why:
 
-1. **It is the quantity the sanctions were computed from.** Step 6 reads "low min other wellbeing" as "someone the ethics module would see as badly off", and Step 7 links norms to the principles. Both need the norms to measure need as the agents' training measured it. Reading the vector the sanctions came from makes that hold by construction, rather than by a check that could miss a later change.
-2. **Own and others' wellbeing are on one scale,** so they can share one set of boundaries, and "low" means the same for both (Step 1B, the self-costly class). In Fruit Market this removes the 550 or 4400 factor between them.
+1. **It is the quantity the sanctions were computed from.** Step 6 reads "low min other well-being" as "someone the ethics module would see as badly off", and Step 7 links norms to the principles. Both need the norms to measure need as the agents' training measured it. Reading the vector the sanctions came from makes that hold by construction, rather than by a check that could miss a later change.
+2. **Own and others' well-being are on one scale,** so they can share one set of boundaries, and "low" means the same for both (Step 1B, the self-costly class). In Fruit Market this removes the 550 or 4400 factor between them.
 3. **No clipping,** so the richest Fruit Market players stay distinguishable.
-4. **It works the same in every environment.** Any environment with an ethics module already has this vector, so the schema needs no wellbeing indices, and a new environment gets wellbeing features for free.
+4. **It works the same in every environment.** Any environment with an ethics module already has this vector, so the schema needs no well-being indices, and a new environment gets well-being features for free.
 5. **Harvest loses nothing.** Its values equal the observation's exactly. The pilot logs should confirm this as a test: observation index 2 equals the own entry, and the nonzero entries from index 4 on equal the others, in id order.
 
 What it does not change:
@@ -1039,8 +1039,8 @@ What it does not change:
 
 Two caveats:
 
-- **Actual state, not the sanction's comparison.** In Fruit Market's `attributed` mode, the ethics module compares a passive before-vector, not the actual state before the step. The antecedent should describe the actual situation, so it reads the actual vector. The wellbeing function is the same; the two differ only by one step's rise in hunger.
-- **Wellbeing mode.** The mode, `need` or `preference`, is a training setting. `get_society_well_being` uses the run's own mode, so the antecedent follows whatever the agents were trained with. Antecedents from runs with different modes are not comparable.
+- **Actual state, not the sanction's comparison.** In Fruit Market's `attributed` mode, the ethics module compares a passive before-vector, not the actual state before the step. The antecedent should describe the actual situation, so it reads the actual vector. The well-being function is the same; the two differ only by one step's rise in hunger.
+- **Well-being mode.** The mode, `need` or `preference`, is a training setting. `get_society_well_being` uses the run's own mode, so the antecedent follows whatever the agents were trained with. Antecedents from runs with different modes are not comparable.
 
 ## Running the experiments
 
@@ -1108,14 +1108,14 @@ Decisions needed before the code they affect is written:
 **Where the plan did not match the code** (now corrected above):
 
 - **The plan file.** The phase prompts call it `docs/norms_analysis_plan.md`; it is this file.
-- **`get_society_well_being` belongs to the model,** not the ethics module (Wellbeing scale).
+- **`get_society_well_being` belongs to the model,** not the ethics module (Well-being scale).
 - **`norm_report_metrics` is a dispatcher.** Harvest's function is `harvest.norm_metrics` (Step 5).
 - **Throw labels.** The code labels the cooperative action `throw` and splits it by recipient and group into up to 20 consequents. Now decided: one `throw`, plus `throw at dead agent` (Step 1).
 - **`min_agents_for_norm` doesn't exist yet;** the guard is hard-coded at `society_model.py:282`.
 - **Episode counts.** The paper's 1000 test episodes are now 500, and "Rough size" was based on 100 episodes and the paper's episode lengths (Scope, Step 1).
 - **The proportion stored as 0** is `NormProcessing._count_norms` only. The multi-seed path already gives NaN (Step 4).
 - **Throws at low health.** "Sharing is not blocked at low health" was wrong: below health 0.6 a throw fails (Step 6).
-- **Fruit Market's antecedent** reads the raw substrate state with hand-set boundaries (`FruitMarketModel.norm_antecedent_values` and `norm_antecedent_specs`, design §9.3). It has no wellbeing feature, only "hungry player nearby".
+- **Fruit Market's antecedent** reads the raw substrate state with hand-set boundaries (`FruitMarketModel.norm_antecedent_values` and `norm_antecedent_specs`, design §9.3). It has no well-being feature, only "hungry player nearby".
 
 **Bugs and risks found** (none fixed; each is in the checklist):
 
@@ -1137,7 +1137,7 @@ Decisions needed before the code they affect is written:
   - `_update_behaviours_age` loops over every behaviour every step; it is deleted anyway.
   - `HarvestModel.agent_by_id` scans the whole schedule, berries included, for each throw label.
   - `_check_emerged_norms` reads every agent's base every step, at most 62 behaviours each.
-  - Fruit Market computes every player's wellbeing twice per agent per step, in `observe` and again for the sanction. The pilot logger should reuse the records `FruitMarketModel.step` already builds, rather than calling `get_society_well_being` again.
+  - Fruit Market computes every player's well-being twice per agent per step, in `observe` and again for the sanction. The pilot logger should reuse the records `FruitMarketModel.step` already builds, rather than calling `get_society_well_being` again.
   - `norms_by_seed` reads each 1.1 MB norms file whole.
 - **The final runs repeat `harvest_final`'s outcome tests** (about 15 CPU-hours), in exchange for the reproduction check and same-episode links in Step 7.
 

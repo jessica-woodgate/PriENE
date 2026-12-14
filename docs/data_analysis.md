@@ -65,7 +65,7 @@ Each agent gets three values per episode, from its rows in the agent report (one
 
 | Variable | What it is, for one agent in one episode |
 |---|---|
-| `days_left` | days left to live (ag_wellbeing), accumulated over the episode: `days_left_to_live` (its value at the end of each step) added up over every step the agent was alive |
+| `days_left` | days left to live (the agent's well-being), accumulated over the episode: `days_left_to_live` (its value at the end of each step) added up over every step the agent was alive |
 | `days_alive` | the day it died (or the last day, if it survived) |
 | `berries` | berries at the end of the episode: all it ate plus any still carried |
 

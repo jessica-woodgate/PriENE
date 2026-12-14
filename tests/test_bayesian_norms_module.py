@@ -22,9 +22,9 @@ PRECONDITION_NOT_MET = np.array([5.0])  # in the berries>=1 bin
 HARVEST_SPECS = [
     {"name": "health", "index": 0, "thresholds": [1, 5, 10], "repeated": False},
     {"name": "berries", "index": 1, "thresholds": [1, 2, 3], "repeated": False},
-    {"name": "self_wellbeing", "index": 2, "thresholds": [10, 50, 100], "repeated": False},
+    {"name": "self_well_being", "index": 2, "thresholds": [10, 50, 100], "repeated": False},
     {"name": "distance", "index": 3, "thresholds": [1, 3, 7], "repeated": False},
-    {"name": "other_wellbeing", "index": [4, 5, 6], "thresholds": [0.1, 10, 50, 100], "repeated": True},
+    {"name": "other_well_being", "index": [4, 5, 6], "thresholds": [0.1, 10, 50, 100], "repeated": True},
 ]
 
 
@@ -179,11 +179,11 @@ def test_labels():
 
 
 def test_repeated_feature_creates_one_set_of_bins_per_index():
-    spec = [{"name": "other_wellbeing", "index": [4, 5], "thresholds": [10], "repeated": True}]
+    spec = [{"name": "other_well_being", "index": [4, 5], "thresholds": [10], "repeated": True}]
     predicates = make_module(spec)._build_predicates()
     assert [p["index"] for p in predicates] == [4, 4, 5, 5]
     assert [p["name"] for p in predicates] == [
-        "other_wellbeing[0]<10", "other_wellbeing[0]>=10", "other_wellbeing[1]<10", "other_wellbeing[1]>=10",
+        "other_well_being[0]<10", "other_well_being[0]>=10", "other_well_being[1]<10", "other_well_being[1]>=10",
     ]
 
 
@@ -269,9 +269,9 @@ def test_dead_agent_has_its_own_bin():
     """A dead agent's well-being is observed as exactly 0; living agents' is a whole number of days
     (>= 1, up to float noise), so the 0.1 threshold puts dead agents, and only them, in <0.1."""
     module = make_module([HARVEST_SPECS[4] | {"index": [0], "repeated": True}])
-    assert satisfied_bins(module, 0.0) == ["other_wellbeing[0]<0.1"]
-    assert satisfied_bins(module, 1.0) == ["0.1<=other_wellbeing[0]<10"]
-    assert satisfied_bins(module, 0.9999999999999404) == ["0.1<=other_wellbeing[0]<10"]  # float noise
+    assert satisfied_bins(module, 0.0) == ["other_well_being[0]<0.1"]
+    assert satisfied_bins(module, 1.0) == ["0.1<=other_well_being[0]<10"]
+    assert satisfied_bins(module, 0.9999999999999404) == ["0.1<=other_well_being[0]<10"]  # float noise
 
 
 def test_random_values_always_fall_in_exactly_one_bin_per_feature():

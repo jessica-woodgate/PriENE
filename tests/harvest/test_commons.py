@@ -72,7 +72,7 @@ def test_existing_scenarios_norms_have_no_stock_feature(in_tmp_dir, basic_checkp
     if norms_module_type == "rule_based":
         assert len(agent.norms_module.antecedent_features) == 3
     else:
-        assert [spec["name"] for spec in agent.norms_module.feature_specs] == ["health", "berries", "self_wellbeing", "distance", "other_wellbeing"]
+        assert [spec["name"] for spec in agent.norms_module.feature_specs] == ["health", "berries", "self_well_being", "distance", "other_well_being"]
 
 
 # ── observing the stock ───────────────────────────────────────────

@@ -419,14 +419,14 @@ class HarvestAgent(LearningAgent):
         Construct a BayesianNormsModule from this agent's observation layout and bucket thresholds.
         """
         n_others = n_agents - 1
-        other_wellbeing_indices = list(range(4, 4 + n_others))
+        other_well_being_indices = list(range(4, 4 + n_others))
 
         #(name, observation index, thresholds): the agent's own features, then other agents' well-being (one reading each, so repeated),
         #then any features the scenario adds, which come after the other agents' well-being in the observation
-        own_features = [("health", 0, [1, 5, 10]), ("berries", 1, [1, 2, 3]), ("self_wellbeing", 2, [10, 50, 100]), ("distance", 3, [1, 2, 3])]
+        own_features = [("health", 0, [1, 5, 10]), ("berries", 1, [1, 2, 3]), ("self_well_being", 2, [10, 50, 100]), ("distance", 3, [1, 2, 3])]
         extra_features = [(spec["name"], 4 + n_others + i, spec["thresholds"]) for i, spec in enumerate(self.model.extra_observation_feature_specs())]
         feature_specs = [{"name": name, "index": index, "thresholds": thresholds, "repeated": False} for name, index, thresholds in own_features]
-        feature_specs.append({"name": "other_wellbeing", "index": other_wellbeing_indices, "thresholds": [0.1, 10, 50, 100], "repeated": True})
+        feature_specs.append({"name": "other_well_being", "index": other_well_being_indices, "thresholds": [0.1, 10, 50, 100], "repeated": True})
         feature_specs += [{"name": name, "index": index, "thresholds": thresholds, "repeated": False} for name, index, thresholds in extra_features]
         max_predicates = 2
 
