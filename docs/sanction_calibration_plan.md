@@ -46,7 +46,7 @@ runs as Slurm jobs instead (docs/isambard3.md §3).
    `configs/training/harvest_calibration.yaml`:
 
        compose:
-         learning: configs/training/harvest_learning.yaml
+         learning: configs/training/harvest_isambard.yaml
          rewards: configs/training/rewards/suggested_s1_penalty10.yaml
 
    Fruit Market has no rewards part: give `learning` alone.
@@ -95,7 +95,7 @@ runs as Slurm jobs instead (docs/isambard3.md §3).
 9. **The final training config:** the calibration's config plus the calibrated sanction, e.g. `configs/training/harvest_calibrated_A.yaml`:
 
        compose:
-         learning: configs/training/harvest_learning.yaml
+         learning: configs/training/harvest_isambard.yaml
          rewards: configs/training/rewards/suggested_s1_penalty10.yaml
          sanction: configs/training/sanctions/harvest_calibrated_A.yaml
 

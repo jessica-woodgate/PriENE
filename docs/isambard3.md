@@ -154,7 +154,7 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
    config naming them, for example `configs/training/harvest_calibration.yaml`:
 
        compose:
-         learning: configs/training/harvest_learning.yaml
+         learning: configs/training/harvest_isambard.yaml
          rewards: configs/training/rewards/suggested_s1_penalty10.yaml
 
    (Fruit Market has no rewards part: `learning` alone.) Set the spec's `training_config` to it.

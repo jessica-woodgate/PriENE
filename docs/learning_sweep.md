@@ -120,7 +120,7 @@ the reference hashes).
 
   ```yaml
   compose:
-    learning: configs/training/harvest_learning.yaml     # learning parameters only
+    learning: configs/training/harvest_isambard.yaml     # learning parameters only
     rewards: configs/training/rewards/suggested_s1_penalty10.yaml   # rewards, ethics_rewards (harvest)
     sanction: configs/training/sanctions/harvest.yaml    # sanction (or sanction: 1.0 inline)
   ```

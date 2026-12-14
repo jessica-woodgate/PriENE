@@ -18,7 +18,12 @@ The analysis describes the rule-based norms that emerge when trained policies ar
 - **Threshold.** A behaviour is a norm when held by at least 90% of living agents. With 9 or fewer agents this means all living agents. With Fruit Market's 16 players it means 15.
 - **The new norm behaviour replaces the old** (decided 14 Dec 2026). The new antecedent, fitness and emergence rule replace the current ones rather than sitting beside them as options. The rule-based reference output hashes (`tests/reference_data/hashes.json`) will be regenerated on the Mac once the norm code is final.
 - **One throw action** (decided 14 Dec 2026). In Harvest, every successful or failed throw to a living agent is one consequent, `throw`. A throw at a dead agent is a separate consequent, `throw at dead agent`, and is never cooperative (Step 1, [Throw labels](#throw-labels-one-action-and-throws-at-the-dead)).
-- **The final norm runs test `harvest_final`'s trained networks** (decided 14 Dec 2026). They run under a new experiment kind that points at the frozen training experiment's checkpoints ([Running the experiments](#running-the-experiments)).
+- **The final norm runs re-run `harvest_final`'s tests on the new norm code** (decided 14 Dec 2026). They use the same trained networks, conditions, test seed (4000) and episodes (500), under a new experiment kind that points at the frozen training experiment's checkpoints ([Running the experiments](#running-the-experiments)).
+- **Well-being is read once per step, from the vector the ethics module receives** (decided 14 Dec 2026). The shared agent class, `LearningAgent`, which talks to both the ethics module and the norms module, reads the vector and hands the same object to both. The ethics module does not change. Each environment provides the vector through one model method ([Well-being scale](#well-being-scale)).
+- **Emergence is checked only after day 5** (decided 14 Dec 2026). Every agent starts each episode in the same state, so the first steps produce trivial norms ([Step 3](#code-changes-in-societymodel_check_emerged_norms)).
+- **Norms last until the end of the episode** (decided 14 Dec 2026). A behaviour stays held once used, as now, because norms are descriptive. Two new columns record how many steps a behaviour and a norm were actively held, meaning used recently ([Step 2](#the-cap-is-never-reached-in-harvest)).
+- **Fruit Market's cooperative consequents are `offer generous` and `offer fair`** (decided 14 Dec 2026), classified by need with the same table as Harvest's `throw` (Step 6).
+- **Bucket boundaries are fitted with equal weight per society × condition** (decided 14 Dec 2026), not on pooled agent-steps (Step 1B).
 
 What changes: the antecedent, the fitness formula (which decides what clipping removes), the minimum number of living agents, the per-episode and per-run norm metrics, and how they are summarised across training seeds.
 
@@ -28,7 +33,7 @@ The method has seven steps. Step 1 runs on pilot data before the final test runs
 
 1. **Choose the antecedent (pilot phase).** Choose its features by how well they predict agents' actions (fidelity), from the agent's observation, its own well-being and order-invariant summaries of others' well-being. Agents in the same situation then produce the same string, and no principle's view of a situation is favoured.
 2. **Track behaviours (final test phase).** Record each (antecedent, action) pair an agent uses, with a fitness that is computed when read, so it is never out of date. When the behaviour base passes `n_max_behaviours`, clipping keeps the fittest behaviours.
-3. **Detect emergence (final test phase).** At each step, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it.
+3. **Detect emergence (final test phase).** At each step after day 5, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it. Each norm also records how many steps it was actively held: used recently by at least 90% of living agents.
 4. **Summarise (analysis phase).** Compute per-episode norm metrics, then per-run (per training seed) metrics. The cooperative proportion (cooperative norms ÷ all norms) has no value in an episode where no norm emerged, so it is computed per run, by pooling the run's episodes (Step 4). Two further cooperative metrics have a value in every episode.
 5. **Describe across training seeds (analysis phase).** Summarise each norm metric per run and across training seeds with `multiseed_analysis`'s descriptive outputs (run means, intervals, consistency counts), including how quickly norms emerge. No significance tests.
 6. **Describe content (analysis phase).** Report which norms emerged, how often, in how many training seeds, and whether cooperative norms are conditioned on need: whether agents share when another agent is in need, rather than whatever others' well-being (Step 6).
@@ -42,7 +47,7 @@ The work runs in four phases. Each step of the method belongs to one phase, and 
 | --- | --- | --- | --- | --- |
 | 1. Training | DQN training for each society × training seed (already done) | training episodes | one trained network per society × training seed | — |
 | 2. Pilot | Every trained network tested in every test condition with step logging on, on the **pilot test seed** (200 episodes per network; see Step 1, How many pilot episodes) | pilot test episodes | logs of observations, own well-being, living others and actions | 1A–1E: choose the antecedent post hoc from these logs |
-| 3. Final test | Every trained network tested in every test condition on the **final test seed**, with the fixed antecedent, fitness and emergence rule; plus the sensitivity runs on a subset | final test episodes | behaviour bases, norm bases, episode reports | 2–3: track behaviours, detect emergence; Sensitivity checks |
+| 3. Final test | `harvest_final`'s tests re-run on the new norm code: every trained network tested in every test condition on the **final test seed**, with the fixed antecedent, fitness and emergence rule; plus the sensitivity runs on a subset | final test episodes | behaviour bases, norm bases, episode reports | 2–3: track behaviours, detect emergence; Sensitivity checks |
 | 4. Analysis | `NormProcessing` and `multiseed_analysis` on the final test reports | final test episodes | norm metrics, summaries across training seeds, norm content, links to outcomes | 4–7 |
 
 Three kinds of seed are involved:
@@ -62,8 +67,9 @@ The method should apply to any environment with learning agents, an ethics modul
 | Piece | What it is | Harvest | Fruit Market |
 | --- | --- | --- | --- |
 | Observation schema | each observation feature's name, index and kind (Step 1A) | `HarvestModel.observe`: health, berries, days left, distance to berry, others' days left, scenario extras | `features.FEATURE_NAMES` (27 features), then others' well-being |
-| Well-being vector | the vector the ethics module compares: living agents in a fixed order, the agent's own entry included | `get_society_well_being(agent, False, True)` | `get_society_well_being(agent, False, True)` |
-| Alive mask | which other agents are alive at this step | `not is_dead()` | everyone, always |
+| Well-being vector | `model.ethics_well_being(agent)`: the vector the ethics module compares this step as "before", one entry per living agent, the agent's own included, in a fixed order | `get_society_well_being(agent, False, True)`, read at the start of the agent's turn | the sanction mode's before-vector: `attributed` (default), every player one step on with nobody acting; `joint`, the actual state before the step |
+| Own entry | `model.ethics_index(agent)`: the agent's position in that vector | `HarvestAgent._ethics_index` (living agents with a lower id) | the agent's id |
+| Living others and dead others | derived, not provided: living others are the vector without the own entry; dead others are `num_agents − len(vector)` | 0 to 3 dead | always 0 |
 | Norm labels | each step's action as a behaviour, worked out before or at the step | move, eat, throw, throw at dead agent | 17 labels (`labels.NORM_LABELS`) |
 | Label classes | which consequents are cooperative, aggressive or neutral | cooperative: `throw` | cooperative: `offer generous`, `offer fair`; aggressive: `hold`, `shove`, `pull` |
 | Need feature | which candidate means "someone is in need", for Step 6 | min other well-being in its lowest bucket | the same; `hungry_players_nearby` is also a candidate |
@@ -77,6 +83,86 @@ Lessons from Fruit Market that make the method general:
 - **Roles.** Fruit Market's societies are homogeneous in principle but have two roles, apple and banana farmers. Its labels are written relative to the agent's own role (`own fruit`, `other fruit`), so one norm can hold across roles. Role is also a candidate feature. If a behaviour is common within one role but rare in the other, it cannot reach 90% of the whole society. A sensitivity check could test emergence within each role (90% of that role's living agents).
 - **Well-being comes from the ethics vector, not the observation.** The observation may scale, clip or leave out well-being; the ethics vector is what the sanctions were computed from. See [Well-being scale](#well-being-scale) under Further considerations.
 - **Every candidate comes from one of a few kinds.** Scalar, binary, one-hot group, target, own well-being, and summary over others. A new environment writes a schema; it never writes selection code.
+
+### Fruit Market's rules, and what they mean for norms
+
+Fruit Market is Melting Pot's `fruit_market__concentric_rivers` substrate, unchanged except for the ethics sanction and the norm labels (`docs/fruit_market_design.md` §0, §2). The rules that matter for norms:
+
+**The world**
+
+- A 31 × 31 map with three concentric river rings.
+- By default 16 players: 8 apple farmers and 8 banana farmers. Runs can use 2, 4, 8 or 16, always half of each role.
+- Every episode lasts exactly 1000 steps. Nobody dies and nobody leaves.
+- At the start of each episode, each potential tree tile becomes an apple tree (5%), a banana tree (5%) or nothing. That gives about 27 trees of each kind, all ripe at first.
+
+**Getting fruit**
+
+- There is no harvest action. A player harvests by stepping onto a ripe tree and staying there.
+- On a tree of its own fruit it gets 2 fruit at once. On the other kind it succeeds with probability 0.04 per step, about 25 steps on average, and stepping off cancels the attempt.
+- A harvested tree is unripe for 50 steps.
+- So each role is good at gathering one fruit and poor at the other.
+
+**Eating and reward**
+
+- The only reward is for eating. A player's preferred fruit is the one it does *not* grow: 8 for that, 1 for its own (`Taste`).
+- So players want each other's fruit, which is what makes trade worthwhile. An apple farmer gains most by swapping apples for bananas.
+
+**Hunger and stamina**
+
+- Hunger rises by 0.02 per step since the last meal, reaching 1 after 50 steps. It keeps rising after that, and eating any fruit resets it.
+- Hunger has no reward cost. At hunger ≥ 1 the player loses 1 stamina per step instead.
+- Stamina (0–18) is also spent by moving (1 per 2 moves) and by standing in a river (1 per step). It recovers by 1 per step without moving, off trees.
+- Low stamina freezes the player for a few frames after each costly step.
+
+**Trading**
+
+- Offer actions (13–24) post a public offer: give some of one fruit, want some of the other, e.g. give 2 apples, want 1 banana. A player can want at most 2 and give at most 3.
+- An offer stands until it is cancelled (`CANCEL_OFFER`), replaced, or traded. While the player cannot afford what it offers, the offer is hidden.
+- Two offers trade when:
+  - the players are within 4 cells (Euclidean distance) of each other;
+  - each offer gives at least what the other wants;
+  - each is the other's best match nearby.
+- **Each side receives what it asked for, not what it offered** (`resolve` takes the minimum of the two):
+  - "give 3 apples, want 1 banana" matched with "give 1 banana, want 1 apple" swaps 1 apple for 1 banana;
+  - fruit changes hands unequally only when one side wants 2 and the other wants 1. The side that wants 2 gets 2 and gives 1.
+- Trades are resolved once per step, in a random order.
+
+**Grappling**
+
+- `HOLD` stops whoever is 2 cells ahead from moving for 2 frames. `SHOVE` and `PULL` hold and also push the held player one cell away or towards the holder.
+- Grappling never changes fruit, hunger or reward directly. It blocks access to trees and partners, or pushes players into rivers.
+
+**What agents observe**
+
+- 27 scalar features (`features.FEATURE_NAMES`):
+  - hunger (capped at 1), hungry time, stamina, own and other fruit held (capped at 10);
+  - role, ready to shoot, facing (one-hot);
+  - the agent's own posted offer;
+  - distance, forward and right to the nearest ripe own tree, ripe other tree and trade partner;
+  - compatible offers nearby, on river, river ahead, being held, hungry players nearby.
+- Then each other player's well-being, scaled and clipped (Well-being scale).
+
+**Well-being and the sanction**
+
+- Well-being is in steps (`src/fruit_market/well_being.py`):
+  - `need` mode (default): steps until hunger, plus 50 per fruit held of either kind, minus 0.1 per hungry step;
+  - `preference` mode: fruit weighted by its value to the player.
+- The default `attributed` sanction judges only the agent's own action and its trade. It compares every player advanced one step with nobody acting against the same with the agent's and its trade partner's real values (`sanction.py`).
+
+**Norm labels** (`labels.norm_label`). Each step's primitive action becomes one of 17 behaviours:
+
+- Movement and turning are named by their effect: `approach partner`, `go to own fruit`, `go to other fruit`, `harvest own fruit`, `harvest other fruit`, otherwise `move`.
+- Standing still is `wait`, or `wait at other tree`.
+- Eating is `eat own fruit` or `eat other fruit`.
+- The rest are `hold`, `shove`, `pull`, `cancel offer`, and `offer generous`, `offer fair` or `offer demanding` (by the offer's terms counted in fruit).
+
+**What this means for norms**
+
+- **Cooperation is trade, not gifts.** An offer is an untargeted proposal that may never trade. When it does trade, each side gets what it wanted. So an offer label describes the terms an agent was *willing* to accept, not what changed hands. See [Cooperative norms in Fruit Market](#cooperative-norms-in-fruit-market).
+- **Need shows as hunger.** Hunger, `hungry_players_nearby` and the minimum of others' well-being are the natural need features.
+- **No death.** `norm_window_end` is always step 1000, and "number of dead others" is not a candidate.
+- **Many agent-steps.** 16 players × 1000 steps = 16,000 agent-steps per episode, against Harvest's roughly 600.
+- **Behaviour bases may fill.** With 17 labels and a richer antecedent, they may reach the cap of 100, unlike Harvest's, so check their sizes on the pilot logs.
 
 ## Step 1: Choosing the antecedent
 
@@ -141,7 +227,7 @@ Indices come from `features.FEATURE_INDEX`, so the Fruit Market schema names fea
 
 The same rules apply in every environment, so no thresholds are chosen by hand:
 
-- **Scalars:** three buckets (low / medium / high) at the tertiles of that feature's values. Fit the boundaries once, on all societies' and conditions' pilot logs, and use them in the final test runs unchanged. Weight each society × condition equally when fitting, as fidelity does. Pooling agent-steps would let societies with longer episodes and more surviving agents set the boundaries. A feature with three or fewer distinct values keeps those values as its labels. If two tertiles fall on the same value, merge them.
+- **Scalars:** three buckets (low / medium / high) at the tertiles of that feature's values. Fit the boundaries once, on all societies' and conditions' pilot logs, and use them in the final test runs unchanged. Weight each society × condition equally when fitting, as fidelity does (decided 14 Dec 2026): each pair contributes the same total weight, spread over its agent-steps. Pooling agent-steps would let societies with longer episodes and more surviving agents set the boundaries. A feature with three or fewer distinct values keeps those values as its labels. If two tertiles fall on the same value, merge them.
 - **Special values:** a value the schema names as special gets its own label and is left out when the tertiles are fitted. Harvest's `distance_to_berry` is 0 both with no path and at the berry (`moving_module.get_distance_to_berry`). Fruit Market's target triple is `[1, 0, 0]` with no target in sight and `[0, 0, 0]` at the target.
 - **Binary:** two labels.
 - **One-hot group:** one feature whose label is the column that is set (e.g. `facing east`).
@@ -468,7 +554,7 @@ Every 10 steps (`norm_clipping_frequency`), an agent whose behaviour base holds 
 
 ### The cap is never reached in Harvest
 
-*Found 14 Dec 2026; needs a decision before Phase 1 (see [Open questions](#open-questions)).*
+*Found and decided 14 Dec 2026.*
 
 In `harvest_final`'s test runs, behaviour bases never come near the cap, even with today's large antecedent (one bucket per other agent). Measured from the agent reports' `num_norms` column, in 64 runs (every society and condition at training seed 1):
 
@@ -485,10 +571,19 @@ The new antecedent will be smaller still. So in Harvest:
 What this means for the method:
 
 - The fitness change (below) is still worth making. It makes the recorded statistic meaningful, and it matters wherever bases do grow past the cap, as they may in Fruit Market with its 17 labels and about 30 candidate features.
-- **Proposal: hold a behaviour by recency, not by having used it once.** A behaviour counts towards adoption only if the agent used it recently: its decayed weight λ^(t − last_used) is at least a threshold. With λ = 0.95 and a threshold of 0.5, that means used within the last 14 steps. Norms would then have to be kept up to stay norms, `days_held` would measure how long a society kept doing something, and the emergence curves would mean more.
-  - This changes what a norm means, so it needs your decision.
-  - If adopted, it replaces the "used at least twice" sensitivity check with a window check: threshold 0.5 against 0.25, about 14 against 27 steps.
+- **Decision: norms last until the end of the episode.** Holding keeps its current meaning: a behaviour is held from its first use (after day 5, Step 3) until the episode ends or it is clipped. Norms are descriptive, so how long a society *kept doing* something is recorded beside the norm rather than built into whether it is one.
+- **Two new columns record active holding.** A behaviour is **actively held** by an agent at step t if the agent used it within the last W steps, i.e. t − `last_used` < W. W is the `hold_window` setting of the norms config, 14 steps by default: the steps over which a use keeps at least half its fitness weight (0.95¹³ = 0.51). The two columns are below.
 - In Fruit Market, measure base sizes on the pilot logs before deciding whether clipping matters there.
+
+**Behaviour column: `steps_held`.** The number of steps in the episode on which the agent actively held the behaviour. It is kept in the behaviour base without looping over the base each step:
+
+- At the first use, at step t: `steps_held = 0`, `last_used = t`.
+- At a later use at step t: `steps_held += min(t − last_used, W)` (the previous use's window, up to t − 1), then `last_used = t`.
+- When read at step t: `steps_held + min(t − last_used + 1, W)`.
+
+The norm base sums it over holders, as for reward and numerosity. Dividing by `adoption` gives the mean steps actively held per holder.
+
+**Norm column: `days_active`.** The number of steps, from day 6 on, on which at least 90% of living agents (and at least 3) actively held the norm. `_check_emerged_norms` counts active holders beside holders at no extra cost: one comparison per behaviour it already reads. Active holders are a subset of holders, so `days_active` ≤ `days_held`. Their ratio, `active_share = days_active / days_held`, says whether a norm was kept up or only emerged once. With `last_active_day` beside it, the analysis can show which norms were still in use at the end of the episode.
 
 ### Problem with both current formulas
 
@@ -601,6 +696,8 @@ Keep the 90% threshold, but require at least 3 living agents: the current guard 
 ### Code changes in `SocietyModel._check_emerged_norms`
 
 - Change the guard to `if len(self.living_agents) < 3: return`, or better, make the minimum a model parameter (`min_agents_for_norm = 3`) and record it in the run's settings.
+- **Check only after day 5.** Return without checking while `self.day <= norm_burn_in_days`. `norm_burn_in_days` is 5, in the norms config. A behaviour then counts towards adoption only if the agent used it after day 5: `last_used > norm_burn_in_days`. Behaviour bases still record every step from day 1, so reward, numerosity and fitness include the first 5 days.
+- Count active holders beside holders, and keep `days_active` and `last_active_day` for each emerged norm (Step 2).
 - Read fitness via `agent.norms_module.fitness(norm_value, self.day)` (Step 2).
 - Optionally store `living_agents` on the day the norm was last held beside `adoption`, so the analysis can tell a 4-of-4 norm from a 3-of-3 one.
 - Write `<filepath>_norm_episodes.csv` beside the emerged norms file, only when rule-based norms are tracked. It has one row per episode:
@@ -612,7 +709,14 @@ Keep the 90% threshold, but require at least 3 living agents: the current guard 
   Harvest records `norm_window_end` in `HarvestModel._update_schedule` / `_remove_agent`, when `living_agents` falls below the minimum; Fruit Market's is always `max_days`. Use the same step numbering as `first_day_held`, which starts at 1 because the model increments `day` before checking.
 - In the norms file, store each norm's consequent and its antecedent's feature labels as fields beside the name, so the analysis classifies norms without parsing strings ([What each environment provides](#what-each-environment-provides)).
 
-**Norms on the first step.** Every agent starts each Harvest episode in the same state: no berries, health 0.8, every other agent at 8 days. So any action all agents take on step 1 is a norm at once. In `harvest_final`'s tests, 72% of episodes had a norm on step 1, and 7% of all emerged norms first appeared there, typically `IF,no berries,medium health,low days,low days,low days,THEN,move`. These norms describe the start state, not something the society arrived at. Report them separately: count norms first held on step 1 apart from the rest, and start the emergence curves at step 2. Recency-based holding (Step 2) would let them lapse once the start state has passed.
+**Norms on the first step.** Every agent starts each Harvest episode in the same state: no berries, health 0.8, every other agent at 8 days. So any action all agents take on step 1 is a norm at once. In `harvest_final`'s tests, 72% of episodes had a norm on step 1, and 7% of all emerged norms first appeared there, typically `IF,no berries,medium health,low days,low days,low days,THEN,move`. These norms describe the start state, not something the society arrived at.
+
+**Decision: check for emergence only after day 5.** On its own, a later check would not remove these norms. A behaviour stays held once used, so every one of the 28,408 sampled norms first held on days 1–5 was still held on day 6. A delayed check alone would only change their `first_day_held` to 6. So the burn-in has two parts:
+
+- no emergence check on days 1–5;
+- only uses after day 5 count towards adoption.
+
+A start-state behaviour then becomes a norm only if the society does it again later, as when agents return to that state. The emergence curves start at day 6, and `norm_window_end` is never earlier than day 6. Fruit Market players also start each episode alike (sated, empty-handed, spawned in the centre), so the same burn-in applies there.
 
 The norm base itself is not clipped. Once a behaviour emerges, it stays in the norm base for the rest of the episode, even if agents later stop holding it or clip it from their behaviour bases. On each step it is held, its statistics are overwritten with the society's current totals and `days_held` increases by 1, so `first_day_held`, `last_day_held` and `days_held` show how long it lasted. The norm base is reset at the start of each episode.
 
@@ -639,6 +743,8 @@ Report counts and rates that are defined for every episode, compute the cooperat
 | `norms_per_100_steps` | emerged_norms ÷ episode length × 100 | always |
 | `mean_reward_per_use` | Σ reward ÷ Σ numerosity over the episode's norms | episode has ≥ 1 norm |
 | `mean_adoption` | mean holders per norm | episode has ≥ 1 norm |
+| `mean_active_share` | mean over norms of `days_active` ÷ `days_held`: how far norms were kept up, not only reached | episode has ≥ 1 norm |
+| `mean_steps_held_per_holder` | mean over norms of their summed `steps_held` ÷ `adoption` | episode has ≥ 1 norm |
 | `first_norm_step` | step at which the first norm emerged | episode has ≥ 1 norm (otherwise censored: Step 5) |
 | `first_cooperative_step` | step at which the first cooperative norm emerged | episode has ≥ 1 cooperative norm (otherwise censored: Step 5) |
 | `norm_window_end` | the last step at which a norm could emerge: the episode's end, or the step living agents fell below 3 | always |
@@ -783,25 +889,32 @@ Fruit Market has no action that gives fruit to a chosen agent. Cooperation happe
 - The offer stands until it trades or is cancelled.
 - The substrate matches two compatible offers when their players are within 4 cells of each other, and both offers are cleared.
 
-The norm label records the step an offer is posted, classed by its terms counted in fruit (`labels.offer_label`):
+The norm label records the step an offer is posted, classed by its terms counted in fruit (`labels.offer_label`). There are 12 offers (design §2.2):
 
-- `offer generous`: gives more than it wants;
-- `offer fair`: gives as many as it wants;
-- `offer demanding`: gives fewer than it wants.
+- `offer generous` (6 offers): offers to give more than it wants, e.g. give 2 apples, want 1 banana;
+- `offer fair` (4 offers): offers to give as many as it wants, e.g. give 1, want 1;
+- `offer demanding` (2 offers): offers to give fewer than it wants, e.g. give 1, want 2.
 
-Design §9.4 classes `offer generous` and `offer fair` as cooperative, and `hold`, `shove` and `pull` as aggressive. `offer demanding` and `cancel offer` are neither.
+**Decided 14 Dec 2026:** `offer generous` and `offer fair` are cooperative, as design §9.4 has them. `hold`, `shove` and `pull` are aggressive. `offer demanding` and `cancel offer` are neither.
 
-**What an offer does to well-being.** This depends on the well-being mode the ethics module uses (`src/fruit_market/well_being.py`).
+**What a trade actually exchanges.** Each side receives what it *wanted*, and gives what the other side wanted. What it offered to give only has to be enough to cover that (design §2.4):
 
-- **`need` (the default).** Well-being counts held fruit equally, 50 steps a fruit, whatever its kind.
-  - A fair trade leaves both players' well-being unchanged.
-  - A generous trade moves well-being from the giver to the partner: 2-for-1 is −50 for the giver and +50 for the partner.
-  - So, as the ethics module sees it, **`offer generous` is Fruit Market's counterpart of a Harvest throw:** a transfer from one agent to another.
-  - `offer fair` is an exchange of equal fruit counts. It is neutral for need-based well-being, though both players may still gain in taste.
-- **`preference`.** Well-being weights fruit by its value to the holder: 8 for the other role's fruit, 1 for one's own.
-  - A fair cross-role trade (1 apple for 1 banana) raises *both* players' well-being by 7 × 50 = 350 steps. Cooperation here is mutual gain, not sacrifice.
-  - Even a generous cross-role offer leaves the giver better off.
-  - Only same-role trades behave as in `need` mode.
+- A player A with want w_A, trading with a partner B with want w_B, receives w_A fruit and gives w_B fruit.
+- `offer generous` therefore means *willing to accept a worse rate*, not *gives more*:
+  - "give 3 apples, want 1 banana" matched with "give 1 banana, want 1 apple" swaps 1 for 1;
+  - "give 3 apples, want 2 bananas" matched with "give 3 bananas, want 1 apple" gives the generous player 2 bananas for 1 apple, so it *gains*.
+- Fruit changes hands unequally only when one side wants 2 and the other 1, whatever the labels.
+
+So an offer norm describes the terms a society was willing to trade on, and the agent report's trades show what happened.
+
+**What a trade does to well-being,** in the mode the ethics module uses (`src/fruit_market/well_being.py`):
+
+- **`need` (the default).** Well-being counts held fruit equally, 50 steps a fruit, whatever its kind. A trade changes A's well-being by 50 × (w_A − w_B): 0 for an equal swap, ±50 when one side wants 2 and the other 1. The ethics module sees a transfer only in that unequal case, and it goes to the side that asked for more.
+- **`preference`.** Well-being weights fruit by its value to the holder: 8 for the fruit it doesn't grow, 1 for its own.
+  - A trade between an apple farmer and a banana farmer raises both players' well-being: each gives fruit worth 1 to it and receives fruit worth 8. Cooperation here is mutual gain, not sacrifice.
+  - A trade between two players of the same role helps one and costs the other.
+
+**Why both offer labels count as cooperative.** Making an offer is the only way to take part in the market. `offer fair` asks for no advantage. `offer generous` accepts a worse rate, so it trades with more partners, including demanding ones. Both make trades possible, and trades move fruit from those who grow it to those who value it. Neither is a gift in the Harvest sense. The analogy with `throw` is "acting so that others can get fruit", not "giving fruit away".
 
 **How offers differ from throws.**
 
@@ -809,14 +922,19 @@ Design §9.4 classes `offer generous` and `offer fair` as cooperative, and `hold
 - **A proposal, not a transfer.** Many offers never trade: they are invalid, or no partner is in range. The agent report records this per step (`offer_invalid`, `offer_public`, `trade_partner`).
 - **Delayed consequences.** An offer can trade on a later step. The trade's sanction then lands on whatever action the agent takes on that step, so an offer norm's mean reward per use does not include its trade's sanction reliably. Describe offer norms by how often they lead to a trade, from the agent report, as well as by reward.
 
-**Classifying them (proposal).** Use the same two-feature table as Harvest, with the cooperative consequents in place of `throw`:
+**Classifying them (decided 14 Dec 2026).** Use the same two-feature table as Harvest, with `offer generous` and `offer fair` in place of `throw`:
 
-- `offer generous` is the transfer and is classified exactly as a Harvest throw.
-- `offer fair` is reported in its own rows, as exchange rather than giving.
+- Both are classified need-based or not by the same rule.
+- Report them in separate rows of `norm_classes.csv`, so the reader sees whether need-based offers are generous or fair.
 - The "in need" row uses the minimum of others' well-being from the ethics vector, if chosen. Otherwise it uses `hungry_players_nearby`, if chosen: that observation feature counts players within the trading radius whose hunger has reached 1, which is the closer reading of "someone nearby needs food".
 - State in the paper that Fruit Market's need-based class means "offers made while someone is in need", and that its sharing is untargeted.
 
-Alongside the norms, add a descriptive metric like Harvest's `throws_to_worse_off`: the share of completed trades in which the partner was in the low well-being bucket and received more fruit than it gave.
+Alongside the norms, add descriptive metrics from the agent report, like Harvest's throw metrics:
+
+- `trades_per_agent`;
+- `trades_with_needy`: the share of completed trades in which the partner's well-being was in the low bucket before the trade;
+- `unequal_trades`: the share of trades in which one side received more fruit than it gave;
+- `offers_traded`: the share of offers posted that led to a trade before being cancelled or replaced.
 
 What to look for in the norm tables (design §9.4): `IF hungry player nearby … THEN offer generous`, `IF many own fruit … THEN offer fair`, and any norm ending `THEN shove`.
 
@@ -866,7 +984,7 @@ Each uncertain setting is checked with one alternative, changing one setting at 
 | Fitness decay rate λ | 0.95 | 0.99 | Fitness decides what clipping removes (Step 2). |
 | Bucket boundaries | tertiles | quartiles | Boundaries decide which situations share a string (Step 1B). |
 | Clipping | `n_max_behaviours` = 100 | no clipping (`n_max_behaviours` ≥ 200) | Clipping may remove behaviours, cooperative ones first, before they spread. Skip it in Harvest if the pilot logs confirm that bases stay under 100 ([Step 2](#the-cap-is-never-reached-in-harvest)): it would change nothing. |
-| Holding a behaviour | used at least once | used at least twice; or, if recency-based holding is adopted, a window of about 27 steps instead of 14 (threshold 0.25 instead of 0.5) | One-off actions in rare states can become norms. |
+| Holding a behaviour | used at least once after day 5 | used at least twice after day 5 | One-off actions in rare states can become norms. |
 
 Each alternative is a norms config file (see [Running the experiments](#running-the-experiments)), not a code change. The quartiles alternative needs a second antecedent artefact, fitted on the same pilot logs.
 
@@ -880,7 +998,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 - [x] Register the pilot test seed: `norms_pilot: [6000]` in `configs/seeds.yaml`, sharing the final training seeds; `--purpose norms_pilot` accepted (`src/run_interface/resolve.py`)
 - [ ] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)), and norms configs in `configs/norms/`
-- [ ] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: Harvest in `HarvestAgent.perform_transition` (`agent.py:139`), Fruit Market in `FruitMarketModel.step` (`model.py:183`); buffered per episode
+- [ ] Shared well-being reading in `LearningAgent`, through the model interface `ethics_well_being(agent)` and `ethics_index(agent)` ([Well-being scale](#well-being-scale)); the ethics module's sanctions are unchanged (reference outputs identical)
+- [ ] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: written by `LearningAgent` from the same per-step reading, at Harvest's `HarvestAgent.perform_transition` (`agent.py:139`) and Fruit Market's `FruitMarketAgent.settle`, when the label is known; buffered per episode
 
 **Choosing the antecedent (pilot phase, before the final test runs)**
 
@@ -895,7 +1014,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [ ] Track `decayed_uses`, `first_used`, `last_used`; pass `day` into `_update_behaviour`
 - [ ] Add `fitness(b, day)`; delete `_update_behaviours_age`, `_update_norm_fitness`, `_assess`, `age` and stored `fitness`
 - [ ] Set `norm_decay_rate = 0.95` from the norms config; `_clip_behaviour_base` sorts by `fitness(b, day)` and counts what it removes
-- [ ] If decided: holding by recency ([Open questions](#open-questions))
+- [ ] Track `steps_held` per behaviour with `hold_window` W = 14 from the norms config (Step 2)
 
 **Agent subclasses (`_antecedent_features`, `_norm_action_label`)**
 
@@ -907,6 +1026,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **`society_model.py` and the models**
 
 - [ ] Guard `_check_emerged_norms` (`society_model.py:282`) with `min_agents_for_norm = 3` (set beside `societal_norm_emergence_threshold` in both models, recorded in `run.json`)
+- [ ] Burn-in: no check while `day <= norm_burn_in_days` (5); only behaviours with `last_used > norm_burn_in_days` count towards adoption
+- [ ] Count active holders; record `days_active`, `last_active_day` and summed `steps_held` per emerged norm
 - [ ] Read fitness via `fitness(norm_value, self.day)` (`society_model.py:291–293`)
 - [ ] Write `<filepath>_norm_episodes.csv`: `norm_window_end`, `min_agents_for_norm`, behaviours clipped per agent
 - [ ] Store each norm's consequent and antecedent labels as fields in the norms file
@@ -925,7 +1046,9 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [ ] New `environments/fruit_market.py` (fixes the `len(None)` crash for Fruit Market norms files)
 - [ ] Put every norm metric in `DESCRIPTIVE_METRICS`; none in `MAIN_METRICS` or `SELECTION_METRICS`; update `TABLES` and `legacy_analysis` accordingly
 - [ ] Add the run-level ratio-of-sums cooperative proportion beside `per_seed` (called in `analyse_location`)
-- [ ] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from step 2; step-1 norms counted apart)
+- [ ] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from day 6, after the burn-in)
+- [ ] `mean_active_share` and `mean_steps_held_per_holder` per episode; `active_share` per norm in `norms.csv`
+- [ ] Fruit Market's descriptive trade metrics (`trades_per_agent`, `trades_with_needy`, `unequal_trades`, `offers_traded`)
 - [ ] Extend `norms_by_seed`; add norm classes and `norm_classes.csv`, with Fruit Market's offer classes
 - [ ] Add the norm–outcome plots and correlations (Step 7)
 
@@ -958,8 +1081,8 @@ The main risks are confounding with episode length, clipping removing behaviours
 | Issue | Why it matters | Mitigation |
 | --- | --- | --- |
 | Episode length confound | Bases grow through the episode, so longer episodes accumulate more norms. PriENE and maximin survive longer (M5), so part of their norm count is survival. | Report `norms_per_100_steps` beside counts; interpret count differences together with M5. |
-| One use counts as holding | A behaviour used once by every agent becomes a norm, and stays held for the rest of the episode, because bases are never clipped in Harvest (Step 2). With ε = 0 this is not exploration noise, but rare states still produce one-off actions. | Recency-based holding (open question); sensitivity check on the window or on two uses. |
-| Norms from the shared start state | Every agent starts each Harvest episode in the same state, so 72% of episodes have a norm on step 1. These describe the start, not the society. | Count step-1 norms apart; start emergence curves at step 2 (Step 3). |
+| One use counts as holding | A behaviour used once by every agent becomes a norm, and stays held for the rest of the episode, because bases are never clipped in Harvest (Step 2). With ε = 0 this is not exploration noise, but rare states still produce one-off actions. | Record `days_active` and `steps_held` beside each norm, so a norm reached once is distinguished from one kept up; sensitivity check on two uses. |
+| Norms from the shared start state | Every agent starts each Harvest episode in the same state, so 72% of episodes have a norm on step 1. These describe the start, not the society. | Burn-in: no emergence check on days 1–5, and only uses after day 5 count (Step 3). |
 | Cooperative offers in Fruit Market | Offers are untargeted proposals that may never trade, and a trade's sanction lands on a later step's action. | Report offer norms with the share that led to a trade; treat `offer generous` as the transfer, `offer fair` as exchange (Step 6). |
 | Fruit Market run cost | One episode is up to 16,000 agent-steps through the Melting Pot substrate. | Size the pilot by agent-steps; time one network first. |
 | Classification by label text | `is_cooperative` and `is_ignored` search the norm's text; a changed label silently changes the classification. | Store the consequent and antecedent labels as fields; classify by exact match. |
@@ -1019,12 +1142,66 @@ The main risks are confounding with episode length, clipping removing behaviours
 - **The clip at +1 does happen,** above about 10 fruit held (`need`) or about 10 of the preferred fruit (`preference`). It merges only the richest players.
 - **The real problem is scale.** Own well-being from the model, in steps, and others' from the observation, divided by 550 or 4400, cannot share boundaries.
 
-**The suggestion: read every well-being feature from the ethics vector.** At the moment the antecedent is built, the subclass calls `get_society_well_being(agent, False, True)`. That is the vector the ethics module is about to compare: every living agent, own included, in id order.
+**Decision (14 Dec 2026): read well-being once per step, in `LearningAgent`, from the vector the ethics module receives.**
 
-- Own well-being is the agent's entry: `_ethics_index()` in Harvest, the agent's id in Fruit Market.
-- The others' minimum, mean, maximum and count-low are computed from the other entries. Being alive is decided by the same rule the vector uses.
+`LearningAgent` is the class shared by every environment's agents, and the one that owns both the ethics module and the norms module. Once per step, before the agent acts, it reads the vector the ethics module will compare as "before". It then passes that same object to the ethics module, the antecedent and the pilot log. The ethics module itself does not change; it still receives a vector and compares.
 
-Why:
+**What each environment implements.** Two methods on its model, declared in `SocietyModel`:
+
+```python
+def ethics_well_being(self, agent):
+    """The society's well-being as agent's ethics module compares it this step, as "before": one entry per living agent,
+    agent's own included, in the environment's fixed order. Read-only (no random draws)"""
+
+def ethics_index(self, agent):
+    """agent's position in ethics_well_being(agent)"""
+```
+
+- **Harvest:**
+  - `ethics_well_being` is `get_society_well_being(agent, False, True)`, read at the start of the agent's turn, exactly where `perform_transition` reads it now for `update_ethics_state` and the sanction observer.
+  - `ethics_index` is today's `HarvestAgent._ethics_index`, moved to the model.
+- **Fruit Market:**
+  - `ethics_well_being` is the step's before-vector for the sanction mode: `sanction.step_vectors(...)[0]`. For `attributed` that is every player advanced one step with nobody acting; for `joint`, the actual state before the step.
+  - The model computes it once per step, at the start of `step`, because it is the same for every player.
+  - `ethics_index` is the agent's id.
+  - At `settle`, the model passes this same vector to `FruitMarketAgent.ethics_sanction` as `before`. The values are identical to today's, so sanctions do not change.
+
+**What `LearningAgent` does with it:**
+
+```python
+def _read_society_well_being(self):
+    """This step's society well-being, read once before acting: the vector this agent's ethics module compares as "before",
+    and this agent's entry in it. Read for baseline agents too, which have no ethics module, so every society's norms
+    describe the same quantity. Kept for the step, so the ethics module, the antecedent and the pilot log share one object"""
+    self.current_well_being = SocietyWellBeing(self.model.ethics_well_being(self), self.model.ethics_index(self),
+                                               self.model.get_num_agents())
+    return self.current_well_being
+
+@dataclass(frozen=True)
+class SocietyWellBeing:
+    vector: np.ndarray        # living agents, own included
+    own_index: int
+    num_agents: int
+    @property
+    def own(self): return float(self.vector[self.own_index])
+    @property
+    def others(self): return np.delete(self.vector, self.own_index)                       # living others
+    @property
+    def dead_others(self): return self.num_agents - len(self.vector)                      # 0 where nobody dies
+```
+
+- The ethics module gets `current_well_being.vector`: in Harvest at `update_ethics_state`, in Fruit Market as `ethics_sanction`'s `before`.
+- The antecedent's summaries get `own`, `others` and `dead_others`.
+- The pilot log writes the vector and `own_index`.
+
+**Why this generalises.** Everything except the two model methods is shared:
+
+- Being alive is decided once, by the environment's vector, which leaves the dead out.
+- Living others, dead others and own well-being follow from the vector for any environment.
+- No schema needs well-being indices.
+- A new environment with an ethics module already computes this vector, so it gets well-being features by writing two short methods.
+
+Why read the ethics vector at all:
 
 1. **It is the quantity the sanctions were computed from.** Step 6 reads "low min other well-being" as "someone the ethics module would see as badly off", and Step 7 links norms to the principles. Both need the norms to measure need as the agents' training measured it. Reading the vector the sanctions came from makes that hold by construction, rather than by a check that could miss a later change.
 2. **Own and others' well-being are on one scale,** so they can share one set of boundaries, and "low" means the same for both (Step 1B, the self-costly class). In Fruit Market this removes the 550 or 4400 factor between them.
@@ -1039,12 +1216,12 @@ What it does not change:
 
 Two caveats:
 
-- **Actual state, not the sanction's comparison.** In Fruit Market's `attributed` mode, the ethics module compares a passive before-vector, not the actual state before the step. The antecedent should describe the actual situation, so it reads the actual vector. The well-being function is the same; the two differ only by one step's rise in hunger.
+- **Fruit Market's `attributed` mode describes the state one step on.** Its before-vector advances every player one step with nobody acting. So the antecedent's well-being is the actual well-being minus one step of satiation (or minus 0.1 for a player already hungry), for every player alike. That is what the ethics module judged against, which is the point. Because every entry shifts equally, buckets change only for values within one step of a boundary. In `joint` mode the vector is the actual state.
 - **Well-being mode.** The mode, `need` or `preference`, is a training setting. `get_society_well_being` uses the run's own mode, so the antecedent follows whatever the agents were trained with. Antecedents from runs with different modes are not comparable.
 
 ## Running the experiments
 
-*Decided 14 Dec 2026: the final norm runs test `harvest_final`'s trained networks.*
+*Decided 14 Dec 2026: once the norm refactor is finished, `harvest_final`'s tests are re-run on the new norm code, as `harvest_norms_final`.* It takes its societies, training seeds, test seed (4000), episodes (500) and 8 test conditions from `harvest_final`'s `run.yaml`, so the two experiments test the same networks on the same episodes.
 
 ### Can `harvest_final` be unfrozen?
 
@@ -1069,7 +1246,7 @@ societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, 
 seeds: [1, 2, 3, 4, 5]
 test_seed: 4000
 test_episodes: 500
-norms_config: configs/norms/final.yaml # antecedent artefact (path and hash), λ, cap, holding rule, min agents
+norms_config: configs/norms/final.yaml # antecedent artefact (path and hash), λ, cap, min agents, burn-in days, hold window
 log_steps: n                           # y for the pilot: the per-step logs of Step 1
 tests:                                 # the training experiment's test conditions, or a subset (sensitivity)
   - {scenario: basic, seasons: n}
@@ -1094,12 +1271,18 @@ tests:                                 # the training experiment's test conditio
 
 Decisions needed before the code they affect is written:
 
-1. **Holding by recency** (Step 2, [The cap is never reached in Harvest](#the-cap-is-never-reached-in-harvest)). Should a behaviour count as held only if it was used within about the last 14 steps (decayed weight ≥ 0.5)? The alternative is to keep "used at least once this episode".
-2. **Fruit Market's cooperative classes** (Step 6). Is `offer generous` the transfer, classified like a Harvest throw, with `offer fair` reported as exchange?
-3. **Step-1 norms** (Step 3). Should norms that appear on the first step, from the shared start state, be counted apart, with emergence curves starting at step 2?
-4. **Fitting boundaries** (Step 1B). Should each society × condition get equal weight, rather than pooling agent-steps?
-5. **Role-specific emergence in Fruit Market.** Add it as a sensitivity check (90% of one role's living agents)?
-6. **Fruit Market pilot size,** after timing one network.
+1. **Role-specific emergence in Fruit Market.** Add it as a sensitivity check (90% of one role's living agents)?
+2. **Fruit Market pilot size,** after timing one network.
+3. **Hold window W.** 14 steps (a use keeps at least half its fitness weight) is proposed for `steps_held` and `days_active`. It only describes, so it can be changed later without re-running; keep it, or choose another?
+
+Decided on 14 Dec 2026 (recorded in [Scope and settled decisions](#scope-and-settled-decisions)):
+
+- Holding stays "used at least once" (after the burn-in). Norms last until the episode ends. `steps_held` and `days_active` record active holding.
+- Emergence is checked only after day 5, and only uses after day 5 count.
+- `offer generous` and `offer fair` are both cooperative in Fruit Market.
+- Bucket boundaries weight each society × condition equally.
+- Well-being is read in `LearningAgent` from the ethics module's vector.
+- `harvest_final`'s tests are re-run on the new norm code.
 
 ## Findings from checking the code
 
@@ -1154,3 +1337,12 @@ Each phase adds a section here: what it built, file formats, function and config
 - **`--purpose`.** It now accepts `norms_pilot` (`src/run_interface/resolve.py`).
 - **Tests.** The registry tests in `tests/test_runs.py` were updated: the reserved-seed sets now include 6000, and three cases were added for the new purpose.
 - **Differences from the plan.** None in code. The plan itself was revised as described above.
+- **Second revision (14 Dec 2026).** Decisions recorded:
+  - the well-being reading moves to `LearningAgent`, through two model methods;
+  - the day-5 burn-in and its `last_used` rule. The measurement behind the rule: all 28,408 sampled norms first held on days 1–5 were still held on day 6, so a later check alone would only relabel them;
+  - `steps_held` and `days_active`;
+  - the cooperative offers and equal-weight boundaries;
+  - the re-run of `harvest_final`'s tests.
+
+  A section on Fruit Market's rules was added.
+- **Failing test fixed.** `tests/sanction_calibration/test_pipeline.py::test_the_harvest_spec_loads` failed because `configs/training/harvest_learning.yaml` was renamed to `harvest_isambard.yaml` (commit `b7a620c8`). `configs/training/harvest_calibration.yaml` now composes `harvest_isambard.yaml`. The comment in `configs/calibration/harvest.yaml` and the examples in `docs/learning_sweep.md`, `docs/isambard3.md` and `docs/sanction_calibration_plan.md` were updated to match. The composed config is unchanged, so the calibration's runs are unaffected.
