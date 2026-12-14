@@ -59,7 +59,7 @@ class FruitMarketAgent(LearningAgent):
         self._read_society_well_being()
         self.current_antecedent = None
         if self.track_norms and self.norms_module_type == "rule_based":
-            self.current_antecedent = self.norms_module.get_antecedent(antecedent_values)
+            self.current_antecedent = self._norm_antecedent(observation, lambda: antecedent_values)
         self.current_action = self.decision_module.choose_action(observation)
         return self.current_action
 

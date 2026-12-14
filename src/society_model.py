@@ -26,6 +26,9 @@ class SocietyModel(Model):
 
     #a test run's per-step log (src/step_log.py), attached by run.py's --log-steps; None: off
     step_log = None
+    #the rule-based norms' settings (src/norms_config.py), read by each agent as it builds its NormsModule, so it must be set before the
+    #agents are built; None: the defaults (the legacy antecedent, λ = 0.95)
+    norms_config = None
 
     def get_num_agents(self):
         return self.num_agents
@@ -303,7 +306,7 @@ class SocietyModel(Model):
     def _check_emerged_norms(self):
         """
         function to check the current emerged norms at this step and update the norms that have emerged across the whole episode
-        for each living agent, add the behaviours in its behaviour base to society_norms_snapshot
+        for each living agent, add the behaviours it holds (NormsModule.held_behaviours) to society_norms_snapshot
         filter society_norms_snapshot by emergence threshold
         update norms emerged across the whole episode with the norms emerged at this step
         """
@@ -313,12 +316,14 @@ class SocietyModel(Model):
         society_norms_snapshot = {}
         for agent in self.schedule.agents:
             if agent.agent_type != "berry" and not agent.off_grid:
-                for norm_name, norm_value in agent.norms_module.behaviour_base.items():
+                for norm_name, norm_value in agent.norms_module.held_behaviours():
                     #the society's totals at this step: reward, numerosity (times used by individual agents) and fitness summed over agents,
-                    #and adoption, the number of agents with the behaviour in their behaviour base
+                    #and adoption, the number of agents holding the behaviour. Fitness is read now, at this step (after the model's day has
+                    #been incremented, so this step's uses already carry one factor of λ: docs/norms_analysis.md, Step 2)
                     totals = society_norms_snapshot.setdefault(norm_name, {"reward": 0, "numerosity": 0, "fitness": 0, "adoption": 0})
-                    for key in ["reward", "numerosity", "fitness"]:
+                    for key in ["reward", "numerosity"]:
                         totals[key] += norm_value[key]
+                    totals["fitness"] += agent.norms_module.fitness(norm_value, self.day)
                     totals["adoption"] += 1
         for norm_name, totals in society_norms_snapshot.items():
             if totals["adoption"] >= emergence_threshold:

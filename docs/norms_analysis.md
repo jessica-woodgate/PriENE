@@ -1011,10 +1011,11 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **`norms_module.py`**
 
-- [ ] `get_antecedent` builds the string from the chosen features: scalar, categorical and summary (`min`, `mean`, `max`, `count_low`) specs; keep `repeated` and `zero_label` working for mixed societies
-- [ ] Track `decayed_uses`, `first_used`, `last_used`; pass `day` into `_update_behaviour`
-- [ ] Add `fitness(b, day)`; delete `_update_behaviours_age`, `_update_norm_fitness`, `_assess`, `age` and stored `fitness`
-- [ ] Set `norm_decay_rate = 0.95` from the norms config; `_clip_behaviour_base` sorts by `fitness(b, day)` and counts what it removes
+- [x] `get_antecedent` builds the string from the chosen features: scalar, categorical and summary (`min`, `mean`, `max`, `count_low`) specs; keep `repeated` and `zero_label` working for mixed societies (Phase 2: from the antecedent artefact; the old behaviour is the `legacy` antecedent)
+- [x] Track `decayed_uses`, `first_used`, `last_used`; pass `day` into `_update_behaviour`
+- [x] Add `fitness(b, day)`; delete `_update_behaviours_age`, `_update_norm_fitness`, `_assess`, `age` and stored `fitness`
+- [x] Set `norm_decay_rate = 0.95` from the norms config; `_clip_behaviour_base` sorts by `fitness(b, day)` and counts what it removes (Phase 2: counted in `behaviours_clipped`; written to `<filepath>_norm_episodes.csv` with Step 3)
+- [x] Holding after `min_uses` uses (default 1), for the sensitivity check (Phase 2: `NormsModule.held`)
 - [ ] Track `steps_held` per behaviour with `hold_window` W = 14 from the norms config (Step 2)
 
 **Agent subclasses (`_antecedent_features`, `_norm_action_label`)**
@@ -1029,7 +1030,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [ ] Guard `_check_emerged_norms` (`society_model.py:282`) with `min_agents_for_norm = 3` (set beside `societal_norm_emergence_threshold` in both models, recorded in `run.json`)
 - [ ] Burn-in: no check while `day <= norm_burn_in_days` (5); only behaviours with `last_used > norm_burn_in_days` count towards adoption
 - [ ] Count active holders; record `days_active`, `last_active_day` and summed `steps_held` per emerged norm
-- [ ] Read fitness via `fitness(norm_value, self.day)` (`society_model.py:291–293`)
+- [x] Read fitness via `fitness(norm_value, self.day)` (`society_model.py:291–293`)
 - [ ] Write `<filepath>_norm_episodes.csv`: `norm_window_end`, `min_agents_for_norm`, behaviours clipped per agent
 - [ ] Store each norm's consequent and antecedent labels as fields in the norms file
 - [ ] Optional: store living agents on the last day held (`_update_episode_emerged_norm`, `society_model.py:299`)
@@ -1062,7 +1063,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 - [x] Antecedent: permuting other agents gives the same string (Phase 1: the labels of every candidate, `tests/test_antecedent_selection.py`)
 - [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`)
-- [ ] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
+- [x] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
 - [ ] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
 - [ ] Emergence: no norm with 2 living agents; a norm with 3 of 3
@@ -1505,3 +1506,80 @@ python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilo
 - **`norms_config` only null.** The norms configs come with the new norm code. Commands carry no `--norms-config` yet.
 - **Check 4 counts only actions the society × condition takes.** An action is counted for every training seed (0 where a seed never took it), but only if some seed of that society × condition took it. An action no network takes there does not fail the check.
 - **Fruit Market's sanction reads the before-vector the agent chose by.** It is the same vector as before, computed from the same state, so the values are unchanged. The log's observation and its `well_being_*` both come from the state before the step. In the attributed sanction mode, though, the vector is that state advanced one step with nobody acting (`sanction.before_vector`), so it can differ from the observation's well-being features. The well-being scale check will show how much once Fruit Market's pilot runs.
+
+### Phase 2: NormsModule (14 December 2026)
+
+Covers Step 1's `NormsModule.get_antecedent` and Step 2: fitness, clipping, and holding after a minimum number of uses. Training, the DQN, its observation and the reward are unchanged, and so is the Bayesian norms module. The norms module never feeds back into what agents do, so existing checkpoints test exactly as before. In a run with the default (legacy) settings, only the `fitness` values in `*_emerged_norms.json` change.
+
+**What was built**
+
+- **The norms config** (`src/norms_config.py`): a frozen `NormsConfig`, shared by every agent of a run. Its settings and defaults:
+
+  | Setting | Default | Meaning |
+  | --- | --- | --- |
+  | `antecedent` | `legacy` | `legacy`, or the path of an antecedent artefact (`antecedent.json`, Phase 1) |
+  | `antecedent_sha256` | none | if given, the artefact must have this hash |
+  | `decay_rate` | 0.95 | λ |
+  | `n_max_behaviours` | 100 | the behaviour base's cap |
+  | `clipping_frequency` | 10 | clip every this many steps |
+  | `min_uses` | 1 | uses before a behaviour counts as held (2 is the sensitivity check) |
+
+  - `norms_config.load(path)` reads a YAML file of these keys. Keys left out take their defaults; unknown keys and impossible values are refused (`NormsConfigError`).
+  - `NormsConfig.load_antecedent(num_agents, observation_size)` loads the artefact, checks its hash if one is given, and refuses an artefact fitted for another number of agents or another observation size. Each file is read once per process, however many agents share it.
+  - `NormsConfig.record()` gives every setting, with the artefact's SHA-256, for a run's provenance.
+- **How a run gets its config.** `SocietyModel.norms_config` is a class attribute, `None` by default, meaning `NormsConfig()`. Each agent reads it as it builds its `NormsModule` (`LearningAgent._build_norms_module`), so it must be set before the model builds its agents. Nothing in `run.py` or `norms_test` sets it yet (see Differences).
+- **`NormsModule(agent_id, antecedent_features, consequent_rules, config, antecedent)`.** `antecedent` is the loaded artefact, given exactly when the config names one. `legacy_antecedent` says which mode the module is in.
+- **`get_antecedent(feature_values=None, observation=None, society_well_being=None)`.**
+  - **From the artefact:** the artefact's string for the observation the agent chose from and its well-being reading (`LearningAgent.current_well_being`). It calls `Antecedent.string` (`src/antecedent.py`), the code the selection scored fidelity with, so the final runs record exactly the strings the antecedent was chosen on. Every kind in the artefact works: `scalar` (with special values), `one_hot` (the plan's categorical), `sign`, `own_well_being`, and `summary` with `min`, `mean`, `max` and `count_low`.
+  - **Legacy:** the positional code as before, from the values the agent subclass registers (`repeated` and `zero_label` included).
+  - Agents call it through `LearningAgent._norm_antecedent(observation, legacy_values)`. `legacy_values` is a function called only in legacy mode, so an artefact run never computes the legacy values. Harvest calls it in `perform_transition`, Fruit Market in `choose`.
+- **A behaviour** in the behaviour base, keyed `<antecedent>,THEN,<consequent>` as before:
+  - `reward`: cumulative shaped reward;
+  - `numerosity`: number of uses;
+  - `decayed_uses`: Σₖ λ^(`last_used` − tₖ);
+  - `first_used`, `last_used`: steps.
+
+  `age` and the stored `fitness` are gone, with `_update_behaviours_age`, `_update_norm_fitness` and `_assess`. Nothing loops over the base on a step.
+- **`fitness(behaviour, day)`** = `round(reward / numerosity × decayed_uses × λ^(day − last_used), 4)`, computed when read.
+- **Clipping** (`_clip_behaviour_base`, on steps where `day % clipping_frequency == 0`, as before): over the cap, the base keeps the `n_max_behaviours` fittest by `fitness(b, day)`. Ties keep the base's order, which is the order behaviours entered it. The number removed is added to `behaviours_clipped`, which `reset()` sets to 0 each episode.
+- **Holding.** `held(b)` is `numerosity >= min_uses`; `held_behaviours()` lists the held behaviours in the base's order.
+- **`SocietyModel._check_emerged_norms`** counts adoption over `held_behaviours()`. A norm's `fitness` is now the sum over holders of `fitness(b, self.day)`, read after the model has incremented its day, so this step's uses carry one factor of λ (Step 2). Reward and numerosity are summed as before. The rest of the method is unchanged (Step 3 is a later phase).
+
+**Example norms config** (no file is added yet; see Differences)
+
+```yaml
+antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json
+antecedent_sha256: <its SHA-256>
+decay_rate: 0.95
+n_max_behaviours: 100
+clipping_frequency: 10
+min_uses: 1
+```
+
+**Tests**
+
+- `tests/test_norms_module.py`:
+  - **Fitness:** the plan's worked example (1.445 at step 30, with the running values 1.903 and 2.262 at steps 12 and 20) and its three-row table (1.445, 0.762, 1.140), all read at step 30; the early behaviour ranks lowest.
+  - **No decay with constant use:** a behaviour used every step never loses fitness, and tends to 1/(1 − λ) = 20 uses. Read one step later, as the model reads it, it carries one factor of λ.
+  - **Decay and sign:** a single use decays from its own step; a sanctioned behaviour has negative fitness; λ comes from the config.
+  - **Clipping:** it keeps the fittest at the clipping step (a recent behaviour can beat an older one with more reward per use) and counts the rest. The count adds up over an episode and resets with it. Clipping happens only on clipping steps, and ties keep the base's order.
+  - **Holding:** `min_uses` 1 and 2.
+  - **Config:** loading, unknown keys, impossible values, the artefact's hash and fit.
+  - **Artefact antecedent:** a hand-made `antecedent.json` with scalar (special value), one-hot, own well-being and all four summaries. It gives the expected string, the same as `Antecedent.string`; the string is unchanged when the others are reordered; every summary names itself when no other is alive.
+  - **Legacy mode:** gives the same strings as the code before this phase (copied into the test) on 500 random spec sets, and in Harvest and Fruit Market model runs.
+  - **Through the models:** an artefact config reaches every agent in Harvest and Fruit Market (stand-in substrate), and legacy values are never computed. An artefact for another number of agents is refused when agents are built. Only held behaviours count towards adoption, with fitness read at the model's day.
+- `tests/harvest/test_norms_module_switching.py`: the hand-set behaviours use the new fields.
+
+**Differences from the plan and the phase brief, and why**
+
+- **The artefact names its own features; the subclass passes no values.** The plan's sketch zips specs with values the subclass computes. Phase 1's artefact gives each feature a source (an observation index, own well-being, the living others, or dead others), so `NormsModule` needs only the observation and the well-being reading. No environment code changes when the chosen features change, which also covers the checklist's agent-subclass items for the antecedent.
+- **Labels come from `src/antecedent.py`, not a second copy in `NormsModule`.** One copy means the run's strings cannot drift from those the selection scored. The cost is about 75 µs per agent-step with six features, measured on the Mac: about 20 s on a 500-episode Harvest test run that now takes 2.5–3.7 minutes. A faster pure-Python labeller, tested against the vectorised one, could replace it if that matters.
+- **The default antecedent is `legacy`.** The plan replaces the old antecedent with the new one, but there is no artefact until the pilot has run. The final norms config will name the artefact. Legacy mode reproduces old runs' antecedent strings, reward, numerosity, adoption and days held, but not their `fitness`, whose formula the plan replaces.
+- **The norms config cannot yet be chosen from `run.py` or a `norms_test` experiment, and `configs/norms/` is empty.** Step 3 adds settings to the same config (`min_agents_for_norm`, `norm_burn_in_days`, `hold_window`). The runner and `run.json` plumbing should come once, with the complete config. Until then, a config is set only through `SocietyModel.norms_config`, as the tests do.
+- **The clip count is kept but not yet written.** The plan writes it to `<filepath>_norm_episodes.csv`, which Step 3 creates.
+- **`min_uses` counts every use.** With Step 3's burn-in, holding should count only uses after day 5, so "used at least twice after day 5" needs a count of uses after the burn-in. Decide this with Step 3.
+- **Names.** Config settings are `decay_rate`, `n_max_behaviours`, `clipping_frequency` and `min_uses`. The module keeps its attribute names (`norm_decay_rate`, `max_norms`, `norm_clipping_frequency`), set from the config.
+
+**Found, not changed**
+
+- **A comma inside a label.** Harvest's special label for `distance_to_berry` is `distance to berry 0 (no berry path, or at a berry)` (`src/harvest/antecedent_schema.py`). Antecedent strings join labels with commas, so this label reads as two labels to anything that splits a norm on commas. Nothing in the analysis splits antecedents today, and Step 3 stores the labels as fields. Changing the label before the pilot runs costs nothing; afterwards it means refitting.

@@ -142,8 +142,9 @@ class HarvestAgent(LearningAgent):
         antecedent = None
         if self.track_norms and self.norms_module_type == "rule_based":
             # rule-based norms are keyed on the state before acting, and so is the action's label
-            antecedent = self.norms_module.get_antecedent([self.berries, self.health, self.model.get_society_well_being(self, True, False)]
-                                                          + list(self.model.extra_observation_features(self)))
+            antecedent = self._norm_antecedent(observation, lambda: [self.berries, self.health,
+                                                                     self.model.get_society_well_being(self, True, False)]
+                                               + list(self.model.extra_observation_features(self)))
             self.current_norm_label = self._throw_norm_label(action)
         self.berries_at_start_of_day = self.berries
         observer = self.model.sanction_observer

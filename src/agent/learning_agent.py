@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import numpy as np
 from mesa import Agent
 from .modules.norms_module import NormsModule
+from ..norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
 
 # norm bases an agent can track its behaviour with (see _build_norms_module); the first is the default
 NORMS_MODULE_TYPES = ["rule_based", "bayesian"]
@@ -82,8 +83,21 @@ class LearningAgent(Agent):
         """
         if self.norms_module_type == "bayesian":
             return self._build_bayesian_norms_module(self.model.get_num_agents())
-        #the model rejects any other type before agents are built
-        return NormsModule(self.unique_id, self._antecedent_features(), self._consequent_rules())
+        #the model rejects any other type before agents are built. The run's norms config (SocietyModel.norms_config) decides the
+        #antecedent: an artefact is checked against this run's agents and observation, so a mismatched one is refused here
+        config = self.model.norms_config or DEFAULT_NORMS_CONFIG
+        antecedent = None if config.legacy_antecedent else config.load_antecedent(self.model.get_num_agents(), self.n_features)
+        return NormsModule(self.unique_id, self._antecedent_features(), self._consequent_rules(), config, antecedent)
+
+    def _norm_antecedent(self, observation, legacy_values):
+        """
+        This step's rule-based antecedent, of the state before acting: the artefact's, from the observation the agent chose from and its
+        well-being reading (current_well_being), or the legacy one from the subclass's registered values; legacy_values is called only in
+        legacy mode, so an artefact run never reads them
+        """
+        if self.norms_module.legacy_antecedent:
+            return self.norms_module.get_antecedent(legacy_values())
+        return self.norms_module.get_antecedent(observation=observation, society_well_being=self.current_well_being)
 
     def _update_norms(self, antecedent, observation, action, reward):
         """

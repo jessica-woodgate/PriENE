@@ -65,10 +65,12 @@ def test_emerged_norm_statistics_are_overwritten_and_days_held_tracked(in_tmp_di
     norm = "IF,low health,THEN,eat"
 
     def set_totals(numerosity, holders):
+        #last used on the day read, with mean reward 2 per use and 0.5 decayed uses: fitness 1 per holder
         for agent in agents:
             agent.norms_module.behaviour_base = {}
         for agent in holders:
-            agent.norms_module.behaviour_base = {norm: {"reward": 2*numerosity, "numerosity": numerosity, "age": 1, "fitness": 1}}
+            agent.norms_module.behaviour_base = {norm: {"reward": 2*numerosity, "numerosity": numerosity, "decayed_uses": 0.5,
+                                                        "first_used": 1, "last_used": model.day}}
 
     for day, numerosity in [(1, 1), (2, 2), (3, 3)]:
         model.day = day
@@ -95,7 +97,7 @@ def test_dead_agents_do_not_count_towards_emergence(in_tmp_dir):
         agent.norms_module.behaviour_base = {}
     # only the agents that die hold the norm
     for agent in agents[:-2]:
-        agent.norms_module.behaviour_base = {norm: {"reward": 1, "numerosity": 1, "age": 1, "fitness": 1}}
+        agent.norms_module.behaviour_base = {norm: {"reward": 1, "numerosity": 1, "decayed_uses": 1.0, "first_used": 1, "last_used": 1}}
         model._remove_agent(agent)
     model._check_emerged_norms()
     assert norm not in model.emerged_norms
