@@ -39,6 +39,8 @@ def test_the_seed_registry_holds_every_reserved_set_once():
     assert [seeds.test_seeds(p) for p in ("reference", "reward_ablation_validation", "sweep_validation", "final")] == [[1000], [2000], [3000], [4000]]
     #the calibration has no training seeds of its own: it shares the final experiments'
     assert seeds.test_seeds("calibration") == [5000] and seeds.training_seeds("calibration") == [1, 2, 3, 4, 5]
+    #the norms pilot tests the final experiments' networks (their training seeds) on a test seed of its own
+    assert seeds.test_seeds("norms_pilot") == [6000] and seeds.training_seeds("norms_pilot") == [1, 2, 3, 4, 5]
     assert seeds.owners(1, "training") == ["final"]
 
 
@@ -46,10 +48,10 @@ def test_the_tools_reserved_sets_come_from_the_registry_unchanged():
     from src import experiments, final_runs
     from src.sweep.engine import spec
     assert final_runs.SEEDS == [1, 2, 3, 4, 5] and final_runs.TUNING_SEEDS == {101, 102, 103, 201, 202, 203}
-    #the sanction calibration's test seed (5000) is reserved from the final experiments and the sweeps too
-    assert final_runs.TUNING_TEST_SEEDS == {1000, 2000, 3000, 5000}
+    #the sanction calibration's test seed (5000) and the norms pilot's (6000) are reserved from the final experiments and the sweeps too
+    assert final_runs.TUNING_TEST_SEEDS == {1000, 2000, 3000, 5000, 6000}
     for module in (spec,):
-        assert module.RESERVED_TRAINING_SEEDS == {1, 2, 3, 4, 5, 101, 102, 103} and module.RESERVED_TEST_SEEDS == {1000, 2000, 4000, 5000}
+        assert module.RESERVED_TRAINING_SEEDS == {1, 2, 3, 4, 5, 101, 102, 103} and module.RESERVED_TEST_SEEDS == {1000, 2000, 4000, 5000, 6000}
     assert experiments.DEFAULTS["test_seed"] == 4000
 
 
@@ -154,6 +156,10 @@ def test_field_values_parse_from_flags_prompts_and_yaml_alike():
     ([201], 5000, "calibration", ["training seed 201 is reserved for sweeps"]),
     ([1], 5000, "final", ["test seed 5000 is reserved for calibration"]),
     ([42], 5000, "adhoc", ["test seed 5000 is reserved for calibration"]),
+    #the norms pilot shares the final experiments' training seeds; its test seed and the final tests' are kept apart both ways
+    ([1, 2, 3, 4, 5], 6000, "norms_pilot", []),
+    ([1], 4000, "norms_pilot", ["test seed 4000 is reserved for final"]),
+    ([1], 6000, "final", ["test seed 6000 is reserved for norms_pilot"]),
 ])
 def test_seeds_reserved_for_another_purpose_are_found(training, test, purpose, expected):
     found = seeds.problems(training, test, purpose)
