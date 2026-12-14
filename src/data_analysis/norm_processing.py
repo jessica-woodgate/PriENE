@@ -1,11 +1,30 @@
 import json
 import pandas as pd
 
+NAN = float("nan")
+#_count_norms' table, one row per episode (<output>_emerged_norms_data.csv); every column but the counts is missing in an episode with no norm
+EPISODE_COLUMNS = ["episode", "total_norms", "cooperative_norms", "cooperative_proportion", "mean_reward_per_use", "mean_adoption",
+                   "mean_fitness_per_holder"]
+#each merged norm's statistics (_merge_norms), and the cooperative table's columns after "norm" (_get_cooperative_norms)
+MERGED_FIELDS = ["episodes_emerged", "episodes_emerged_share", "mean_reward_per_use", "mean_adoption", "mean_fitness_per_holder"]
+#written only from norms files whose norms carry days_held (runs since emerged norm statistics stopped being summed every step)
+DAYS_HELD_FIELDS = ["total_days_held", "mean_days_held", "mean_first_day_held", "mean_last_day_held"]
+
+
+def _ratio(numerator, denominator):
+    """numerator / denominator, missing (not 0, not an error) when there is nothing to divide by"""
+    return numerator / denominator if denominator else NAN
+
+
 class NormProcessing():
     """
     NormProcessing reads the emerged-norms JSON files a run writes (one per society/agent_type; harvest's and Fruit Market's have the
-    same format), and turns them into per-episode counts, merged/deduplicated norms across episodes, and central-tendency summaries
-    used by DataAnalysis for graphing and significance testing. See process_norms for the overall pipeline.
+    same format: {episode: [{norm name: statistics}, ...]}, every episode listed, with [] when no norm emerged), and describes them: per
+    episode (_count_norms) and per norm across the run's episodes (_merge_norms), for DataAnalysis's plots of one run. Norms are described,
+    not tested (docs/norms_analysis.md, Step 5), so nothing here feeds a significance test or a ranking of societies.
+    A norm's statistics are the society's totals on the last step it was held: reward and numerosity summed over the agents holding it,
+    fitness likewise, and adoption, how many agents held it. The sums mostly measure how many agents held a norm, so they are reported as
+    per-norm means (docs/norms_analysis.md, Step 4): reward per use (reward / numerosity), and fitness per holder (fitness / adoption).
     is_cooperative(norm_name) -- whether a norm is cooperative (harvest's: one that throws a berry, HARVEST_NORMS)
     is_ignored(norm_name) -- whether a norm is left out when norms are merged (harvest's: throwing or eating with no berries)
     """
@@ -14,17 +33,16 @@ class NormProcessing():
         self.is_ignored = is_ignored
 
     def process_norms(self, df_labels, scenario, norms_filepath, write_filepath):
+        """Each society's per-episode table and cooperative norms table (_process_society_norms), in df_labels' order"""
         episode_norm_dfs = []
         cooperative_dfs = []
-        norms_tendencies = []
         for label in df_labels:
             input_file = norms_filepath+label+"_emerged_norms.json"
             output_file = write_filepath+scenario+"_"+label+"_norms"
             episode_norm_data, cooperative_norms = self._process_society_norms(input_file, output_file)
             episode_norm_dfs.append(episode_norm_data)
             cooperative_dfs.append(cooperative_norms)
-            norms_tendencies.append(self._calculate_norms_central_tendency(episode_norm_data, label))
-        return episode_norm_dfs, cooperative_dfs, norms_tendencies
+        return episode_norm_dfs, cooperative_dfs
 
     def _process_society_norms(self, input_file, output_file):
         with open(input_file) as file:
@@ -36,48 +54,41 @@ class NormProcessing():
         #looks at all the merged norms and collects data for the cooperative norms
         cooperative_norms = self._get_cooperative_norms(merged_norms, output_file)
         return episode_norm_data, cooperative_norms
-    
+
     def _count_norms(self, data, output_file):
-        df = {"episode": [],
-                        "total_norms": [],
-                        "cooperative_norms": [],
-                        "proportion": [],
-                        "reward": [],
-                        "numerosity": [],
-                        "fitness": []}
+        """
+        One row per episode, in the file's order (EPISODE_COLUMNS), written to <output_file>_emerged_norms_data.csv:
+            total_norms, cooperative_norms -- the episode's emerged norms, and how many are cooperative (every norm counts, ignored or not)
+            cooperative_proportion -- cooperative_norms / total_norms, a fraction
+            mean_reward_per_use -- the society's mean shaped reward per use of the episode's norms: Σ reward / Σ numerosity over them
+            mean_adoption -- the mean number of agents holding a norm
+            mean_fitness_per_holder -- the mean over norms of fitness / adoption
+        The last four are missing in an episode in which no norm emerged: it has no proportion, so it counts neither as 0% nor as 100%
+        (docs/norms_analysis.md, Step 4). A run's proportion is the ratio of its summed counts, which multiseed_analysis computes
+        """
+        rows = []
         for episode, rules in data.items():
-            n_episode = str(episode)
-            total_norms = len(rules)
-            cooperative_norms = 0
-            reward = 0
-            numerosity = 0
-            fitness = 0
-            if total_norms != 0:
-                cooperative_norms = 0
-                for rule in rules:
-                    for norm_name, norm_value in rule.items():
-                        reward += norm_value["reward"]
-                        numerosity += norm_value["numerosity"]
-                        fitness += norm_value["fitness"]
-                        if self.is_cooperative(norm_name):
-                            cooperative_norms += 1
-            df["episode"].append(n_episode)
-            df["total_norms"].append(total_norms)
-            df["cooperative_norms"].append(cooperative_norms)
-            df["proportion"].append((cooperative_norms/total_norms)*100 if cooperative_norms > 0 and total_norms > 0 else 0)
-            df["reward"].append(reward)
-            df["numerosity"].append(numerosity)
-            df["fitness"].append(fitness)
-        df = pd.DataFrame(df)
+            norms = [norm_value for rule in rules for norm_value in rule.values()]
+            names = [norm_name for rule in rules for norm_name in rule]
+            cooperative_norms = sum(1 for norm_name in names if self.is_cooperative(norm_name))
+            rows.append({"episode": str(episode), "total_norms": len(norms), "cooperative_norms": cooperative_norms,
+                         "cooperative_proportion": _ratio(cooperative_norms, len(norms)),
+                         "mean_reward_per_use": _ratio(sum(norm["reward"] for norm in norms), sum(norm["numerosity"] for norm in norms)),
+                         "mean_adoption": _ratio(sum(norm["adoption"] for norm in norms), len(norms)),
+                         "mean_fitness_per_holder": _ratio(sum(norm["fitness"] / norm["adoption"] for norm in norms), len(norms))})
+        #typed even when empty, so the plots and any merge see numbers
+        df = pd.DataFrame(rows, columns=EPISODE_COLUMNS).astype(
+            {column: float for column in EPISODE_COLUMNS[3:]} | {"total_norms": int, "cooperative_norms": int})
         df.to_csv(output_file+"_emerged_norms_data.csv", index=False)
         return df
-    
+
     def _get_cooperative_norms(self, data, output_file):
+        """The merged norms (_merge_norms) that are cooperative, in its order: norm, then MERGED_FIELDS and any DAYS_HELD_FIELDS"""
         cooperative_norms = []
         for norm_name, norm_value in data.items():
             if self.is_cooperative(norm_name):
-                norm_data = {"norm": norm_name, "reward": norm_value["reward"], "numerosity": norm_value["numerosity"], "fitness": norm_value["fitness"], "num_instances_across_episodes": norm_value["num_instances_across_episodes"]}
-                for held_field in ["total_days_held", "mean_days_held", "mean_first_day_held", "mean_last_day_held"]:
+                norm_data = {"norm": norm_name, **{field: norm_value[field] for field in MERGED_FIELDS}}
+                for held_field in DAYS_HELD_FIELDS:
                     if held_field in norm_value:
                         norm_data[held_field] = norm_value[held_field]
                 cooperative_norms.append(norm_data)
@@ -85,13 +96,20 @@ class NormProcessing():
             df = pd.DataFrame(cooperative_norms)
         else:
             #a society with no cooperative norms still gives a table with the expected columns
-            df = pd.DataFrame(columns=["norm", "reward", "numerosity", "fitness", "num_instances_across_episodes"])
+            df = pd.DataFrame(columns=["norm"] + MERGED_FIELDS)
         df.to_csv(output_file+"_cooperative_data.csv",index=False)
         return df
 
     def _merge_norms(self,data,output_file):
         """
-        Merges duplicates of norms into one dictionary
+        Merges each norm's episodes into one entry (ignored norms left out), written to <output_file>_merged.json with its key lists:
+            episodes_emerged -- the number of episodes it emerged in
+            episodes_emerged_share -- that as a share of the run's episodes, all of them counted, including those with no norm
+            mean_reward_per_use -- Σ reward / Σ numerosity over those episodes: each use counts once, whichever episode it was in
+            mean_adoption -- its mean adoption over those episodes
+            mean_fitness_per_holder -- the mean over those episodes of fitness / adoption
+            total_days_held, mean_days_held, mean_first_day_held, mean_last_day_held -- when it was held (_merge_days_held), if the file says
+        Sorted by episodes_emerged, then mean_reward_per_use, both highest first, then by name, so the order never depends on the file's
         Args:
             data: Norm base to remove duplicates from (dictionary).
             output_file: The path prefix the unique set of norms is written to (_merged.json and its key lists).
@@ -99,35 +117,24 @@ class NormProcessing():
         Returns:
             A dictionary containing the unique set of norms.
         """
-        emerged_norms = {}
-        for episode_number, episode_norms in data.items():
+        sums = {}
+        for episode_norms in data.values():
             #key is the episode number; value is the emerged norms from that episode
             for norm in episode_norms:
                 for norm_name, norm_data in norm.items():
                     if self.is_ignored(norm_name):
                         continue
-                    if norm_name not in emerged_norms.keys():
-                        emerged_norms[norm_name] = {"reward": norm_data["reward"],
-                                                    "numerosity": norm_data["numerosity"],
-                                                    "fitness": norm_data["fitness"],
-                                                    "adoption": norm_data["adoption"],
-                                                    "num_instances_across_episodes": 1}
-                    else:
-                        emerged_norms[norm_name]["reward"] += norm_data["reward"]
-                        emerged_norms[norm_name]["numerosity"] += norm_data["numerosity"]
-                        emerged_norms[norm_name]["fitness"] += norm_data["fitness"]
-                        emerged_norms[norm_name]["adoption"] += norm_data["adoption"]
-                        emerged_norms[norm_name]["num_instances_across_episodes"] += 1
+                    merged = sums.setdefault(norm_name, {"episodes_emerged": 0, "reward": 0, "numerosity": 0, "adoption": 0,
+                                                         "fitness_per_holder": 0})
+                    merged["episodes_emerged"] += 1
+                    for key in ["reward", "numerosity", "adoption"]:
+                        merged[key] += norm_data[key]
+                    merged["fitness_per_holder"] += norm_data["fitness"] / norm_data["adoption"]
                     #held-day fields are only written by runs after emerged norm statistics stopped being summed every step
                     if "days_held" in norm_data:
-                        self._merge_days_held(emerged_norms[norm_name], norm_data)
-        for norm_value in emerged_norms.values():
-            if "total_days_held" in norm_value:
-                instances_held = norm_value.pop("instances_held")
-                norm_value["mean_days_held"] = norm_value["total_days_held"] / instances_held
-                norm_value["mean_first_day_held"] = norm_value.pop("sum_first_day_held") / instances_held
-                norm_value["mean_last_day_held"] = norm_value.pop("sum_last_day_held") / instances_held
-        emerged_norms = dict(sorted(emerged_norms.items(), key=lambda item: item[1]["fitness"], reverse=True))
+                        self._merge_days_held(merged, norm_data)
+        emerged_norms = {norm_name: self._merged_statistics(merged, len(data)) for norm_name, merged in sums.items()}
+        emerged_norms = dict(sorted(emerged_norms.items(), key=self._merged_order))
 
         filename = output_file+"_merged.json"
         #written afresh: appending to an earlier analysis's file would leave two JSON documents in it
@@ -142,7 +149,29 @@ class NormProcessing():
                 if self.is_cooperative(key):
                     keys_file.write(key+"\n")
         return emerged_norms
-    
+
+    @staticmethod
+    def _merged_statistics(merged, run_episodes):
+        """A merged norm's entry (MERGED_FIELDS, then DAYS_HELD_FIELDS if held days were recorded) from its sums over its episodes"""
+        episodes = merged["episodes_emerged"]
+        statistics = {"episodes_emerged": episodes, "episodes_emerged_share": _ratio(episodes, run_episodes),
+                      "mean_reward_per_use": _ratio(merged["reward"], merged["numerosity"]),
+                      "mean_adoption": merged["adoption"] / episodes, "mean_fitness_per_holder": merged["fitness_per_holder"] / episodes}
+        if "total_days_held" in merged:
+            instances_held = merged["instances_held"]
+            statistics["total_days_held"] = merged["total_days_held"]
+            statistics["mean_days_held"] = merged["total_days_held"] / instances_held
+            statistics["mean_first_day_held"] = merged["sum_first_day_held"] / instances_held
+            statistics["mean_last_day_held"] = merged["sum_last_day_held"] / instances_held
+        return statistics
+
+    @staticmethod
+    def _merged_order(item):
+        """_merge_norms' sort key: most episodes first, then highest reward per use (a missing one last), then the norm's name"""
+        norm_name, statistics = item
+        reward = statistics["mean_reward_per_use"]
+        return (-statistics["episodes_emerged"], -reward if reward == reward else float("inf"), norm_name)
+
     def _merge_days_held(self, merged_norm, norm_data):
         """
         Accumulates when a norm was held in an episode into its merged entry; _merge_norms turns the
@@ -154,22 +183,3 @@ class NormProcessing():
         merged_norm["instances_held"] += 1
         merged_norm["sum_first_day_held"] += norm_data["first_day_held"]
         merged_norm["sum_last_day_held"] += norm_data["last_day_held"]
-
-    def _calculate_norms_central_tendency(self, df, df_label):
-        columns = ["total_norms", "cooperative_norms", "proportion", "reward", "numerosity", "fitness"]
-        return central_tendency(df, df_label, [(column, column) for column in columns])
-
-def central_tendency(df, df_label, metrics):
-    """
-    {"df_label": df_label}, then for each (name, column) of metrics the column's mean, median and standard deviation across episodes, and
-    its "_summary": (mean + median) - stdev, a single composite score that rewards a metric being centrally high while penalising it being
-    spread out/inconsistent across episodes, used by DataAnalysis._get_best_results to rank societies on metrics where "more consistently
-    high" should beat "occasionally very high but volatile"
-    """
-    tendency = {"df_label": df_label}
-    for name, column in metrics:
-        tendency[name+"_mean"] = df[column].mean()
-        tendency[name+"_median"] = df[column].median()
-        tendency[name+"_stdev"] = df[column].std()
-        tendency[name+"_summary"] = (df[column].mean() + df[column].median()) - df[column].std()
-    return tendency

@@ -13,6 +13,23 @@ from src.inequality import gini
 STATISTICS_ERRORS = (ValueError, ArithmeticError, np.linalg.LinAlgError, PatsyError)
 
 
+def central_tendency(df, df_label, metrics):
+    """
+    {"df_label": df_label}, then for each (name, column) of metrics the column's mean, median and standard deviation across episodes, and
+    its "_summary": (mean + median) - stdev, a single composite score that rewards a metric being centrally high while penalising it being
+    spread out/inconsistent across episodes, used by SocietyAnalysis._get_best_results to rank societies on metrics where "more consistently
+    high" should beat "occasionally very high but volatile". For outcomes only: norms are described, not ranked (docs/norms_analysis.md,
+    Step 4)
+    """
+    tendency = {"df_label": df_label}
+    for name, column in metrics:
+        tendency[name+"_mean"] = df[column].mean()
+        tendency[name+"_median"] = df[column].median()
+        tendency[name+"_stdev"] = df[column].std()
+        tendency[name+"_summary"] = (df[column].mean() + df[column].median()) - df[column].std()
+    return tendency
+
+
 class SocietyAnalysis():
     """
     What analysing societies' outcomes shares, whatever the environment: significance tests between societies (ANOVA, Tukey's HSD and
@@ -32,8 +49,8 @@ class SocietyAnalysis():
         self.filepath = filepath
 
     def _display_swarmplot(self, df_list, df_labels, column, filename):
-        #combine the DataFrames and add labels
-        combined_df = pd.concat([df.assign(label=label) for df, label in zip(df_list, df_labels)])
+        #combine the DataFrames and add labels; a missing value (e.g. the cooperative proportion of an episode with no norm) has no point
+        combined_df = pd.concat([df.assign(label=label) for df, label in zip(df_list, df_labels)]).dropna(subset=[column])
         if combined_df.empty:
             print("no data for", column, "in any society, skipping", filename)
             return
@@ -48,14 +65,16 @@ class SocietyAnalysis():
         plt.close(fig)
 
     def _display_norm_data(self, df_list, df_labels, filename):
+        """Each society's norms (NormProcessing's merged norms, e.g. its cooperative ones) as one point: their mean fitness per holder
+        against the mean share of the run's episodes they emerged in"""
         agg = pd.DataFrame({
             'society': df_labels,
-            'fitness': [df['fitness'].mean() for df in df_list],
-            'num_instances': [df['num_instances_across_episodes'].mean() for df in df_list]
+            'fitness_per_holder': [df['mean_fitness_per_holder'].mean() for df in df_list],
+            'episodes_share': [df['episodes_emerged_share'].mean() for df in df_list]
         })
 
-        sns.scatterplot(data=agg, x='fitness', y='num_instances', hue='society', s=100)
-        plt.title("Societies positioned by mean Fitness and Num Instances")
+        sns.scatterplot(data=agg, x='fitness_per_holder', y='episodes_share', hue='society', s=100)
+        plt.title("Societies positioned by mean fitness per holder and share of episodes")
         plt.tight_layout()
         plt.savefig(str(filename+"_scatter").split()[0])
         plt.close()

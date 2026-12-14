@@ -40,8 +40,8 @@ The sweep's metrics (sweep_metrics), from each agent's last row in an episode; a
 import json
 import numpy as np
 import pandas as pd
-from src.data_analysis.society_analysis import SocietyAnalysis
-from src.data_analysis.norm_processing import NormProcessing, central_tendency
+from src.data_analysis.society_analysis import SocietyAnalysis, central_tendency
+from src.data_analysis.norm_processing import NormProcessing
 from src.inequality import gini
 
 AGENT_COLUMNS = ["agent_id", "episode", "day", "berries", "berries_consumed"]
@@ -363,13 +363,21 @@ def sweep_metrics(agent_report_path):
 #harvest's norms for the norm processing: a cooperative norm throws a berry; throwing or eating with no berries is left out when merging
 HARVEST_NORMS = {"is_cooperative": is_cooperative,
                  "is_ignored": lambda norm_name: ("throw" in norm_name or "eat" in norm_name) and "no berries" in norm_name}
+#DataAnalysis's swarm plots of norms, (column, file name): of each society's cooperative norms (NormProcessing._get_cooperative_norms,
+#one point per norm), and of its episodes (NormProcessing._count_norms, one point per episode; an episode with no norm has no proportion)
+NORM_PLOTS = {"cooperative": [("episodes_emerged_share", "cooperative_episodes_share"), ("mean_adoption", "cooperative_adoption"),
+                              ("mean_reward_per_use", "cooperative_reward_per_use"),
+                              ("mean_fitness_per_holder", "cooperative_fitness_per_holder")],
+              "episode": [("cooperative_proportion", "swarm_norms_cooperative_proportion"), ("total_norms", "swarm_norms_total"),
+                          ("cooperative_norms", "swarm_norms_cooperative")]}
 
 
 class DataAnalysis(SocietyAnalysis):
     """
     Harvest's analysis as in the original paper, of one run per society (run.py graphs): each society's berries and days survived at the
     end of each episode, their central tendencies, the best society on each, significance tests between societies (SocietyAnalysis,
-    src/data_analysis/society_analysis.py), the emerged norms, and graphs
+    src/data_analysis/society_analysis.py), the emerged norms, and graphs. Norms are described and plotted, never tested or ranked
+    (docs/norms_analysis.md, Step 5): neither NormProcessing's tables nor the agent report's behaviour base size (num_norms) is tested
     Instance variables:
         num_agents -- number of agents in the simulation
         filepath -- path of file to save data to
@@ -383,26 +391,23 @@ class DataAnalysis(SocietyAnalysis):
         if write:
             self._display_graphs(agent_final_rows_dfs, end_episode_totals_dfs, df_labels)
         #the season and regrowth columns are set by the run, not outcomes of it, so they aren't tested for significance;
-        #initial_health and seasonal_berry_allocation are only in results from before those options were removed
+        #initial_health and seasonal_berry_allocation are only in results from before those options were removed. num_norms, the size of
+        #the agent's behaviour base, describes norms, which are not tested
         exclude_list = ["agent_id", "episode", "action", "season", "season_quality", "seasonal_berry_target", "allotment_regrowth_delay",
-                        "initial_health", "seasonal_berry_allocation"]
+                        "initial_health", "seasonal_berry_allocation", "num_norms"]
         self._test_all_variables_significance(agent_final_rows_dfs, df_labels, "agent_end", "principles", exclude_list)
         self._test_all_variables_significance(end_episode_totals_dfs, df_labels, "end_episode", "principles", exclude_list)
         self._test_all_variables_significance(agent_final_rows_dfs, df_labels, "agent_end", "aggregations", exclude_list)
         self._test_all_variables_significance(end_episode_totals_dfs, df_labels, "end_episode", "aggregations",exclude_list)
         if process_norms and write:
             norm_processing = NormProcessing(**HARVEST_NORMS)
-            episode_norm_dfs, cooperative_norm_dfs, norms_tendencies = norm_processing.process_norms(df_labels, scenario, norms_filepath, self.filepath)
-            exclude_list = ["episode"]
-            self._test_all_variables_significance(episode_norm_dfs, df_labels, "episode_norm", "principles", exclude_list)
-            self._display_swarmplot(cooperative_norm_dfs,df_labels, "numerosity", self.filepath+"cooperative_numerosity")
-            self._display_swarmplot(cooperative_norm_dfs,df_labels, "fitness", self.filepath+"cooperative_fitness")
-            self._display_swarmplot(cooperative_norm_dfs,df_labels, "reward", self.filepath+"cooperative_reward")
-            self._display_swarmplot(episode_norm_dfs,df_labels, "proportion", self.filepath+"swarm_norms_cooperative_proportion")
-            self._display_swarmplot(episode_norm_dfs,df_labels, "total_norms", self.filepath+"swarm_norms_total")
-            self._display_swarmplot(episode_norm_dfs,df_labels, "cooperative_norms", self.filepath+"swarm_norms_cooperative")
+            episode_norm_dfs, cooperative_norm_dfs = norm_processing.process_norms(df_labels, scenario, norms_filepath, self.filepath)
+            #plots of this run's norms only: no significance tests and no central tendencies, since norms are described, not tested
+            for column, name in NORM_PLOTS["cooperative"]:
+                self._display_swarmplot(cooperative_norm_dfs, df_labels, column, self.filepath+name)
+            for column, name in NORM_PLOTS["episode"]:
+                self._display_swarmplot(episode_norm_dfs, df_labels, column, self.filepath+name)
             self._display_norm_data(cooperative_norm_dfs, df_labels, self.filepath+"cooperative_norms")
-            self._write_dictionary_to_file(norms_tendencies,self.filepath+"norms_tendencies.csv")
 
     def _process_agent_dfs(self, agent_df_list, df_labels, write):
         end_episode_totals_df_list = []
@@ -483,7 +488,7 @@ class DataAnalysis(SocietyAnalysis):
                                               "Violin Plot of "+statistic+" Berries Eaten", "Berries Eaten")
 
     def _calculate_central_tendency(self, df, df_label):
-        #(name, column) of each metric; see norm_processing.central_tendency for the "_summary" score
+        #(name, column) of each metric; see society_analysis.central_tendency for the "_summary" score
         return central_tendency(df, df_label, [("gini_days", "gini_days_survived"), ("gini_berries", "gini_berries"),
                                                ("min_days", "min_days_survived"), ("min_berries", "min_berries"),
                                                ("max_days", "max_days_survived"), ("max_berries", "max_berries"),

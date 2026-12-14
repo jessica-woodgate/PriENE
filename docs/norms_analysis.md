@@ -1037,10 +1037,10 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **`norm_processing.py`**
 
-- [ ] `_count_norms`: NaN proportion when no norms, as a fraction; per-norm means instead of sums
-- [ ] `_merge_norms`: episodes emerged and share, mean reward per use, mean adoption; sort by episodes emerged
-- [ ] Remove `central_tendency` from norm reporting (it stays for `DataAnalysis._calculate_central_tendency`)
-- [ ] `tests/test_norm_processing.py` updated
+- [x] `_count_norms`: NaN proportion when no norms, as a fraction; per-norm means instead of sums (Phase 4: column renamed `cooperative_proportion`)
+- [x] `_merge_norms`: episodes emerged and share, mean reward per use, mean adoption; sort by episodes emerged (Phase 4: then mean reward per use, then name; also mean fitness per holder, for the single-run plots)
+- [x] Remove `central_tendency` from norm reporting (it stays for `DataAnalysis._calculate_central_tendency`) (Phase 4: moved to `society_analysis.py`; the norm significance tests in `DataAnalysis` are gone too, `num_norms` included)
+- [x] `tests/test_norm_processing.py` updated
 
 **`environments` and `multiseed_analysis.py`**
 
@@ -1067,7 +1067,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative (Phase 3: in the norms module and `COOPERATIVE_NORM_LABELS`; the analysis's `is_cooperative` is still the text search)
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
 - [x] Emergence: no norm with 2 living agents; a norm with 3 of 3
-- [ ] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total
+- [ ] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total (Phase 4: the NaN in `_count_norms`; the run ratio comes with `multiseed_analysis`)
 - [ ] Emergence curve: on a hand-made set of episodes with known first steps and censoring, the curve matches a hand calculation
 
 **Paper**
@@ -1697,3 +1697,72 @@ Covers Step 3's minimum number of living agents, `norm_window_end` and the per-e
 
 - **The analysis still counts throws at the dead as cooperative.** `harvest.is_cooperative` (`src/data_analysis/environments/harvest.py`) tests whether `throw` appears after `THEN`, so it counts `throw at dead agent`, and it never sees `COOPERATIVE_NORM_LABELS`. This is the analysis phase's checklist item. Until then, the run's `first_cooperative_step` and the analysis's `cooperative_norms` disagree on such norms.
 - **Building two models with the same file name in one folder now fails** when rule-based norms are tracked, because the second meets an existing `_norm_episodes.csv`. The emerged norms JSON used to be merged silently instead. Run folders give every run its own name, so only tests that built a probe model hit this.
+
+### Phase 4: NormProcessing (14 December 2026)
+
+Covers Step 4's Summary statistics, and the part of Step 5's code changes that retires the norm significance tests and central tendencies from the single-run analysis (`run.py graphs`). Only analysis code changes. Runs, their outputs, training, the DQN and the Bayesian norms module are untouched, and the norms files read are the same as before. `NormProcessing` stays environment-independent: it is given `is_cooperative` and `is_ignored`, as before (Harvest's `HARVEST_NORMS`).
+
+**What was built** (`src/data_analysis/norm_processing.py`)
+
+- **`_count_norms`**: one row per episode of the norms file, in the file's order, written to `<output>_emerged_norms_data.csv`. Its columns (`EPISODE_COLUMNS`), in order:
+
+  | Column | Definition | When no norm emerged |
+  | --- | --- | --- |
+  | `episode` | the file's key | |
+  | `total_norms` | emerged norms, ignored ones included (as before) | 0 |
+  | `cooperative_norms` | of those, `is_cooperative` | 0 |
+  | `cooperative_proportion` | `cooperative_norms / total_norms`, a fraction (was `proportion`, a percentage) | NaN (was 0) |
+  | `mean_reward_per_use` | Σ reward ÷ Σ numerosity over the episode's norms | NaN |
+  | `mean_adoption` | mean over norms of `adoption` | NaN |
+  | `mean_fitness_per_holder` | mean over norms of `fitness / adoption` | NaN |
+
+  NaN is written as an empty cell. The summed `reward`, `numerosity` and `fitness` columns are gone.
+- **`_merge_norms`**: one entry per norm not ignored, written to `<output>_merged.json`, with `_merged_keys.txt` and `_merged_cooperative_keys.txt` in the same order. Fields (`MERGED_FIELDS`, then `DAYS_HELD_FIELDS` when the file records held days):
+  - `episodes_emerged`: the episodes it emerged in (was `num_instances_across_episodes`);
+  - `episodes_emerged_share`: that ÷ the run's episodes. Every episode is a key of the norms file, `[]` when no norm emerged, so the share counts those too;
+  - `mean_reward_per_use`: Σ reward ÷ Σ numerosity over its episodes;
+  - `mean_adoption`: mean `adoption` over its episodes;
+  - `mean_fitness_per_holder`: mean over its episodes of `fitness / adoption`;
+  - `total_days_held`, `mean_days_held`, `mean_first_day_held`, `mean_last_day_held`: unchanged.
+
+  Order: `episodes_emerged`, then `mean_reward_per_use`, both highest first, then the norm's name, so ties never depend on the file's order. The summed `reward`, `numerosity`, `fitness` and `adoption` are gone.
+- **`_get_cooperative_norms`** (`<output>_cooperative_data.csv`): `norm`, then the merged fields, in the merged order. With no cooperative norm, the header is `norm` and `MERGED_FIELDS`.
+- **`process_norms`** returns `(episode_norm_dfs, cooperative_dfs)`. `_calculate_norms_central_tendency` is removed, and `norms_tendencies.csv` is no longer written.
+- **`central_tendency`** moved to `src/data_analysis/society_analysis.py`. It is used only by `DataAnalysis._calculate_central_tendency`, for the outcomes' `central_tendencies.csv` and `best_results_*.csv`, which are unchanged.
+- **`DataAnalysis.proccess_and_display_data`** (`src/data_analysis/environments/harvest.py`):
+  - The `episode_norm` ANOVA, Tukey tests and Cohen's d are removed (`principles_tukey_results_episode_norm_*.txt` are no longer written).
+  - `num_norms`, the agent report's behaviour base size, is excluded from the `agent_end` tests (no more `*_tukey_results_agent_end_num_norms.txt`).
+  - The outcome tests are unchanged.
+  - The plots stay, on the new fields (`NORM_PLOTS`):
+    - Per cooperative norm: `cooperative_episodes_share`, `cooperative_adoption`, `cooperative_reward_per_use` and `cooperative_fitness_per_holder`. These replace `cooperative_numerosity`, `cooperative_fitness` and `cooperative_reward`.
+    - Per episode: `swarm_norms_cooperative_proportion`, `swarm_norms_total` and `swarm_norms_cooperative`.
+    - `cooperative_norms_scatter`: mean fitness per holder against mean share of episodes.
+- **`SocietyAnalysis._display_swarmplot`** leaves out missing values, so an episode with no norm has no point in the proportion plot. `_display_norm_data` reads the new fields.
+
+**Tests** (`tests/test_norm_processing.py`, 12 tests)
+
+- An episode with no norms has NaN proportion and means, written as an empty cell.
+- On a hand-made norms file of four episodes (one empty), the per-episode values and the merged values match a hand calculation. For example, reward per use is (6 + 1) ÷ (4 + 2) = 7/6, not the mean of the two ratios. Fitness per holder is (3/3 + 2/4) ÷ 2. The empty episode counts in the share.
+- The merged order is by episodes, then reward per use, then name, whatever the file's order. The JSON and key files are in that order.
+- Ignored norms are counted per episode but not merged. The cooperative table's columns are checked, including the empty table.
+- `process_norms` returns two lists.
+- `DataAnalysis` plots the norms but tests only `agent_end` and `end_episode`, always without `num_norms`, and writes no `norms_tendencies.csv`.
+- The three earlier tests (held days, a file without held days, rewriting `_merged.json`) are kept with the new fields.
+
+**Commands.** No new commands. `run.py graphs` writes the files above.
+
+**Differences from the plan and the phase brief, and why**
+
+- **The proportion column is renamed** `proportion` → `cooperative_proportion`. It changed from a percentage to a fraction. The new name, the multi-seed path's, means an old and a new table can't be mixed up unnoticed.
+- **`mean_fitness_per_holder` is also in the merged norms.** The plan's `_merge_norms` row lists no fitness. The single-run plots that the brief keeps show fitness, so it is kept as a per-norm mean rather than dropped.
+- **Two readings of "mean".**
+  - *Reward per use* is a ratio of sums, as the plan says: each use counts once. This applies within an episode and across a norm's episodes.
+  - *Fitness per holder* and *adoption* are means over norms, or over a norm's episodes. This matches the plan's `mean_steps_held_per_holder` (mean over norms of a per-norm ratio).
+- **`num_norms` is excluded from the significance tests.** The plan retires the norm significance tests in `DataAnalysis`. The behaviour base size is a norm statistic, and its Tukey file is a norm result, so it goes too.
+- **Tie-break by name** in the merged order, for deterministic files.
+- **`run.py graphs` still rewrites its own outputs** (`_merged.json` and the other analysis files) when run again into the same folder, as before (code review B8). Refusing to overwrite would change the graphs workflow beyond this phase.
+
+**Not done in this phase** (Steps 5–7, the `environments` and `multiseed_analysis` checklist)
+
+- `harvest.norm_metrics`, `NORM_METRICS`, `MAIN_METRICS`, `DESCRIPTIVE_METRICS` and `TABLES` are unchanged. So `multiseed_analysis` still tests `emerged_norms` and `cooperative_proportion` as main metrics, and `is_cooperative` is still the text search (Phase 3, Found, not changed).
+- The run-level ratio of sums, the emergence curves, and `environments/fruit_market.py`.
