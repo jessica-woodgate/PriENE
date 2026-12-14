@@ -446,7 +446,7 @@ lambda: 1.0
 bootstrap: {resamples: 10000, seed: 5001}
 denominator_epsilon: 1.0e-9                  # clamp only, to avoid dividing by zero
 ```
-Training length is the adapter's (§2.1), not the spec's: harvest until converged (cap 10,000), Fruit Market its config's budget.
+Training length is the adapter's (§2.1), not the spec's: harvest until converged (cap 10,000), Fruit Market until converged (cap 2,000, as its sweep's step A3; until 14 Dec 2026 its config's budget).
 
 ### 4.2 Runs, all in `runs/<env>/<env>_calibration/`, one process each
 1. **random (by type)**: `run.py test --checkpoint <selfish seed 1> --test-epsilon 1 --random-actions by_type --observe-sanctions y

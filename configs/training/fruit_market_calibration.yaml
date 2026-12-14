@@ -1,0 +1,5 @@
+# The Fruit Market sanction calibration's training config (README "Sanction calibration", step 2; configs/calibration/fruit_market.yaml):
+# the learning-parameter sweep's chosen parameters (A3:c01). Fruit Market's rewards are the substrate's own, so there is no rewards part.
+compose:
+  learning: configs/training/fruit_market_learning.yaml
+  sanction: configs/training/sanctions/fruit_market.yaml   # 3.5, as fruit_market.yaml's; the calibration sets each candidate's f

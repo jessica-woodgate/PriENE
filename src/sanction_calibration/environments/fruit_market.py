@@ -1,8 +1,8 @@
 """
 The Fruit Market adapter (docs/sanction_calibration_plan.md §2.1): the substrate's defaults as the learning-parameter sweep trains them
 (16 players, 1,000 steps, grappling on, need well-being, attributed sanction, global observation, homogeneous;
-src/sweep/environments/fruit_market.py). Training runs for its config's episodes (as planned when Fruit Market had no convergence monitor;
-it has one since 9 Dec 2026, src/convergence.py CRITERIA, which calibration doesn't use yet). The substrate
+src/sweep/environments/fruit_market.py). Training runs until converged (src/convergence.py CRITERIA), capped at 2,000 episodes as the
+sweep's step A3 (14 Dec 2026; before, it ran for its config's episodes, planned when Fruit Market had no convergence monitor). The substrate
 isn't reproducible from its seed (B31, docs/code_review.md), so episodes aren't paired across societies. The observer's hook is
 FruitMarketModel.step (model.sanction_observer), which also counts grapples.
 """
@@ -29,7 +29,8 @@ class FruitMarket:
         return run_flags(self.scenario_settings())
 
     def training_length_flags(self):
-        return []
+        #until converged (src/convergence.py), capped at 2,000 episodes as the sweep's step A3 trained (14 Dec 2026), as harvest's adapter
+        return run_flags({"until_converged": True, "convergence_max_episodes": 2000})
 
     def action_types(self, num_agents):
         return {name: list(indices) for name, indices in ACTION_TYPES.items()}

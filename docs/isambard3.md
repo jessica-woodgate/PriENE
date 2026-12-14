@@ -147,8 +147,8 @@ Market. The sweep file is `configs/sweeps/<environment>_learning.yaml`.
 ## 3. The ethics sanction
 
 The sanction's size f is calibrated per environment (`docs/sanction_calibration_plan.md`; the README's "Sanction calibration" gives
-the commands). Each step is shown for harvest; Fruit Market's spec is `configs/calibration/fruit_market.yaml`, which doesn't exist yet
-(§9 of the plan).
+the commands). Each step is shown for harvest; Fruit Market's spec is `configs/calibration/fruit_market.yaml`
+(its training config `configs/training/fruit_market_calibration.yaml`; its runs train until converged, capped at 2,000 episodes).
 
 1. **The training config.** Calibration uses the learning parameters step 2 wrote, with the environment's rewards. Write a composed
    config naming them, for example `configs/training/harvest_calibration.yaml`:
