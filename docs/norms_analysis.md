@@ -572,7 +572,7 @@ What this means for the method:
 
 - The fitness change (below) is still worth making. It makes the recorded statistic meaningful, and it matters wherever bases do grow past the cap, as they may in Fruit Market with its 17 labels and about 30 candidate features.
 - **Decision: norms last until the end of the episode.** Holding keeps its current meaning: a behaviour is held from its first use (after day 5, Step 3) until the episode ends or it is clipped. Norms are descriptive, so how long a society *kept doing* something is recorded beside the norm rather than built into whether it is one.
-- **Two new columns record active holding.** A behaviour is **actively held** by an agent at step t if the agent used it within the last W steps, i.e. t − `last_used` < W. W is the `hold_window` setting of the norms config, 14 steps by default: the steps over which a use keeps at least half its fitness weight (0.95¹³ = 0.51). The two columns are below.
+- **Two new columns record active holding.** A behaviour is **actively held** by an agent at step t if the agent used it within the last W steps, i.e. t − `last_used` < W. W is the `hold_window` setting of the norms config, 14 steps (decided 14 Dec 2026): the steps over which a use keeps at least half its fitness weight (0.95¹³ = 0.51). The two columns are below.
 - In Fruit Market, measure base sizes on the pilot logs before deciding whether clipping matters there.
 
 **Behaviour column: `steps_held`.** The number of steps in the episode on which the agent actively held the behaviour. It is kept in the behaviour base without looping over the base each step:
@@ -1269,15 +1269,15 @@ tests:                                 # the training experiment's test conditio
 
 ## Open questions
 
-Decisions needed before the code they affect is written:
+Deferred until the Fruit Market sweeps have finished training (decided 14 Dec 2026):
 
 1. **Role-specific emergence in Fruit Market.** Add it as a sensitivity check (90% of one role's living agents)?
 2. **Fruit Market pilot size,** after timing one network.
-3. **Hold window W.** 14 steps (a use keeps at least half its fitness weight) is proposed for `steps_held` and `days_active`. It only describes, so it can be changed later without re-running; keep it, or choose another?
 
 Decided on 14 Dec 2026 (recorded in [Scope and settled decisions](#scope-and-settled-decisions)):
 
 - Holding stays "used at least once" (after the burn-in). Norms last until the episode ends. `steps_held` and `days_active` record active holding.
+- The hold window W is 14 steps. Both columns are computed during the test runs, so changing W later would mean re-running them.
 - Emergence is checked only after day 5, and only uses after day 5 count.
 - `offer generous` and `offer fair` are both cooperative in Fruit Market.
 - Bucket boundaries weight each society × condition equally.
