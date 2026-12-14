@@ -34,8 +34,14 @@ def step_vectors(sanction_mode, well_being_mode, before, after):
     and the actual after; joint, the actual before and after. Each player's well-being is its own record's, so building every pair from
     these two equals sanction_vectors for every player, with 2 vectors' evaluations a step in place of 2 per player
     """
-    first = before if sanction_mode == "joint" else passive(before)
-    return _vector(well_being_mode, first), _vector(well_being_mode, after)
+    return before_vector(sanction_mode, well_being_mode, before), _vector(well_being_mode, after)
+
+def before_vector(sanction_mode, well_being_mode, before):
+    """
+    The step's "before" well-being vector, which every player's sanction compares against: attributed, every player advanced one step with
+    nobody acting (passive); joint, every player's actual value before the step
+    """
+    return _vector(well_being_mode, before if sanction_mode == "joint" else passive(before))
 
 def attributed_pair(before_vector, after_vector, agent, partner=None):
     """

@@ -103,8 +103,8 @@ class TrainingOptions:
 
 @dataclass(frozen=True)
 class TestOptions:
-    """A test run's agents and outputs for a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4); a run at these
-    defaults has none (RunConfig.test_options None), so its RunConfig and run.json are as before"""
+    """A test run's agents and outputs for a sanction calibration's rollouts (docs/sanction_calibration_plan.md §3.4), and the norms
+    pilot's step log; a run at these defaults has none (RunConfig.test_options None), so its RunConfig and run.json are as before"""
     #agents act epsilon-greedily with this epsilon (1: a random society)
     test_epsilon: float = 0.0
     #how a random action is drawn: uniform (any allowed action) or by_type (an action type, then an action of it)
@@ -113,6 +113,9 @@ class TestOptions:
     observe_sanctions: bool = False
     #Fruit Market: write the agent report (fm_agent_reports_*.csv)
     agent_report: bool = True
+    #write the step log (src/step_log.py, reports/step_log_<file string>.csv.gz): every living agent's observation, well-being and action
+    #label at every step, which the norms antecedent is chosen from (docs/norms_analysis.md, Step 1)
+    log_steps: bool = False
 
 
 @dataclass(frozen=True)

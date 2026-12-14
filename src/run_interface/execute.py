@@ -340,14 +340,30 @@ def apply_test_options(config, model_inst):
     return observer
 
 
+def attach_step_log(config, model_inst, file_string, society, condition):
+    """
+    A test run's step log (--log-steps; src/step_log.py), attached to the model just built, which writes it as each episode ends: in
+    reports/step_log_<file string>.csv.gz, with the society, condition and training seed on every row. Refused if the file exists
+    """
+    options = config.test_options
+    if options is None or not options.log_steps or config.mode != "test":
+        return None
+    from src.step_log import StepLog, path_for
+    agent = next(a for a in model_inst.schedule.agents if a.agent_type != "berry")
+    model_inst.step_log = StepLog(path_for(results_dir(), file_string), society, condition, config.seeds.training,
+                                  model_inst.get_num_agents(), model_inst.observation_size(agent))
+    return model_inst.step_log
+
+
 def save_observations(observer, file_string, stop):
     """The observer's record of a run that finished (a stopped run's is left unwritten)"""
     if observer is not None and not stop.requested:
         observer.save(results_dir()+"sanction_observations_"+file_string+".npz")
 
 
-def build_and_run(config, scenario, m, stop):
-    """Build one agent type's model through the registry and run it (run.py's create_and_run_model)"""
+def build_and_run(config, scenario, m, stop, condition=None):
+    """Build one agent type's model through the registry and run it (run.py's create_and_run_model); condition: the run's, as the step
+    log records it"""
     training = m["training"]
     agent_type = m["agent_type"]
     m = dict(m)
@@ -360,6 +376,7 @@ def build_and_run(config, scenario, m, stop):
     model_inst = scenario.build_model(m)
     model_inst.checkpoint_every = config.training_options.checkpoint_every
     observer = apply_test_options(config, model_inst)
+    attach_step_log(config, model_inst, m["file_string"], agent_type, condition)
     if m["start_episode"] > 1:
         model_inst.reseed_for_continuing()
         print(f"Continuing {agent_type}'s training from episode {m['start_episode']}")
@@ -424,7 +441,8 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
         #the checkpoint's own, or a given file or parts checked against it, as a harvest test's
         training_config = training_config_of(config, checkpoint_path)[0]
     flags = {"continue_run": config.training_options.continue_run}
-    enter_run_folder(config, naming.fruit_market_condition(settings, mix, naming.config_name(config)),
+    condition = naming.fruit_market_condition(settings, mix, naming.config_name(config))
+    enter_run_folder(config, condition,
                      {"scenario": "fruit_market", **settings, "society_mix": mix, "agent_type": agent_type,
                       "write_data": config.outputs.write_data, "max_episodes": max_episodes,
                       "checkpoint": None if training else checkpoint_path, "training_config": training_config.to_dict()}, flags, ask_continue)
@@ -460,6 +478,7 @@ def execute_fruit_market(config, checkpoint=None, ask_continue=None):
                                                "write_agent_report": config.test_options.agent_report if config.test_options else True})
             model_inst.checkpoint_every = config.training_options.checkpoint_every
             observer = apply_test_options(config, model_inst)
+            attach_step_log(config, model_inst, file_string, this_type, condition)
             if start_episode > 1:
                 model_inst.reseed_for_continuing()
                 print(f"Continuing {this_type}'s training from episode {start_episode}")
@@ -568,5 +587,6 @@ def execute(config, checkpoint=None, ask_continue=None, ask_days=None):
 
     def run():
         for this_type in types:
-            build_and_run(config, scenario, {**common, "agent_type": this_type, "start_episode": start_episodes.get(this_type, 1)}, stop)
+            build_and_run(config, scenario, {**common, "agent_type": this_type, "start_episode": start_episodes.get(this_type, 1)}, stop,
+                          condition)
     run_recorded(config, run, stop)

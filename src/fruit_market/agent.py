@@ -55,6 +55,8 @@ class FruitMarketAgent(LearningAgent):
         Choose this step's action from the observation before the step; antecedent_values are the norm features of the state before it
         """
         self.current_observation = observation
+        #read once, before the step: the ethics module's "before" (given back at settle) and the step log's well-being
+        self._read_society_well_being()
         self.current_antecedent = None
         if self.track_norms and self.norms_module_type == "rule_based":
             self.current_antecedent = self.norms_module.get_antecedent(antecedent_values)
@@ -69,6 +71,8 @@ class FruitMarketAgent(LearningAgent):
         self.current_env_reward = env_reward
         self.current_sanction = sanction
         self.current_label = label
+        #the label is known only once the substrate has stepped; the row describes the state before the step
+        self._log_step(self.current_observation, label)
         #the training config's environment_reward_weight weights the substrate's reward, not the sanction (0 trains a sanction-only
         #society); current_env_reward stays the substrate's own
         weight = self.model.training_config.environment_reward_weight
@@ -82,7 +86,8 @@ class FruitMarketAgent(LearningAgent):
 
     def ethics_sanction(self, before, after):
         """
-        The sanction for this step from society's well-being before and after it (see sanction.sanction_vectors)
+        The sanction for this step from society's well-being before and after it (see sanction.sanction_vectors): before is the vector the
+        agent read as it chose (current_well_being), after its attributed or joint pair
         """
         self.ethics_module.update_ethics_state(before)
         return float(sum(self.ethics_module.get_sanction(after)))

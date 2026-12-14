@@ -446,6 +446,9 @@ described.add_argument("--random-actions", choices=["uniform", "by_type"], defau
 described.add_argument("--observe-sanctions", choices=["y", "n"], default=None,
                        help="Test: record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)")
 described.add_argument("--agent-report", choices=["y", "n"], default=None, help="Fruit Market test: write the agent report (default y)")
+#the norms analysis's pilot (docs/norms_analysis.md, Step 1)
+described.add_argument("--log-steps", choices=["y", "n"], default=None,
+                       help="Test: write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)")
 #each prompt's answer (see PROMPT_FLAGS); a prompt whose flag isn't given is asked
 answers = parser.add_argument_group("answers", "Each answers a prompt, which is then not asked")
 answers.add_argument("--scenario")
@@ -518,7 +521,11 @@ if args.option == "experiments":
     if final_runs.is_final_experiment(args.experiment_file):
         #the final experiments: frozen, then run, checked and verified (src/final_runs.py)
         raise SystemExit(final_runs.main(args.experiment_file, args))
-    final_only = [flag for flag, on in [("--freeze", args.freeze), ("--refreeze", args.refreeze), ("--relocate", args.relocate),
+    from src import norms_test
+    if norms_test.is_norms_test(args.experiment_file):
+        #testing a frozen final experiment's networks again: the norms analysis's pilot and final runs (src/norms_test.py)
+        raise SystemExit(norms_test.main(args.experiment_file, args))
+    final_only =[flag for flag, on in [("--freeze", args.freeze), ("--refreeze", args.refreeze), ("--relocate", args.relocate),
                                         ("--amend-tests", args.amend_tests), ("--preflight", args.preflight),
                                         ("--verify", args.verify),
                                         ("--job-scripts", args.job_scripts), ("--only", args.only), ("--retry-failed", args.retry_failed)] if on]
@@ -584,7 +591,7 @@ def described_run(mode):
 #the prompts
 if args.option in ("test", "train") and (args.config or args.yes or args.preset or args.dry_run or args.learning or args.rewards
                                          or args.sanction is not None or args.purpose or args.test_epsilon is not None
-                                         or args.random_actions or args.observe_sanctions or args.agent_report):
+                                         or args.random_actions or args.observe_sanctions or args.agent_report or args.log_steps):
     described_run(args.option)
     raise SystemExit(0)
 

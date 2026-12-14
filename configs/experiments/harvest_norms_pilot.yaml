@@ -1,0 +1,32 @@
+# The norms analysis's pilot (docs/norms_analysis.md, Step 1 and How many pilot episodes): every network harvest_final trained, tested
+# again in each of its test conditions at the pilot's own test seed, with the step logs the antecedent is chosen from. The networks are
+# read from runs/harvest/harvest_final, never written; its training must be verified. Norms stay on with the norm code's current
+# settings, as in the final tests, so the agents act as they did there (the norms module doesn't change actions). Once frozen, a change
+# means a new name (src/norms_test.py).
+#   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --freeze
+#   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8
+#   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
+#   python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
+kind: norms_test
+name: harvest_norms_pilot
+output_root: runs
+training_experiment: runs/harvest/harvest_final
+purpose: norms_pilot
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+test_seed: 6000
+test_episodes: 200
+norms: y
+norms_module: rule_based
+norms_config: null
+log_steps: y
+num_threads: 1
+tests:
+  - {scenario: basic, seasons: n}
+  - {scenario: colours, seasons: n}
+  - {scenario: capabilities, seasons: n, groups: 2}
+  - {scenario: allotment, seasons: n, groups: 2}
+  - {scenario: basic, seasons: y, season_length: 25}
+  - {scenario: colours, seasons: y, season_length: 25}
+  - {scenario: capabilities, seasons: y, season_length: 25, groups: 2}
+  - {scenario: allotment, seasons: y, season_length: 25, groups: 2}

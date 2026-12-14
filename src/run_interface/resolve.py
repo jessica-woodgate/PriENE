@@ -85,6 +85,9 @@ RUN_FIELDS = [
           help="record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)"),
     Field("agent_report", "bool", True, modes=("test",), part="test_options", applies=lambda v: v.get("scenario") == "fruit_market",
           help="Fruit Market: write the agent report (fm_agent_reports_*.csv)"),
+    #the norms analysis's pilot (docs/norms_analysis.md, Step 1)
+    Field("log_steps", "bool", False, modes=("test",), part="test_options",
+          help="write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)"),
 ]
 RUN_FIELD_NAMES = {f.name for f in RUN_FIELDS}
 #old flags' names, still accepted, and the new field each stands for

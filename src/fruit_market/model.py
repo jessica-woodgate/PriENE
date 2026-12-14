@@ -12,7 +12,7 @@ from .agent import FruitMarketAgent
 from .features import (observation, observation_size, compatible, within_radius, hungry_players_nearby, FEATURE_INDEX,
                        OBSERVATION_MODES, nearest, ripe_trees, MAX_DISTANCE)
 from .well_being import well_being, WELL_BEING_MODES
-from .sanction import sanction_vectors, step_vectors, attributed_pair, SANCTION_MODES
+from .sanction import step_vectors, before_vector, attributed_pair, SANCTION_MODES
 from .labels import norm_label, move_effect_flags, COOPERATIVE_NORM_LABELS, AGGRESSIVE_NORM_LABELS
 from os.path import exists
 
@@ -140,6 +140,22 @@ class FruitMarketModel(SocietyModel):
             values = values[:observer.unique_id] + values[observer.unique_id + 1:]
         return np.array(values, dtype=float)
 
+    def ethics_well_being(self, agent):
+        """
+        The vector every player's ethics module compares as "before" this step (SocietyModel.ethics_well_being), the same for every player:
+        the sanction mode's before-vector (sanction.step_vectors), worked out once at the start of the step (step). attributed: every
+        player advanced one step with nobody acting; joint: the actual state before the step
+        """
+        return self._ethics_before
+
+    def ethics_index(self, agent):
+        """agent's entry in ethics_well_being(agent): every player, in index order"""
+        return agent.unique_id
+
+    def agent_alive(self):
+        #nobody dies in Fruit Market
+        return [True] * self.num_agents
+
     def norm_antecedent_values(self, agent, state):
         p = state.players[agent.unique_id]
         found = nearest(p.position, ripe_trees(state.trees, p.own_fruit))
@@ -183,6 +199,8 @@ class FruitMarketModel(SocietyModel):
     def step(self):
         before, before_eaten = self.state, list(self.last_eaten)
         agents = self.schedule.agents
+        #the step's "before" well-being (ethics_well_being), read by every agent as it chooses and given to its sanction as it settles
+        self._ethics_before = before_vector(self.sanction_mode, self.well_being_mode, self._records(before, before_eaten))
         actions = [agent.choose(self.observe(agent), self.norm_antecedent_values(agent, before)) for agent in agents]
         after = self.backend.step(actions)
         after_eaten = list(before_eaten)
@@ -197,12 +215,18 @@ class FruitMarketModel(SocietyModel):
             harvested[i] = self._harvested(before, after, i, eaten[i])
         before_records, after_records = self._records(before, before_eaten), self._records(after, after_eaten)
         self.state, self.last_eaten = after, after_eaten
+        #the after vector every player's pair is built from (sanction.step_vectors; the same values sanction_vectors gives each player)
+        after_vector = None
         for agent, action in zip(agents, actions):
             i = agent.unique_id
             sanction = None
             if agent.agent_type != "baseline":
-                vectors = sanction_vectors(self.sanction_mode, self.well_being_mode, before_records, after_records, i, after.trade_partner(i))
-                sanction = agent.ethics_sanction(*vectors)
+                if after_vector is None:
+                    after_vector = step_vectors(self.sanction_mode, self.well_being_mode, before_records, after_records)[1]
+                #"before" is the vector the agent read as it chose (ethics_well_being), so its sanction and its step log share it
+                before_vec = agent.current_well_being.vector
+                pair_after = after_vector if self.sanction_mode == "joint" else attributed_pair(before_vec, after_vector, i, after.trade_partner(i))
+                sanction = agent.ethics_sanction(before_vec, pair_after)
             label = norm_label(action, before, after, i, harvested[i])
             agent.settle(float(after.rewards[i]), sanction, self.observe(agent), label)
             self._record_step(agent, action, before, after, eaten[i], harvested[i])
@@ -254,6 +278,7 @@ class FruitMarketModel(SocietyModel):
                 for kind in ("hold", "shove", "pull"):
                     self.sanction_observer.harmful(i, kind + "_attempts", totals[kind + "s"])
             self.sanction_observer.end_episode(self.episode)
+        self._finish_step_log(collect_data)
         if self.track_norms and collect_data:
             if self.norms_module_type == "rule_based":
                 self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")

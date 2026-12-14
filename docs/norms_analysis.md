@@ -997,13 +997,14 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **Seeds and running (before the pilot)**
 
 - [x] Register the pilot test seed: `norms_pilot: [6000]` in `configs/seeds.yaml`, sharing the final training seeds; `--purpose norms_pilot` accepted (`src/run_interface/resolve.py`)
-- [ ] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)), and norms configs in `configs/norms/`
-- [ ] Shared well-being reading in `LearningAgent`, through the model interface `ethics_well_being(agent)` and `ethics_index(agent)` ([Well-being scale](#well-being-scale)); the ethics module's sanctions are unchanged (reference outputs identical)
-- [ ] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: written by `LearningAgent` from the same per-step reading, at Harvest's `HarvestAgent.perform_transition` (`agent.py:139`) and Fruit Market's `FruitMarketAgent.settle`, when the label is known; buffered per episode
+- [x] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)) (Phase 1: without job scripts; `norms_config` only null until the norms configs in `configs/norms/` come with the new norm code)
+- [ ] Norms configs in `configs/norms/`
+- [x] Shared well-being reading in `LearningAgent`, through the model interface `ethics_well_being(agent)` and `ethics_index(agent)` ([Well-being scale](#well-being-scale)); the ethics module's sanctions are unchanged (reference outputs identical)
+- [x] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: written by `LearningAgent` from the same per-step reading, at Harvest's `HarvestAgent.perform_transition` (`agent.py:139`) and Fruit Market's `FruitMarketAgent.settle`, when the label is known; buffered per episode (Phase 1: through `TestOptions`, not `OutputConfig`; see its notes)
 
 **Choosing the antecedent (pilot phase, before the final test runs)**
 
-- [ ] Write a schema for each environment (Harvest, Fruit Market), including special values ([Step 1A](#a-describe-each-environments-observation-once))
+- [x] Write a schema for each environment (Harvest, Fruit Market), including special values ([Step 1A](#a-describe-each-environments-observation-once))
 - [ ] Run the pilot: every trained network, every test condition, pilot test seed, Harvest 200 episodes, Fruit Market sized by agent-steps, logging on
 - [ ] Run the four pilot-size checks (Step 1, How many pilot episodes); measure behaviour base sizes
 - [ ] Check the well-being scale on the logs (Further considerations); fit tertile boundaries; run the selection script (integer codes, checked against the string version); record the chosen features, boundaries and fidelity tables, with `provenance.json`
@@ -1059,8 +1060,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **Tests**
 
-- [ ] Antecedent: permuting other agents gives the same string
-- [ ] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs
+- [x] Antecedent: permuting other agents gives the same string (Phase 1: the labels of every candidate, `tests/test_antecedent_selection.py`)
+- [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`)
 - [ ] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
 - [ ] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
@@ -1346,3 +1347,158 @@ Each phase adds a section here: what it built, file formats, function and config
 
   A section on Fruit Market's rules was added.
 - **Failing test fixed.** `tests/sanction_calibration/test_pipeline.py::test_the_harvest_spec_loads` failed because `configs/training/harvest_learning.yaml` was renamed to `harvest_isambard.yaml` (commit `b7a620c8`). `configs/training/harvest_calibration.yaml` now composes `harvest_isambard.yaml`. The comment in `configs/calibration/harvest.yaml` and the examples in `docs/learning_sweep.md`, `docs/isambard3.md` and `docs/sanction_calibration_plan.md` were updated to match. The composed config is unchanged, so the calibration's runs are unaffected.
+
+### Phase 1: pilot logging and antecedent selection (14 December 2026)
+
+Covers Step 1 A–E, How many pilot episodes, and the Well-being scale check. Training, the DQN, its observation and the reward are unchanged. The Bayesian norms module and `NormsModule` are unchanged. The reference output hashes still pass, and a run without `--log-steps` writes byte-identical reports.
+
+**What was built**
+
+- **Shared well-being reading.**
+  - The models' interface (`src/society_model.py`) gains:
+    - `ethics_well_being(agent)`: the vector an ethics agent reads;
+    - `ethics_index(agent)`: its own position in that vector;
+    - `agent_alive()`: one flag per agent id.
+  - `LearningAgent._read_society_well_being()` stores a `SocietyWellBeing` (`vector`, `own_index`, `num_agents`; properties `own`, `others`, `dead_others`) in `current_well_being`.
+  - Harvest reads it in `perform_transition` before acting. The ethics sanction uses that same vector, as before.
+  - Fruit Market reads it in `choose()`. The model computes the before-vector (`sanction.before_vector`) before the agents choose. The sanction is computed from the vector the agent chose by. The values are the same as before: the Fruit Market tests are unchanged and pass.
+- **Step logs** (`src/step_log.py`).
+  - Switched on by `run.py test ... --log-steps y`. This is `TestOptions.log_steps` (`src/run_interface/config.py`, `resolve.py`), recorded in `run.json`'s test options, and refused in training.
+  - Attached by `execute.attach_step_log` (Harvest in `build_and_run`, Fruit Market in `run`).
+  - Written by `LearningAgent._log_step`:
+    - Harvest: in `perform_transition`, before acting, with the label from `HarvestAgent._step_log_label`;
+    - Fruit Market: in `settle`, with `current_label`.
+  - Rows are buffered per episode. `finish_episode` writes them, or drops an unfinished episode's rows.
+  - Registered in `run_manifest.FILE_TYPES` as `step_log`.
+- **Schemas** (Step 1A). `src/harvest/antecedent_schema.py` and `src/fruit_market/antecedent_schema.py` give `schema(num_agents, observation_size)`: the observation's features by kind, special values, whether agents can die, and where the observation carries well-being (for the scale check).
+- **Antecedent** (`src/antecedent.py`, environment-independent).
+  - Candidates built from a schema.
+  - Labels for a whole log (`labels`, vectorised) or one step (`Antecedent.labels`, `Antecedent.string`).
+  - Tertile fitting (`fit_boundaries`).
+  - The artefact: `write`, `check`, `Antecedent.load`.
+- **Selection** (`src/data_analysis/antecedent_selection.py`). Reads the logs in two passes:
+  1. histograms per episode block, so boundaries can be refitted for any first-k episodes or either half;
+  2. one `uint8` code per candidate and step.
+
+  Fidelity uses integer mixed-radix keys and one count table per society × condition, seed and action. Each held-out seed's table is the total minus its own counts. `fidelity_reference` is the plan's string version, and the tests check the two agree.
+- **`norms_test` experiment kind** (`src/norms_test.py`), dispatched from `run.py experiments` by `kind: norms_test`.
+  - Reuses `final_runs`' folders, freezing, launcher, run ids and checksums.
+  - At freezing, it records:
+    - the training experiment's manifest hash, training config hash and trained commits;
+    - the 320 runs.
+  - At launch, it checks:
+    - its own frozen state;
+    - that the training experiment is unchanged;
+    - every checkpoint against `checkpoint_checksums`.
+  - It refuses:
+    - a test seed not the purpose's own;
+    - an unverified training experiment;
+    - societies, seeds or conditions the training experiment lacks.
+- **Pilot config**: `configs/experiments/harvest_norms_pilot.yaml`.
+  - Every `harvest_final` network (8 societies × seeds 1–5) in all 8 test conditions.
+  - Purpose `norms_pilot`, test seed 6000, 200 episodes.
+  - Norms on, rule-based, with the current antecedent, as in `harvest_final`'s tests. The norms module never changes actions.
+  - Step logs on.
+
+**Step log format** (`reports/step_log_<file string>.csv.gz`, gzip CSV)
+
+- **The file.**
+  - One row per living agent per step.
+  - The header is the first gzip member, then one member per episode. Each member's header carries no time or name, so the same rows give the same bytes.
+  - A log that already exists is never overwritten (`FileExistsException`).
+- **Columns:**
+  - `society`, `condition` (the run's file string), `training_seed`, `episode`, `step` (the model's day), `agent_id`;
+  - `norm_label`:
+    - Harvest: `move`, `eat`, `throw` or `throw at dead agent`, the plan's final labels; a target that died earlier the same step counts as dead;
+    - Fruit Market: `labels.norm_label`;
+  - `own_index`, `num_living` (the ethics vector's length), `own_well_being`;
+  - `obs_0` … `obs_<n−1>`: the observation the agent chose from;
+  - `well_being_0` … `well_being_<N−1>`: the ethics vector, empty past `num_living`;
+  - `alive_0` … `alive_<N−1>`: 1 or 0, by agent id.
+
+**Antecedent artefact** (`antecedent.json`; full format in `src/antecedent.py`'s docstring)
+
+- **Top level:**
+  - `format: priene_antecedent`, `version: 1`;
+  - `environment`, `num_agents`, `observation_size`;
+  - `well_being_boundaries`;
+  - `features`: the chosen specs, in order;
+  - `fitted`: episodes, weighting, rule;
+  - `selection`: fidelity, the stopping rule, the pilot folder.
+- **Each spec:**
+  - `name`, `kind` (`scalar`, `one_hot`, `sign`, `own_well_being`, `summary`), `display`, `source`;
+  - `boundaries` and `labels` (rule: value < boundary);
+  - `special`: the special values' labels, checked first;
+  - `reduce` and `empty_label` for summaries; `sign_labels` for signs;
+  - `vocabulary`: every label, sorted.
+- **Its string.** `"IF,"` then the labels joined by commas, as `NormsModule.get_antecedent` writes it today.
+- **Loading.** `Antecedent.load(path)` checks the format. `.string(observation, current_well_being)` gives the antecedent of one step. Nothing about the chosen features is in the code. The norm code of a later phase reads them from here.
+
+**Selection rules as built**
+
+- **Candidates.**
+  - Harvest: `health`, `berries`, `distance_to_berry` (0 is special), `own_well_being`, `min_`/`mean_`/`max_other_well_being`, `others_low_well_being` (`count_low`), `dead_others`.
+  - Fruit Market: its 29 schema features (Step 1A), with each target split into distance, forward and right; no `dead_others`.
+- **Boundaries.** Weighted tertiles: each society × condition has total weight 1. Low takes every value at or below the 1/3 quantile; the boundary is the next value above it. A feature with 3 or fewer values keeps each value as a label, and two tertiles on one value merge. Own and others' well-being share one set of boundaries.
+- **Prediction table.**
+  - A row predicts its most common action.
+  - Ties go to the action most common over the training steps, then the first alphabetically.
+  - An antecedent unseen in training falls back to that same action.
+  - Fidelity is balanced accuracy per held-out seed, averaged over seeds and then over society × condition pairs with equal weight.
+- **Greedy forward selection.** Ties between candidates go to the first by name. Stops when the best gain is under 1 percentage point (`--min-gain 0.01`) or at 6 features (`--max-features`).
+- **Pilot-size checks** (`pilot_checks.csv`):
+  1. the chosen features are the same refitted on the first 50, 100 and 200 episodes (`--stability-episodes`);
+  2. the two halves (episodes 1–100, 101–200) choose the same features;
+  3. under 5% of held-out steps fall back, in every society × condition;
+  4. every action has at least 30 steps in every society × condition × training seed where it appears.
+- **Behaviour base sizes.** Distinct antecedent × action pairs per agent-episode, against the cap of 100.
+- **Well-being scale** (`well_being_scale.csv`). Compares the observation's well-being with the ethics vector's for the same agents at the same step. Verdicts: `equal`, `constant factor`, `not a constant factor`, or `living others don't match`. Fruit Market's observation clips at ±1, so clipped pairs are counted and left out of the factor.
+
+**Outputs** (`<experiment>/analysis/antecedent_selection/`; a folder that exists is refused)
+
+- `antecedent.json`;
+- `selection.csv` (the chosen features, with gains) and `selection_trials.csv` (every candidate tried in every round);
+- `fidelity.csv` and `fidelity_by_action.csv`, per society × condition and overall;
+- `boundaries.csv`, `distinct_antecedents.csv`;
+- `pilot_checks.csv`, `stability.csv`, `steps_per_action.csv`;
+- `behaviour_base_sizes.csv`, `well_being_scale.csv`;
+- `summary.md`, `provenance.json`.
+
+**Commands**
+
+```bash
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --freeze        # once, at a clean commit
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --list          # the 320 commands
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
+```
+
+**Smoke runs.**
+- One pilot command (maximin, seed 2, colours with seasons, 2 episodes) against the real `harvest_final` checkpoint wrote a step log, its reports and a complete status.
+- A selection over 6 short logged runs took about a second.
+- There, the well-being scale check gave `equal` for Harvest, as expected: its observation carries the same health-based well-being.
+
+**Tests.**
+- `tests/test_step_log.py`: the writer, determinism, refusal to overwrite, Harvest's labels and reading, Fruit Market's log, the option, and a logged run against a plain one.
+- `tests/test_antecedent_selection.py`:
+  - labels unchanged when other agents are permuted;
+  - the worked example (55.7%), directly and through leave-one-seed-out;
+  - leave-one-seed-out leaving the held-out seed out;
+  - tie-breaks, and the table's independence of step order;
+  - integer fidelity against the strings;
+  - the fitting rules;
+  - the whole selection choosing the one feature the action depends on.
+- `tests/test_norms_test.py`: the plan, refusals, freezing, checksums.
+- `tests/sanction_calibration/test_run_options.py`: the recorded test options now include `log_steps: false`.
+
+**Differences from the plan and the phase brief, and why**
+
+- **Logging option in `TestOptions`, not `OutputConfig`.** `TestOptions` already holds the test-only options and leaves the `RunConfig` and `run.json` of every other run unchanged. `OutputConfig` would have added a field to every run's record.
+- **gzip CSV, not Parquet.** The brief said Parquet if available; the plan says compressed CSV. The plan was followed. The logs need no extra package, are read in chunks, and are byte-deterministic.
+- **The whole ethics vector is logged, not only own well-being.** The plan's summaries and the dead-others count need it.
+- **Logged label.** The brief asks for the label after `consequent_rules`; the plan wants fidelity scored on the final labels. The log has the final Harvest labels from `HarvestAgent._step_log_label`. `NormsModule` and `_norm_action_label` are unchanged until the norm-code phase.
+- **`norms_test` is a sibling module, without job scripts.** Runs go through `--max-workers` on one machine. `--job-scripts` is refused for this kind.
+- **`norms_config` only null.** The norms configs come with the new norm code. Commands carry no `--norms-config` yet.
+- **Check 4 counts only actions the society × condition takes.** An action is counted for every training seed (0 where a seed never took it), but only if some seed of that society × condition took it. An action no network takes there does not fail the check.
+- **Fruit Market's sanction reads the before-vector the agent chose by.** It is the same vector as before, computed from the same state, so the values are unchanged. The log's observation and its `well_being_*` both come from the state before the step. In the attributed sanction mode, though, the vector is that state advanced one step with nobody acting (`sanction.before_vector`), so it can differ from the observation's well-being features. The well-being scale check will show how much once Fruit Market's pilot runs.

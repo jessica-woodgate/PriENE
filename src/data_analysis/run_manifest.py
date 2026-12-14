@@ -29,7 +29,9 @@ FILE_TYPES = [("model_episode_reports_", "model_episode_report"), ("fm_model_epi
               ("q_model_variables.keras", "q_network"), ("target_model_variables.keras", "target_network"),
               ("optimiser.npz", "optimiser_state"), ("replay_buffer.npz", "replay_buffer"), ("training_state.json", "training_state"),
               ("progress.json", "checkpoint_progress"), ("settings.json", "checkpoint_settings"), ("agent_types.json", "agent_types"),
-              ("run.json", "run_record"), ("status.json", "run_status"), ("run.log", "run_log"), ("convergence_", "convergence")]
+              ("run.json", "run_record"), ("status.json", "run_status"), ("run.log", "run_log"), ("convergence_", "convergence"),
+              #a test run's step log (run.py --log-steps, src/step_log.py), which the norms antecedent is chosen from
+              ("step_log_", "step_log")]
 
 
 def file_type(name):

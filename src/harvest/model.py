@@ -170,6 +170,7 @@ class HarvestModel(SocietyModel):
         #finish_episode(collect_data=False) ends a run on an episode that never ran, which the observer doesn't count
         if self.sanction_observer is not None and collect_data:
             self.sanction_observer.end_episode(self.episode)
+        self._finish_step_log(collect_data)
         if self.track_norms and collect_data:
             # record norms before agents' finish_episode(), so any end-of-episode norm update (e.g. decay) is excluded
             if self.norms_module_type == "rule_based":
@@ -234,6 +235,21 @@ class HarvestModel(SocietyModel):
                 #a dead agent is seen with no days left to live, except by norms and ethics, which leave it out
                 society_well_being.append(0)
         return np.array(society_well_being, dtype=float)
+
+    def ethics_well_being(self, agent):
+        """
+        The vector agent's ethics module compares as "before" (SocietyModel.ethics_well_being): every living agent's days left to live, in
+        id order, read at the start of agent's turn (agents that already acted this step show their values after acting)
+        """
+        return self.get_society_well_being(agent, False, True)
+
+    def ethics_index(self, agent):
+        """agent's entry in ethics_well_being(agent): the living agents with a lower id come before it"""
+        return sum(1 for a in self._agents_by_id if not a.done and a.unique_id < agent.unique_id)
+
+    def agent_alive(self):
+        """Whether each agent is alive, by id: dead earlier this step (done) or on an earlier day (off the grid) is dead (is_dead)"""
+        return [not a.is_dead() for a in self._agents_by_id]
 
     def observe(self, agent):
         """

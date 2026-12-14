@@ -1,8 +1,36 @@
+from dataclasses import dataclass
+import numpy as np
 from mesa import Agent
 from .modules.norms_module import NormsModule
 
 # norm bases an agent can track its behaviour with (see _build_norms_module); the first is the default
 NORMS_MODULE_TYPES = ["rule_based", "bayesian"]
+
+
+@dataclass(frozen=True)
+class SocietyWellBeing:
+    """
+    One step's society well-being as an agent's ethics module compares it, as "before" (SocietyModel.ethics_well_being): read once per
+    step, so the ethics module, the norms' antecedent and the step log all see the same values. Living and dead others follow from the
+    vector, which leaves the dead out, so no environment has to say which of its agents are alive
+    """
+    vector: np.ndarray        # one entry per living agent, own included, in the environment's fixed order
+    own_index: int
+    num_agents: int
+
+    @property
+    def own(self):
+        return float(self.vector[self.own_index])
+
+    @property
+    def others(self):
+        #living others, in the vector's order
+        return np.delete(self.vector, self.own_index)
+
+    @property
+    def dead_others(self):
+        #0 where nobody dies
+        return self.num_agents - len(self.vector)
 
 class LearningAgent(Agent):
     """
@@ -21,6 +49,26 @@ class LearningAgent(Agent):
         #a training run saves its checkpoint when its model says one is due (SocietyModel._decide_checkpoint)
         if self.training and getattr(self.model, "saving_checkpoint", True):
             self.decision_module.save_models(self.model.episode)
+
+    def _read_society_well_being(self):
+        """
+        This step's society well-being, read once before acting: the vector this agent's ethics module compares as "before", and this
+        agent's entry in it. Read for baseline agents too, which have no ethics module, so every society's norms and step log describe the
+        same quantity (reading it draws no random numbers). Kept for the step as current_well_being
+        """
+        self.current_well_being = SocietyWellBeing(np.asarray(self.model.ethics_well_being(self), dtype=float), self.model.ethics_index(self),
+                                                   self.model.get_num_agents())
+        return self.current_well_being
+
+    def _log_step(self, observation, label):
+        """
+        One row of the model's step log (src/step_log.py; run.py's --log-steps), if it has one: this agent's observation before acting,
+        this step's well-being reading (current_well_being) and its action's norm label. Called once per living agent per step, when the
+        label is known
+        """
+        if self.model.step_log is not None:
+            self.model.step_log.record(self.model.episode, self.model.get_day(), self.unique_id, observation, self.current_well_being,
+                                       self.model.agent_alive(), label)
 
     def _ethics_sanction(self):
         society_well_being = self.model.get_society_well_being(self, False, True)

@@ -24,8 +24,36 @@ class SocietyModel(Model):
     previous_learned_norms and societal_norm_emergence_threshold.
     """
 
+    #a test run's per-step log (src/step_log.py), attached by run.py's --log-steps; None: off
+    step_log = None
+
     def get_num_agents(self):
         return self.num_agents
+
+    def ethics_well_being(self, agent):
+        """
+        The society's well-being as agent's ethics module compares it this step, as "before": one entry per living agent, agent's own
+        included, in the environment's fixed order. Read-only (no random draws), so reading it for any agent, baseline included, changes
+        nothing a run does. LearningAgent reads it once per step and hands the same vector to the ethics module, the norms' antecedent
+        and the step log (docs/norms_analysis.md, Well-being scale)
+        """
+        raise NotImplementedError
+
+    def ethics_index(self, agent):
+        """agent's position in ethics_well_being(agent)"""
+        raise NotImplementedError
+
+    def agent_alive(self):
+        """Whether each agent is alive, by agent id (0 to num_agents - 1): the step log's alive_<id> columns"""
+        raise NotImplementedError
+
+    def _finish_step_log(self, collect_data):
+        """The step log's episode is written when the episode ends; finish_episode(collect_data=False) ends a run on an episode that never ran"""
+        if self.step_log is not None:
+            if collect_data:
+                self.step_log.flush()
+            else:
+                self.step_log.discard()
 
     def _set_seed(self, seed):
         """

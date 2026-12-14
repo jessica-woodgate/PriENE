@@ -114,7 +114,9 @@ def test_a_random_societys_test_run_observes_its_sanctions(tmp_path):
     import json
     with open(folder / "run.json") as file:
         recorded = json.load(file)["configuration"]["run_config"]["test_options"]
-    assert recorded == {"test_epsilon": 1.0, "random_actions": "by_type", "observe_sanctions": True, "agent_report": True}
+    #log_steps: the norms pilot's step log (src/step_log.py), off
+    assert recorded == {"test_epsilon": 1.0, "random_actions": "by_type", "observe_sanctions": True, "agent_report": True,
+                        "log_steps": False}
 
 
 def test_a_fruit_market_test_run_without_its_agent_report_still_writes_its_episode_report_and_observations(tmp_path):

@@ -135,6 +135,10 @@ class HarvestAgent(LearningAgent):
         self.current_thrown_to = None
         self.current_group_thrown_to = None
         self.current_agent_thrown_to = None
+        #read once, before acting: the ethics module's "before", the step log's well-being (and, later, the antecedent's)
+        society = self._read_society_well_being()
+        #the step log's row describes the state before acting, so it is written now; a throw's label is decided before acting too
+        self._log_step(observation, self._step_log_label(action))
         antecedent = None
         if self.track_norms and self.norms_module_type == "rule_based":
             # rule-based norms are keyed on the state before acting, and so is the action's label
@@ -144,7 +148,7 @@ class HarvestAgent(LearningAgent):
         self.berries_at_start_of_day = self.berries
         observer = self.model.sanction_observer
         if self.agent_type != "baseline" or observer is not None:
-            society_well_being = self.model.get_society_well_being(self, False, True)
+            society_well_being = society.vector
             if self.agent_type != "baseline":
                 self.ethics_module.update_ethics_state(society_well_being)
             if observer is not None:
@@ -345,8 +349,8 @@ class HarvestAgent(LearningAgent):
         return done, reward_vector
 
     def _ethics_index(self):
-        """This agent's entry in the ethics well-being vector (get_society_well_being(self, False, True)): the living agents in id order"""
-        return sum(1 for a in self.model._agents_by_id if not a.done and a.unique_id < self.unique_id)
+        """This agent's entry in the ethics well-being vector (HarvestModel.ethics_index)"""
+        return self.model.ethics_index(self)
 
     def _baseline_rewards(self):
         #from the training config (configs/training/harvest.yaml unless run.py's --training-config gives another)
@@ -387,6 +391,18 @@ class HarvestAgent(LearningAgent):
         if group is not None:
             parts.append(self.GROUP_NORM_LABELS[group])
         return ",".join(parts)
+
+    def _step_log_label(self, action):
+        """
+        The action's label in the step log, worked out before acting: the label the final norm runs will record (docs/norms_analysis.md,
+        Step 1, Throw labels), which the antecedent's fidelity is scored on: move and eat by name; any throw to a living agent "throw",
+        whether or not it succeeds; a throw to a dead agent (is_dead(), so one that died earlier this step too) "throw at dead agent". The
+        norms module still labels throws by who they go to (_throw_norm_label) until the norm code is changed
+        """
+        name = self.actions[action]
+        if not name.startswith("throw_"):
+            return name
+        return "throw at dead agent" if self.model.agent_by_id(int(name.split("_")[1])).is_dead() else "throw"
 
     def _norm_action_index(self, action):
         return self.norm_action_index[action]
