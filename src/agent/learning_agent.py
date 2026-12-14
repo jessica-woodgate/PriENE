@@ -2,7 +2,6 @@ from dataclasses import dataclass
 import numpy as np
 from mesa import Agent
 from .modules.norms_module import NormsModule
-from ..norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
 
 # norm bases an agent can track its behaviour with (see _build_norms_module); the first is the default
 NORMS_MODULE_TYPES = ["rule_based", "bayesian"]
@@ -85,7 +84,7 @@ class LearningAgent(Agent):
             return self._build_bayesian_norms_module(self.model.get_num_agents())
         #the model rejects any other type before agents are built. The run's norms config (SocietyModel.norms_config) decides the
         #antecedent: an artefact is checked against this run's agents and observation, so a mismatched one is refused here
-        config = self.model.norms_config or DEFAULT_NORMS_CONFIG
+        config = self.model.norms_settings()
         antecedent = None if config.legacy_antecedent else config.load_antecedent(self.model.get_num_agents(), self.n_features)
         return NormsModule(self.unique_id, self._antecedent_features(), self._consequent_rules(), config, antecedent)
 

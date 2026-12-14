@@ -15,6 +15,10 @@ import numpy as np
 #whenever they change, so every comparison (throwing, dying, the norms' thresholds) sees the value it should
 DECIMALS = 10
 
+#rule-based norm labels (consequents) that are cooperative (docs/norms_analysis.md, Step 1, Throw labels): a throw to a living agent,
+#whichever label it has; a throw at a dead agent never helps anyone, so it is not
+COOPERATIVE_NORM_LABELS = frozenset({"throw", "throw to neediest", "throw to other"})
+
 class HarvestAgent(LearningAgent):
     """
     HarvestAgent observes, chooses an action via its DQNDecisionModule, performs
@@ -64,7 +68,7 @@ class HarvestAgent(LearningAgent):
         #that agent compared with this one by days left to live, before the berry moved ("better_off_other", "worse_off_other" or
         #"equal_other"); "dead_other" for a throw tried to an agent that has died (which always fails); None otherwise
         self.current_agent_thrown_to = None
-        #this step's action as rule-based norms label it, worked out before acting (see _throw_norm_label)
+        #this step's action as rule-based norms label it, worked out before acting (see _rule_norm_label)
         self.current_norm_label = None
         self.total_episode_reward = 0
         self.training = training
@@ -145,7 +149,7 @@ class HarvestAgent(LearningAgent):
             antecedent = self._norm_antecedent(observation, lambda: [self.berries, self.health,
                                                                      self.model.get_society_well_being(self, True, False)]
                                                + list(self.model.extra_observation_features(self)))
-            self.current_norm_label = self._throw_norm_label(action)
+            self.current_norm_label = self._rule_norm_label(action)
         self.berries_at_start_of_day = self.berries
         observer = self.model.sanction_observer
         if self.agent_type != "baseline" or observer is not None:
@@ -364,46 +368,43 @@ class HarvestAgent(LearningAgent):
     # ── Norms ───────────────────────────────────────────────────
 
     def _norm_action_label(self, action):
-        #the label worked out before acting (see _throw_norm_label), so it describes the state the norm's antecedent does
+        #the label worked out before acting (see _rule_norm_label), so it describes the state the norm's antecedent does
         return self.current_norm_label
-
-    #how a norm about throwing names who the berry goes to
-    AGENT_NORM_LABELS = {"better_off_other": "better off agent", "worse_off_other": "worse off agent", "equal_other": "equally off agent"}
-    GROUP_NORM_LABELS = {"same_group": "same group", "better_off_other": "better off group", "worse_off_other": "worse off group",
-                         "equal_other": "equally off group"}
-
-    def _throw_norm_label(self, action):
-        """
-        The action's label for rule-based norms, worked out before acting: move and eat by name, and a throw by who it goes to,
-        compared with this agent as it is before the berry moves: the receiver ("worse off agent", "better off agent", "equally off
-        agent", or "dead agent"), then, in scenarios with groups, its group ("same group", or a "worse off", "better off" or "equally
-        off group"), e.g. "throw,worse off agent,same group". A tried throw is labelled by who it was meant for, whether or not it
-        succeeds, as norms are about what agents choose
-        """
-        name = self.actions[action]
-        if not name.startswith("throw_"):
-            return name
-        target = self.model.agent_by_id(int(name.split("_")[1]))
-        if target.is_dead():
-            parts = ["throw", "dead agent"]
-        else:
-            parts = ["throw", self.AGENT_NORM_LABELS[self._compare_well_off(target.get_days_left_to_live(), self.get_days_left_to_live())]]
-        group = self.model.group_thrown_to(self, target)
-        if group is not None:
-            parts.append(self.GROUP_NORM_LABELS[group])
-        return ",".join(parts)
 
     def _step_log_label(self, action):
         """
-        The action's label in the step log, worked out before acting: the label the final norm runs will record (docs/norms_analysis.md,
-        Step 1, Throw labels), which the antecedent's fidelity is scored on: move and eat by name; any throw to a living agent "throw",
-        whether or not it succeeds; a throw to a dead agent (is_dead(), so one that died earlier this step too) "throw at dead agent". The
-        norms module still labels throws by who they go to (_throw_norm_label) until the norm code is changed
+        The action's label in the step log, worked out before acting, which the antecedent's fidelity is scored on (docs/norms_analysis.md,
+        Step 1, Throw labels): move and eat by name; any throw to a living agent "throw", whether or not it succeeds, as norms are about
+        what agents choose; a throw to a dead agent (is_dead(), so one that died earlier this step too) "throw at dead agent". Who a
+        successful throw went to, compared with the thrower, stays in the agent report (agent_thrown_to, group_thrown_to)
         """
         name = self.actions[action]
         if not name.startswith("throw_"):
             return name
         return "throw at dead agent" if self.model.agent_by_id(int(name.split("_")[1])).is_dead() else "throw"
+
+    def _rule_norm_label(self, action):
+        """
+        The action's label for rule-based norms: the step log's label (move, eat, throw, throw at dead agent), or, with the norms config's
+        recipient_label, a throw to a living agent labelled by its recipient (_recipient_label)
+        """
+        label = self._step_log_label(action)
+        if label == "throw" and self.norms_module.config.recipient_label:
+            return self._recipient_label(int(self.actions[action].split("_")[1]))
+        return label
+
+    def _recipient_label(self, target_id):
+        """
+        "throw to neediest" if the recipient's well-being is in the same bucket as the lowest well-being among the living others, else
+        "throw to other" (docs/norms_analysis.md, Step 1, Recipient label). Read from this step's well-being reading (current_well_being),
+        the vector the antecedent describes, and bucketed with the antecedent's well-being boundaries. Buckets, not exact values: every
+        agent tied for neediest, and every agent in the neediest's bucket, is the neediest, as the antecedent cannot tell them apart; no
+        tie-break by id, which would bring back the dependence on agents' order the antecedent avoids
+        """
+        living = dict(zip(self.model.ethics_ids(self), self.current_well_being.vector, strict=True))
+        others = {agent_id: value for agent_id, value in living.items() if agent_id != self.unique_id}
+        bucket = self.norms_module.well_being_bucket
+        return "throw to neediest" if bucket(others[target_id]) == bucket(min(others.values())) else "throw to other"
 
     def _norm_action_index(self, action):
         return self.norm_action_index[action]
@@ -427,7 +428,7 @@ class HarvestAgent(LearningAgent):
         """
         Registers with NormsModule how to generalise this agent's raw action names (move/eat/
         throw_X) into a natural language postcondition string: a raw throw_X collapses to "throw"; everything else (move, eat,
-        and throws already named by who they go to, "throw,...", see _throw_norm_label) is used as-is.
+        and throws already labelled before acting, see _rule_norm_label) is used as-is.
         """
         return [{"prefix": "throw_", "label": "throw"}]
 

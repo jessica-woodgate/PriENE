@@ -40,6 +40,9 @@ def file_type(name):
             return kind
     if name.endswith("_emerged_norms.json"):
         return "emerged_norms"
+    if name.endswith("_norm_episodes.csv"):
+        #beside the emerged norms: one row per episode (SocietyModel._norm_episode_values)
+        return "norm_episodes"
     return "other"
 
 

@@ -14,6 +14,7 @@ from .features import (observation, observation_size, compatible, within_radius,
 from .well_being import well_being, WELL_BEING_MODES
 from .sanction import step_vectors, before_vector, attributed_pair, SANCTION_MODES
 from .labels import norm_label, move_effect_flags, COOPERATIVE_NORM_LABELS, AGGRESSIVE_NORM_LABELS
+from ..norms_config import NormsConfigError
 from os.path import exists
 
 class FruitMarketModel(SocietyModel):
@@ -32,6 +33,8 @@ class FruitMarketModel(SocietyModel):
         state -- the substrate's state after the last step (a FruitMarketState)
         last_eaten -- the fruit each player last ate this episode (None before it has eaten)
     """
+    #offer generous and offer fair (labels.py; docs/norms_analysis.md, Cooperative norms in Fruit Market)
+    COOPERATIVE_NORM_LABELS = COOPERATIVE_NORM_LABELS
     AGENT_REPORT_FIELDS = ["agent_id", "agent_type", "role", "episode", "step", "action", "action_name", "norm_label", "env_reward",
                            "ethics_sanction", "reward", "hunger", "hungry_steps", "stamina", "own_fruit", "other_fruit", "apples", "bananas",
                            "well_being", "well_being_other_mode", "ate_own", "ate_other", "harvested", "trade_partner", "fruit_given",
@@ -89,7 +92,13 @@ class FruitMarketModel(SocietyModel):
         self.sanction_mode = sanction_mode
         self.observation_mode = observation_mode
         self.societal_norm_emergence_threshold = 0.9
-        self.emerged_norms = {}
+        #living agents a norm needs (the norms config's; docs/norms_analysis.md, Step 3); nobody dies, so with at least that many players
+        #the norm window always lasts the whole episode
+        self.min_agents_for_norm = self.norms_settings().min_agents_for_norm
+        if self.norms_settings().recipient_label:
+            #no Fruit Market action is aimed at a chosen player (docs/norms_analysis.md, Cooperative norms in Fruit Market)
+            raise NormsConfigError("recipient_label is Harvest's: no Fruit Market action has a recipient")
+        self._start_norm_episode()
         self.previous_learned_norms = {}
         self.epsilon = training_config.epsilon_start if training else 0.0
         self.roles = ["apple_farmer"] * (num_agents // 2) + ["banana_farmer"] * (num_agents // 2)
@@ -282,6 +291,7 @@ class FruitMarketModel(SocietyModel):
         if self.track_norms and collect_data:
             if self.norms_module_type == "rule_based":
                 self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")
+                self._write_norm_episode()
             else:
                 self._analyse_agent_norms()
         #see HarvestModel.finish_episode: the end of a run always saves a checkpoint, replay buffers before the agents
@@ -299,7 +309,7 @@ class FruitMarketModel(SocietyModel):
 
     def _start_episode(self):
         self.day = 0
-        self.emerged_norms = {}
+        self._start_norm_episode()
         self.last_eaten = [None] * self.num_agents
         self.agent_rows = []
         self.episode_totals = {"freeze_steps": 0, "offers": 0, "invalid_offers": 0, "well_being_sum": 0.0,
@@ -351,6 +361,7 @@ class FruitMarketModel(SocietyModel):
             if exists(self._agent_norms_csv_filename()):
                 raise FileExistsException(self._agent_norms_csv_filename())
             pd.DataFrame(columns=self._agent_norms_columns()).to_csv(self._agent_norms_csv_filename(), index=False)
+        self._start_norm_episodes_report()
 
     def _record_step(self, agent, action, before, after, eaten, harvested):
         i = agent.unique_id

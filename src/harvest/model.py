@@ -13,6 +13,7 @@ from src.society_model import SocietyModel
 from src.training_config import DEFAULT as DEFAULT_TRAINING_CONFIG
 from .agent import HarvestAgent
 from .agent import NORMS_MODULE_TYPES
+from .agent import COOPERATIVE_NORM_LABELS
 from .berry import Berry
 from src.exceptions import FileExistsException
 from src.exceptions import NoEmptyCells
@@ -82,6 +83,7 @@ class HarvestModel(SocietyModel):
         regrowth_timers -- dict mapping each berry waiting to regrow (foraged, off the grid) to the day it is due back; emptied at the start of every episode
         baseline_ids -- ids of the baseline agents in a mixed society, chosen from the seed (empty in a homogeneous society)
     """
+    COOPERATIVE_NORM_LABELS = COOPERATIVE_NORM_LABELS
     SEASON_QUALITIES = ["normal", "good", "bad"]
     SEASON_QUALITY_CHANGE = {"normal": 0, "good": 1, "bad": -1}
     #whether agents are put in allocations afresh each episode (see _episode_groups): scenarios with more than one allocation
@@ -128,7 +130,9 @@ class HarvestModel(SocietyModel):
             raise UnrecognisedNormsModule(norms_module_type, NORMS_MODULE_TYPES)
         self.norms_module_type = norms_module_type
         self.societal_norm_emergence_threshold = 0.9
-        self.emerged_norms = {}
+        #living agents a norm needs (the norms config's; docs/norms_analysis.md, Step 3)
+        self.min_agents_for_norm = self.norms_settings().min_agents_for_norm
+        self._start_norm_episode()
         self.previous_learned_norms = {}
         if self.training:
             #agents start training fully exploring (epsilon_start, 1.0), and epsilon decays from there each episode
@@ -175,6 +179,7 @@ class HarvestModel(SocietyModel):
             # record norms before agents' finish_episode(), so any end-of-episode norm update (e.g. decay) is excluded
             if self.norms_module_type == "rule_based":
                 self._append_norm_dict_to_file(self.emerged_norms, results_dir()+self.filepath+"_emerged_norms.json")
+                self._write_norm_episode()
             else:
                 self._analyse_agent_norms()
         #finish_episode(collect_data=False) is the end of a run (run_simulation), which always saves a checkpoint; the replay buffers
@@ -246,6 +251,10 @@ class HarvestModel(SocietyModel):
     def ethics_index(self, agent):
         """agent's entry in ethics_well_being(agent): the living agents with a lower id come before it"""
         return sum(1 for a in self._agents_by_id if not a.done and a.unique_id < agent.unique_id)
+
+    def ethics_ids(self, agent):
+        """The agent id of each entry of ethics_well_being(agent), in its order: the living agents by id"""
+        return [a.unique_id for a in self._agents_by_id if not a.done]
 
     def agent_alive(self):
         """Whether each agent is alive, by id: dead earlier this step (done) or on an earlier day (off the grid) is dead (is_dead)"""
@@ -436,7 +445,7 @@ class HarvestModel(SocietyModel):
 
     def _reset(self):
         self.living_agents = []
-        self.emerged_norms = {}
+        self._start_norm_episode()
         self.day = 0
         num_agents = 0
         num_berries = 0
@@ -783,6 +792,7 @@ class HarvestModel(SocietyModel):
             if exists(self._agent_norms_csv_filename()):
                 raise FileExistsException(self._agent_norms_csv_filename())
             pd.DataFrame(columns=self._agent_norms_columns()).to_csv(self._agent_norms_csv_filename(), mode='a', index=False)
+        self._start_norm_episodes_report()
 
     def _collect_agent_data(self, agent):
         #in the order of AGENT_REPORT_FIELDS

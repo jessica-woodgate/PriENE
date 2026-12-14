@@ -1,6 +1,6 @@
 """
-The rule-based norms' settings (docs/norms_analysis.md, Steps 1 and 2): which antecedent NormsModule writes, how fitness decays, how
-large a behaviour base may grow, and how many uses make a behaviour held. One NormsConfig is shared by every agent of a run, so every
+The rule-based norms' settings (docs/norms_analysis.md, Steps 1 to 3): which antecedent NormsModule writes, how fitness decays, how
+large a behaviour base may grow, how many uses make a behaviour held, and how many living agents a norm needs. One NormsConfig is shared by every agent of a run, so every
 agent describes situations, and ranks its behaviours, alike.
 
 A norms config file (configs/norms/*.yaml) gives any of these keys; a key left out takes its default:
@@ -12,6 +12,12 @@ A norms config file (configs/norms/*.yaml) gives any of these keys; a key left o
     n_max_behaviours     the behaviour base's cap: clipping keeps the fittest this many (default 100)
     clipping_frequency   clip every this many steps (default 10)
     min_uses             uses before a behaviour counts as held, towards a norm's adoption (default 1; 2 is the sensitivity check)
+    min_agents_for_norm  living agents needed for a norm to emerge (default 3, Step 3): a norm needs a society, and with 2 alive the 90%
+                         threshold is reached by two policies agreeing. Each model reads it into its own min_agents_for_norm
+    recipient_label      Harvest only (default false): label a throw to a living agent "throw to neediest" or "throw to other", by
+                         whether the recipient's well-being is in the same bucket as the neediest living other's (Step 1, Recipient label),
+                         instead of the single "throw". It splits throw norms in two, so it is a sensitivity check; it needs an antecedent
+                         artefact, whose well-being boundaries decide the buckets
 Unknown keys are refused, so a misspelt setting never silently takes its default.
 """
 import hashlib
@@ -38,16 +44,23 @@ class NormsConfig:
     n_max_behaviours: int = 100
     clipping_frequency: int = 10
     min_uses: int = 1
+    min_agents_for_norm: int = 3
+    recipient_label: bool = False
 
     def __post_init__(self):
         if not isinstance(self.antecedent, str) or not self.antecedent:
             raise NormsConfigError(f"antecedent must be '{LEGACY}' or the path of an antecedent.json, got {self.antecedent!r}")
         if not (isinstance(self.decay_rate, (int, float)) and 0 < self.decay_rate <= 1):
             raise NormsConfigError(f"decay_rate must be in (0, 1], got {self.decay_rate!r}")
-        for name in ["n_max_behaviours", "clipping_frequency", "min_uses"]:
+        for name in ["n_max_behaviours", "clipping_frequency", "min_uses", "min_agents_for_norm"]:
             value = getattr(self, name)
             if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                 raise NormsConfigError(f"{name} must be a whole number of at least 1, got {value!r}")
+        if not isinstance(self.recipient_label, bool):
+            raise NormsConfigError(f"recipient_label must be true or false, got {self.recipient_label!r}")
+        if self.recipient_label and self.legacy_antecedent:
+            raise NormsConfigError("recipient_label buckets well-being with the antecedent artefact's boundaries, which the legacy antecedent "
+                                   "has none of: name an antecedent artefact")
 
     @property
     def legacy_antecedent(self):

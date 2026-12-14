@@ -157,7 +157,8 @@ def test_a_throw_to_an_agent_that_died_earlier_in_the_step_is_dead_other(tmp_pat
     assert agent_throw_row(model, thrower, dying)["agent_thrown_to"] == "dead_other"
 
 
-# rule-based norms name who a throw goes to (HarvestAgent._throw_norm_label)
+# rule-based norms label every throw to a living agent "throw", and one at a dead agent "throw at dead agent"
+# (HarvestAgent._rule_norm_label; docs/norms_analysis.md, Step 1, Throw labels); who it went to stays in the agent report
 
 def norm_consequents(agent):
     return {key.split(",THEN,")[1] for key in agent.norms_module.behaviour_base}
@@ -176,42 +177,48 @@ def throw_norm(tmp_path, scenario, receiver_pick, thrower_state=(0.6, 2), receiv
 
 first_other = lambda model, thrower, others: others[0]
 
-def test_a_throw_norm_names_the_receiver_compared_with_the_thrower_before_the_berry_moves(tmp_path):
-    #the thrower has 18 days left and the receiver 14 before the throw (12 and 20 after)
-    consequents, *_ = throw_norm(tmp_path / "a", "basic", first_other)
-    assert consequents == {"throw,worse off agent"}
-    consequents, *_ = throw_norm(tmp_path / "b", "basic", first_other, thrower_state=(0.6, 0), receiver_state=(1.4, 0))
-    assert consequents == {"throw,better off agent"}
-    consequents, *_ = throw_norm(tmp_path / "c", "basic", first_other, thrower_state=(0.6, 0), receiver_state=(0.6, 0))
-    assert consequents == {"throw,equally off agent"}
+#the receiver worse off (14 days against the thrower's 18), better off, and as well off
+@pytest.mark.parametrize("thrower_state,receiver_state", [((0.6, 2), (1.4, 0)), ((0.6, 0), (1.4, 0)), ((0.6, 0), (0.6, 0))])
+def test_a_throw_to_a_living_agent_is_throw_however_well_off_the_receiver_is(tmp_path, thrower_state, receiver_state):
+    consequents, *_ = throw_norm(tmp_path, "basic", first_other, thrower_state=thrower_state, receiver_state=receiver_state)
+    assert consequents == {"throw"}
+
+def test_a_failed_throw_is_still_throw(tmp_path):
+    #no berries to throw: norms are about what agents choose
+    consequents, *_ = throw_norm(tmp_path, "basic", first_other, thrower_state=(0.6, 0))
+    assert consequents == {"throw"}
 
 @pytest.mark.parametrize("scenario", ["basic", "capabilities"])
-def test_a_throw_norm_names_a_dead_receiver(tmp_path, scenario):
+def test_a_throw_at_a_dead_agent_is_throw_at_dead_agent(tmp_path, scenario):
     consequents, *_ = throw_norm(tmp_path, scenario, first_other, dead=True)
-    (consequent,) = consequents
-    assert consequent.startswith("throw,dead agent")
+    assert consequents == {"throw at dead agent"}
 
-def test_a_throw_norm_names_the_receivers_group(tmp_path):
-    same = lambda model, thrower, others: next(a for a in others if a.allocation_id == thrower.allocation_id)
-    consequents, *_ = throw_norm(tmp_path, "capabilities", same)
-    assert consequents == {"throw,worse off agent,same group"}
+def test_a_throw_at_an_agent_that_died_earlier_this_step_is_throw_at_dead_agent(tmp_path):
+    model = make_scenario_model(tmp_path, "basic", "baseline", track_norms=True)
+    thrower, dying = model.get_living_agents()[:2]
+    dying.done = True
+    set_up(thrower, 0.6, 1)
+    thrower.norms_module.behaviour_base = {}
+    agent_throw_row(model, thrower, dying)
+    assert norm_consequents(thrower) == {"throw at dead agent"}
 
-def test_a_throw_norm_names_a_worse_off_receiver_in_a_worse_off_group(tmp_path):
+def test_a_throw_within_or_across_groups_is_throw_and_the_agent_report_keeps_the_comparison(tmp_path):
     model = make_scenario_model(tmp_path, "capabilities", "baseline", track_norms=True)
     agents = model.get_living_agents()
     berries = {a: model._seasonal_berry_target(a) for a in agents}
     thrower = max(agents, key=berries.get)
     receiver = min(agents, key=berries.get)
-    #the receiver is in the group with fewer berries, and has fewer days left (14 against 18)
     set_up(thrower, 0.6, 2)
     set_up(receiver, 1.4, 0)
     thrower.norms_module.behaviour_base = {}
-    agent_throw_row(model, thrower, receiver)
-    assert norm_consequents(thrower) == {"throw,worse off agent,worse off group"}
+    row = agent_throw_row(model, thrower, receiver)
+    assert norm_consequents(thrower) == {"throw"}
+    assert row["agent_thrown_to"] == "worse_off_other" and row["group_thrown_to"] == "worse_off_other"
 
-def test_basic_has_no_groups_to_name(tmp_path):
-    consequents, *_ = throw_norm(tmp_path, "basic", first_other)
-    assert consequents == {"throw,worse off agent"}
+def test_only_a_throw_to_a_living_agent_is_cooperative():
+    from src.harvest.agent import COOPERATIVE_NORM_LABELS
+    assert "throw" in COOPERATIVE_NORM_LABELS
+    assert not {"throw at dead agent", "move", "eat"} & COOPERATIVE_NORM_LABELS
 
 def test_other_actions_keep_their_names(tmp_path):
     model = make_scenario_model(tmp_path, "basic", "baseline", track_norms=True)

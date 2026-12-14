@@ -1020,18 +1020,18 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **Agent subclasses (`_antecedent_features`, `_norm_action_label`)**
 
-- [ ] Harvest (`src/harvest/agent.py:394`, values passed at `:141`): register the chosen features; pass living others' well-being from the ethics vector to summaries and the number of dead others (`is_dead()`) as a scalar
-- [ ] Harvest: `_norm_action_label` returns `move`, `eat`, `throw` or `throw at dead agent`; `_throw_norm_label`'s comparison kept for the agent report only
-- [ ] Fruit Market (`FruitMarketModel.norm_antecedent_specs` and `norm_antecedent_values`, `model.py:143–161`): the chosen features from the observation and the ethics vector
-- [ ] Optional: the neediest-other recipient label, with the bucket-level rule for ties (sensitivity only)
+- [x] Harvest (`src/harvest/agent.py:394`, values passed at `:141`): register the chosen features; pass living others' well-being from the ethics vector to summaries and the number of dead others (`is_dead()`) as a scalar (Phase 2: the artefact names each feature's source; Phase 3: tested through the model)
+- [x] Harvest: `_norm_action_label` returns `move`, `eat`, `throw` or `throw at dead agent`; `_throw_norm_label`'s comparison kept for the agent report only (Phase 3: `_throw_norm_label` removed; the comparison is `_compare_well_off`, used by the agent report)
+- [x] Fruit Market (`FruitMarketModel.norm_antecedent_specs` and `norm_antecedent_values`, `model.py:143–161`): the chosen features from the observation and the ethics vector (Phase 2, from the artefact; the legacy specs stay for legacy mode)
+- [x] Optional: the neediest-other recipient label, with the bucket-level rule for ties (sensitivity only) (Phase 3: the norms config's `recipient_label`)
 
 **`society_model.py` and the models**
 
-- [ ] Guard `_check_emerged_norms` (`society_model.py:282`) with `min_agents_for_norm = 3` (set beside `societal_norm_emergence_threshold` in both models, recorded in `run.json`)
+- [x] Guard `_check_emerged_norms` (`society_model.py:282`) with `min_agents_for_norm = 3` (set beside `societal_norm_emergence_threshold` in both models, recorded in `run.json`) (Phase 3: from the norms config, recorded in `<filepath>_norm_episodes.csv`; `run.json` waits for the norms config's runner plumbing)
 - [ ] Burn-in: no check while `day <= norm_burn_in_days` (5); only behaviours with `last_used > norm_burn_in_days` count towards adoption
 - [ ] Count active holders; record `days_active`, `last_active_day` and summed `steps_held` per emerged norm
 - [x] Read fitness via `fitness(norm_value, self.day)` (`society_model.py:291–293`)
-- [ ] Write `<filepath>_norm_episodes.csv`: `norm_window_end`, `min_agents_for_norm`, behaviours clipped per agent
+- [x] Write `<filepath>_norm_episodes.csv`: `norm_window_end`, `min_agents_for_norm`, behaviours clipped per agent (Phase 3: also `first_norm_step` and `first_cooperative_step`)
 - [ ] Store each norm's consequent and antecedent labels as fields in the norms file
 - [ ] Optional: store living agents on the last day held (`_update_episode_emerged_norm`, `society_model.py:299`)
 
@@ -1064,9 +1064,9 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] Antecedent: permuting other agents gives the same string (Phase 1: the labels of every candidate, `tests/test_antecedent_selection.py`)
 - [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`)
 - [x] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
-- [ ] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative
+- [x] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative (Phase 3: in the norms module and `COOPERATIVE_NORM_LABELS`; the analysis's `is_cooperative` is still the text search)
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly
-- [ ] Emergence: no norm with 2 living agents; a norm with 3 of 3
+- [x] Emergence: no norm with 2 living agents; a norm with 3 of 3
 - [ ] Proportion: an episode with no norms gives NaN; the run ratio equals Σ cooperative ÷ Σ total
 - [ ] Emergence curve: on a hand-made set of episodes with known first steps and censoring, the curve matches a hand calculation
 
@@ -1583,3 +1583,117 @@ min_uses: 1
 **Found, not changed**
 
 - **A comma inside a label.** Harvest's special label for `distance_to_berry` is `distance to berry 0 (no berry path, or at a berry)` (`src/harvest/antecedent_schema.py`). Antecedent strings join labels with commas, so this label reads as two labels to anything that splits a norm on commas. Nothing in the analysis splits antecedents today, and Step 3 stores the labels as fields. Changing the label before the pilot runs costs nothing; afterwards it means refitting.
+
+### Phase 3: emergence and the agent subclasses (14 December 2026)
+
+Covers Step 3's minimum number of living agents, `norm_window_end` and the per-episode norms file, and Step 1's throw labels and optional recipient label. Training, the DQN, its observation and the reward are unchanged, and so is the Bayesian norms module. The norms module never changes what agents do, so existing checkpoints test exactly as before. Only the rule-based norm outputs change: throw consequents in `*_emerged_norms.json`, the new `*_norm_episodes.csv`, and norms that 2 living agents used to reach.
+
+**What was built**
+
+- **Two norms config settings** (`src/norms_config.py`):
+
+  | Setting | Default | Meaning |
+  | --- | --- | --- |
+  | `min_agents_for_norm` | 3 | living agents a norm needs; a whole number of at least 1 |
+  | `recipient_label` | false | Harvest only: label throws by recipient (below). Needs an antecedent artefact, and is refused with the legacy antecedent and by `FruitMarketModel` |
+
+- **`SocietyModel.norms_settings()`** returns the run's `NormsConfig`, or the defaults. `LearningAgent._build_norms_module` uses it too.
+- **`min_agents_for_norm` is a model attribute.** Both models set it beside `societal_norm_emergence_threshold`, from the norms config.
+- **`_check_emerged_norms`** returns without checking while fewer than `min_agents_for_norm` agents are alive (it was fewer than 2). Adoption already counts only held behaviours (`held_behaviours`, after `min_uses` uses), and fitness is already read as `fitness(b, self.day)` (Phase 2).
+- **`norm_window_end`.** `_check_emerged_norms` records the first step on which living agents are below the minimum. If that never happens, it is the episode's last step. If the society never had that many agents, it is 0. `_start_norm_episode()` resets it and `emerged_norms` at the start of every episode (Harvest's `__init__` and `_reset`, Fruit Market's `_start_episode`). The rule lives in the shared model, so Fruit Market gets it unchanged: nobody dies there, so it is always the episode's last step.
+- **Labels of cooperative norms.** `COOPERATIVE_NORM_LABELS` is a class attribute of each model, compared exactly with a norm's consequent (`norms_module.consequent_of(name)`, the label after `,THEN,`):
+  - Harvest: `throw`, `throw to neediest`, `throw to other` (`src/harvest/agent.py`). `throw at dead agent` is not cooperative.
+  - Fruit Market: `offer generous`, `offer fair` (`labels.COOPERATIVE_NORM_LABELS`).
+- **Throw labels** (Step 1, Throw labels). `HarvestAgent._rule_norm_label` labels each action for the norms before acting:
+  - `move` and `eat` by name;
+  - `throw` for any throw to a living agent, whether or not it succeeds;
+  - `throw at dead agent` for a throw at an agent with `is_dead()`, including one that died earlier in the step.
+
+  These are the step log's labels (`_step_log_label`), so the final runs record the labels the antecedent was chosen on. `_throw_norm_label`, `AGENT_NORM_LABELS` and `GROUP_NORM_LABELS` are removed. The agent report's `agent_thrown_to` and `group_thrown_to` are unchanged.
+- **Recipient label** (optional, `recipient_label: true`). A throw to a living agent becomes:
+  - `throw to neediest` if the recipient's well-being is in the same bucket as the lowest well-being among the living others;
+  - `throw to other` otherwise.
+
+  How it is computed:
+  - Values come from this step's well-being reading (`current_well_being`), mapped to agent ids by `HarvestModel.ethics_ids(agent)`.
+  - Buckets come from the artefact's `well_being_boundaries` (`NormsModule.well_being_bucket`), by the labels' own rule. Every well-being feature shares these boundaries, so they are the min-other feature's boundaries whether or not that feature was chosen.
+  - Agents tied for neediest, and agents in the neediest's bucket, all count as the neediest. There is no tie-break by id.
+  - The thrower's own well-being does not count.
+  - A throw at a dead agent is still `throw at dead agent`. Phase 0 found that dead agents can be targeted in Harvest.
+- **Item 3 of the brief needed no new code.** Since Phase 2, each artefact feature names its source. Summaries read the living others from `SocietyWellBeing.others`, and the dead-others scalar reads `num_agents − len(vector)`. Harvest's vector leaves out every agent with `done`, which includes one that died earlier in the step. Phase 3 adds tests of this through the Harvest model.
+
+**The per-episode norms file** (`<results>/<filepath>_norm_episodes.csv`)
+
+- **When it is written.** Only when rule-based norms are tracked, whether or not `write_data` is set, as for `*_emerged_norms.json`. The header is written when the model starts. One row is appended per finished episode, in `finish_episode` beside the norms file, before agents reset their behaviour bases.
+- **It is never overwritten** (`_start_report`): an existing file raises `FileExistsException`. A continued training run carries its file on, as it does its episode report.
+- **Registered** in `run_manifest` as `norm_episodes`.
+- **Columns, in order:**
+  - `episode`;
+  - `norm_window_end`, as above;
+  - `min_agents_for_norm`;
+  - `first_norm_step`: the smallest `first_day_held` among the episode's emerged norms; empty if none emerged;
+  - `first_cooperative_step`: the same among norms whose consequent is in `COOPERATIVE_NORM_LABELS`; empty if none emerged;
+  - `behaviours_clipped_<id>`, one per agent id from 0 to `num_agents − 1`.
+- **Step numbering.** Steps count from 1, the model's day after it increments, as `first_day_held` does.
+
+**Tests**
+
+- `tests/test_norm_emergence.py`:
+  - **Minimum number of living agents:**
+    - no norm emerges with 2 living agents;
+    - a norm emerges with 3 of 3;
+    - 3 of 4 is short of 90%;
+    - the minimum comes from the norms config, in both models, and impossible values are refused.
+  - **`norm_window_end`:**
+    - in a real Harvest episode where two agents die on step 3, it is 3 for the rest of the episode and in the file;
+    - with nobody dying it is the episode's last step (5 and 5 over two episodes);
+    - 0 for a society below the minimum from the start;
+    - Fruit Market's is its episode length.
+  - **The file:**
+    - the first-step columns, including a dead-agent throw that is not cooperative, and Fruit Market's offers;
+    - empty first-step columns in an episode without norms;
+    - clip counts by agent id;
+    - never overwritten;
+    - not written for Bayesian norms or without norm tracking.
+  - **Antecedent through the Harvest model, from a hand-made artefact:**
+    - permuting the other agents gives the same antecedent;
+    - summaries read only the living others, and a dead agent counts in `dead others`, including one that died earlier this step.
+  - **Recipient label:**
+    - agents tied for neediest are all `throw to neediest`;
+    - so are agents in the neediest's bucket;
+    - only living others count, and a throw at the dead is labelled as such;
+    - without the setting, a throw is `throw`;
+    - the setting is refused without an artefact and in Fruit Market.
+- `tests/harvest/test_group_thrown_to.py`: the six tests of the old recipient-and-group throw labels are replaced by tests of `throw` (for any receiver, and for a failed throw), of `throw at dead agent` (including a target that died earlier this step), and of the agent report still recording the comparison.
+- `tests/test_norms_module.py`: the artefact test builds its probe model under its own file name, because a second model with the same name would now meet an existing `_norm_episodes.csv`.
+- **Reference outputs** (`python tests/reference_outputs.py`, on the Mac; hashes not regenerated). The differences are:
+  - 25 new `*_norm_episodes.csv` files;
+  - the rule-based norms files;
+  - the agent reports' `num_norms` column: throws are now one consequent, so behaviour bases are smaller;
+  - one episode report's `num_emerged_norms` column: the minimum of 3 living agents;
+  - the `run.py graphs` files derived from `num_norms` (`agent_end_episode_df_*`, `*_tukey_results_agent_end_num_norms.txt`).
+
+  The differing runs were regenerated and compared column by column with the saved reference outputs. No other column differs. These are the two columns `harvest_norms_final`'s reproduction check leaves out. The hashes are to be regenerated once the norm code is final, as decided.
+
+**Commands.** There are no new commands. The file appears beside `*_emerged_norms.json` in every run that tracks rule-based norms. A norms config is still set only through `SocietyModel.norms_config` (Phase 2, Differences).
+
+**Differences from the plan and the phase brief, and why**
+
+- **A file of its own, not the episode report.** The brief puts `norm_window_end`, the first-norm steps and the clip counts in the episode report. The plan puts them in `<filepath>_norm_episodes.csv` (Step 2, Step 3), because a new episode-report column would change every run's outputs, with or without norms, and would break `harvest_norms_final`'s row-for-row check against `harvest_final`. The plan was followed.
+- **The first-norm steps are written by the run.** The plan's Step 4 lists `first_norm_step` and `first_cooperative_step` as analysis metrics, computed from the norms file. The brief asks for them in the run's output, so they are written there too. The cooperative labels therefore live on the models (`COOPERATIVE_NORM_LABELS`). The analysis module should read the same sets when it is rewritten, rather than keep a second copy.
+- **`norm_window_end` when living agents fall below the minimum** is the step they fell below it, as the brief, Step 4's table and the test ask. Emergence is not checked on that step, so the last step on which a norm could emerge is `norm_window_end − 1`. When the episode runs to its end, emergence is checked on `norm_window_end` itself. Step 3's wording, "the last step at which a norm could emerge", is off by one in the first case. Censoring the emergence curves at `norm_window_end` keeps an episode at risk for one step in which nothing can emerge, so it understates the curve slightly. See the decision below.
+- **`min_agents_for_norm` is in the norms config, read into a model attribute,** not a model constructor argument. One config holds every norm setting, and the norms configs are what the sensitivity runs vary (Phase 2). It is not yet in `run.json`: no runner passes a norms config yet (Phase 2, Differences). Until then, every row of the per-episode file records it.
+- **The throw labels changed in this phase.** The brief lists only the optional recipient label, but the plan's decided single `throw` (Step 1, Throw labels) is in the same checklist block. `first_cooperative_step` also needs it: under the old labels, `throw,dead agent` would have read as cooperative.
+- **The recipient label needs an antecedent artefact.** The legacy antecedent has no well-being boundaries shared by own and others' well-being, so the bucket rule has nothing to compare with.
+
+**Not done in this phase (the rest of Step 3, and Step 2's active holding)**
+
+- the day-5 burn-in (`norm_burn_in_days`), and with it the `min_uses` count after the burn-in (Phase 2, Differences);
+- `hold_window`, `steps_held`, active holders, `days_active`, `last_active_day`;
+- each norm's consequent and antecedent labels stored as fields in the norms file;
+- living agents on the last day held (optional).
+
+**Found, not changed**
+
+- **The analysis still counts throws at the dead as cooperative.** `harvest.is_cooperative` (`src/data_analysis/environments/harvest.py`) tests whether `throw` appears after `THEN`, so it counts `throw at dead agent`, and it never sees `COOPERATIVE_NORM_LABELS`. This is the analysis phase's checklist item. Until then, the run's `first_cooperative_step` and the analysis's `cooperative_norms` disagree on such norms.
+- **Building two models with the same file name in one folder now fails** when rule-based norms are tracked, because the second meets an existing `_norm_episodes.csv`. The emerged norms JSON used to be merged silently instead. Run folders give every run its own name, so only tests that built a probe model hit this.

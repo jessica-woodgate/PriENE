@@ -10,6 +10,8 @@ from .checkpoints import recorded_agent_types
 from .output_paths import results_dir
 from .exceptions import FileExistsException
 from .exceptions import MixedSocietyException
+from .agent.modules.norms_module import consequent_of
+from .norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
 from os.path import exists
 
 class SocietyModel(Model):
@@ -20,8 +22,9 @@ class SocietyModel(Model):
     run_simulation drives a model through step(), finish_episode(collect_data), training, epsilon, min_epsilon, episode, max_episodes and
     _mean_reward(). Agents ask their model for observe(agent), observation_size(agent), agent_actions(agent), action_mask(agent) and
     get_society_well_being(observer, norms_observation, ethics_observation).
-    Subclasses set seed (via _set_seed), num_agents, schedule, training, filepath, episode, day, living_agents, emerged_norms,
-    previous_learned_norms and societal_norm_emergence_threshold.
+    Subclasses set seed (via _set_seed), num_agents, schedule, training, filepath, episode, day, living_agents, previous_learned_norms,
+    societal_norm_emergence_threshold and min_agents_for_norm, and start each episode's norm bookkeeping (emerged_norms, norm_window_end)
+    with _start_norm_episode.
     """
 
     #a test run's per-step log (src/step_log.py), attached by run.py's --log-steps; None: off
@@ -29,9 +32,18 @@ class SocietyModel(Model):
     #the rule-based norms' settings (src/norms_config.py), read by each agent as it builds its NormsModule, so it must be set before the
     #agents are built; None: the defaults (the legacy antecedent, λ = 0.95)
     norms_config = None
+    #the norm labels (consequents) the environment counts as cooperative, for the per-episode norms file's first_cooperative_step; compared
+    #exactly with a norm's consequent (consequent_of), so a changed label is never silently counted
+    COOPERATIVE_NORM_LABELS = frozenset()
+    #the per-episode norms file, <filepath>_norm_episodes.csv beside <filepath>_emerged_norms.json (docs/norms_analysis.md, Step 3)
+    NORM_EPISODES_SUFFIX = "_norm_episodes.csv"
 
     def get_num_agents(self):
         return self.num_agents
+
+    def norms_settings(self):
+        """The run's NormsConfig: norms_config, or the defaults when none is set"""
+        return self.norms_config or DEFAULT_NORMS_CONFIG
 
     def ethics_well_being(self, agent):
         """
@@ -303,14 +315,27 @@ class SocietyModel(Model):
                 "num_observed_behaviours", "num_learned_cooperative_norms",
                 "num_learned_uncooperative_norms"]
 
+    def _start_norm_episode(self):
+        """
+        Start an episode's rule-based norm bookkeeping: no norm has emerged, and the window in which one can emerge is open
+        (norm_window_end None) until living agents fall below min_agents_for_norm or the episode ends
+        """
+        self.emerged_norms = {}
+        self.norm_window_end = None
+
     def _check_emerged_norms(self):
         """
         function to check the current emerged norms at this step and update the norms that have emerged across the whole episode
         for each living agent, add the behaviours it holds (NormsModule.held_behaviours) to society_norms_snapshot
         filter society_norms_snapshot by emergence threshold
         update norms emerged across the whole episode with the norms emerged at this step
+        A norm needs at least min_agents_for_norm living agents (3 by default; docs/norms_analysis.md, Step 3): with 2, the 90% threshold is
+        met by two policies agreeing. The step living agents first fall below it closes the episode's norm window (norm_window_end): agents
+        don't come back within an episode, so no later step can have a norm. A society that starts below it never opens the window (0)
         """
-        if len(self.living_agents) < 2:
+        if len(self.living_agents) < self.min_agents_for_norm:
+            if self.norm_window_end is None:
+                self.norm_window_end = self.day if self.num_agents >= self.min_agents_for_norm else 0
             return
         emergence_threshold = len(self.living_agents) * self.societal_norm_emergence_threshold
         society_norms_snapshot = {}
@@ -341,6 +366,44 @@ class SocietyModel(Model):
             norm[key] = norm_value[key]
         norm["last_day_held"] = self.day
         norm["days_held"] += 1
+
+    def _norm_episodes_path(self):
+        return results_dir()+self.filepath+self.NORM_EPISODES_SUFFIX
+
+    def _norm_episodes_columns(self):
+        return (["episode", "norm_window_end", "min_agents_for_norm", "first_norm_step", "first_cooperative_step"]
+                + [f"behaviours_clipped_{agent_id}" for agent_id in range(self.num_agents)])
+
+    def _start_norm_episodes_report(self):
+        """
+        Start <filepath>_norm_episodes.csv when rule-based norms are tracked, with its header, never overwriting one (a continued training
+        run carries its own on, as for the episode report). A file of its own, not columns of the episode report, so a run without norms
+        writes exactly what it did before (docs/norms_analysis.md, Step 2)
+        """
+        if self.track_norms and self.norms_module_type == "rule_based":
+            self._start_report(self._norm_episodes_path(), self._norm_episodes_columns())
+
+    def _norm_episode_values(self):
+        """
+        This episode's row of the per-episode norms file, read before agents reset their behaviour bases:
+            norm_window_end -- the step living agents fell below min_agents_for_norm, or the episode's last step if they never did (0 if the
+                society never had that many); the censoring time of the emergence curves (Step 5). Steps count from 1, as first_day_held does
+            min_agents_for_norm -- the minimum this run used
+            first_norm_step -- the first step any norm emerged (first_day_held), empty if none did
+            first_cooperative_step -- the first step a norm whose consequent is one of COOPERATIVE_NORM_LABELS emerged, empty if none did
+            behaviours_clipped_<agent id> -- behaviours each agent's clipping removed this episode (NormsModule.behaviours_clipped)
+        """
+        firsts = [(norm["first_day_held"], consequent_of(name)) for name, norm in self.emerged_norms.items()]
+        clipped = {agent.unique_id: agent.norms_module.behaviours_clipped for agent in self.schedule.agents if agent.agent_type != "berry"}
+        return ([self.episode, self.day if self.norm_window_end is None else self.norm_window_end, self.min_agents_for_norm,
+                 min((step for step, _ in firsts), default=None),
+                 min((step for step, consequent in firsts if consequent in self.COOPERATIVE_NORM_LABELS), default=None)]
+                + [clipped[agent_id] for agent_id in range(self.num_agents)])
+
+    def _write_norm_episode(self):
+        """Append this episode's row to <filepath>_norm_episodes.csv (see _norm_episode_values)"""
+        pd.DataFrame([self._norm_episode_values()], columns=self._norm_episodes_columns()).to_csv(
+            self._norm_episodes_path(), header=None, mode="a", index=False)
 
     def _mean_loss(self):
         return self._mean_over_agents(lambda agent: agent.get_mean_loss()) if self.training else 0

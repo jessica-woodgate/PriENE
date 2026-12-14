@@ -1,4 +1,15 @@
+import numpy as np
+
 from ...norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
+
+#what joins a behaviour's antecedent to its consequent in its name, "<antecedent>,THEN,<consequent>"
+THEN = ",THEN,"
+
+
+def consequent_of(name):
+    """A behaviour's or norm's consequent, the action label after THEN, e.g. "throw" in "IF,low health,THEN,throw": compared exactly with an
+    environment's label classes, never searched for text (docs/norms_analysis.md, What each environment provides)"""
+    return name.split(THEN, 1)[1]
 
 
 class NormsModule():
@@ -104,6 +115,17 @@ class NormsModule():
             if value < boundary:
                 return label
         return spec["labels"][-1]
+
+    def well_being_bucket(self, value):
+        """
+        The bucket a well-being value falls in under the artefact's well-being boundaries, as an index (0 lowest), by the rule its labels
+        use (the first i with value < boundaries[i]). Own well-being and every summary of the others' share these boundaries (Step 1B), so
+        two agents in one bucket are as needy as each other as far as the antecedent can tell; the recipient label compares buckets for that
+        reason (Step 1, Recipient label)
+        """
+        if self.antecedent is None:
+            raise ValueError("the legacy antecedent has no well-being boundaries")
+        return int(np.searchsorted(np.asarray(self.antecedent.record["well_being_boundaries"], dtype=float), value, side="right"))
 
     def update_behaviour_base(self, antecedent, action, reward, day, episode):
         """

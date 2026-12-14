@@ -548,11 +548,12 @@ def test_the_legacy_antecedent_in_a_run_is_the_same_as_before(in_tmp_dir, build)
 @pytest.mark.parametrize("environment", ["harvest", "fruit_market"])
 def test_an_artefact_config_gives_every_agent_the_artefacts_antecedent(in_tmp_dir, monkeypatch, environment):
     from src.society_model import SocietyModel
-    build = (lambda: harvest_model(in_tmp_dir)) if environment == "harvest" else fruit_market_model
-    observation_size = learning_agents(build())[0].n_features
+    build = (lambda filepath: harvest_model(in_tmp_dir, filepath)) if environment == "harvest" else fruit_market_model
+    #a model of its own name only to read the observation size: a run's per-episode norms file is never overwritten
+    observation_size = learning_agents(build("probe"))[0].n_features
     path = write_artefact(in_tmp_dir, {**ARTEFACT, "environment": environment, "observation_size": observation_size})
     monkeypatch.setattr(SocietyModel, "norms_config", NormsConfig(antecedent=path, decay_rate=0.9))
-    model = build()
+    model = build("norms")
     agents = learning_agents(model)
     assert all(not a.norms_module.legacy_antecedent and a.norms_module.norm_decay_rate == 0.9 for a in agents)
     records = [(agent, recording(agent.norms_module)) for agent in agents]
