@@ -4,6 +4,7 @@ days, no seasons, homogeneous; src/sweep/environments/harvest.py), trained until
 HarvestAgent.perform_transition (model.sanction_observer).
 """
 from src.sweep.environments.base import run_flags
+from .base import until_converged_flags
 from src.sweep.environments.harvest import Harvest as HarvestPlugin
 
 
@@ -19,7 +20,7 @@ class Harvest:
         return run_flags(self.scenario_settings())
 
     def training_length_flags(self):
-        return run_flags({"until_converged": True, "convergence_max_episodes": 10000})
+        return until_converged_flags(10000)
 
     def action_types(self, num_agents):
         #HarvestModel.agent_actions: move, eat, then a throw to each other agent in id order

@@ -8,6 +8,7 @@ FruitMarketModel.step (model.sanction_observer), which also counts grapples.
 """
 from src.fruit_market import substrate as fm
 from src.sweep.environments.base import run_flags
+from .base import until_converged_flags
 from src.sweep.environments.fruit_market import FruitMarket as FruitMarketPlugin
 
 #Fruit Market's actions by the substrate's own components (decided 8 Dec 2026)
@@ -30,7 +31,7 @@ class FruitMarket:
 
     def training_length_flags(self):
         #until converged (src/convergence.py), capped at 2,000 episodes as the sweep's step A3 trained (14 Dec 2026), as harvest's adapter
-        return run_flags({"until_converged": True, "convergence_max_episodes": 2000})
+        return until_converged_flags(2000)
 
     def action_types(self, num_agents):
         return {name: list(indices) for name, indices in ACTION_TYPES.items()}

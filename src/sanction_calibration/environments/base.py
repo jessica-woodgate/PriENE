@@ -6,6 +6,12 @@ where existing reference runs are, how training ends, how actions group into typ
 from typing import Protocol
 
 
+def until_converged_flags(cap):
+    """run.py's flags to train until converged, stopping at cap: --until-converged is a switch (no value), as the sweep and the
+    experiments pass it (src/sweep/engine/runs.py, src/experiments.py), so not through run_flags, which gives every bool a y or n"""
+    return ["--until-converged", "--convergence-max-episodes", str(cap)]
+
+
 class CalibrationEnvironment(Protocol):
     #"harvest", "fruit_market": the run-folder parent (runs/<name>/) and the artefact's name
     name: str
