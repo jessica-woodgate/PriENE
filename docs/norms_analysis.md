@@ -997,7 +997,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **Seeds and running (before the pilot)**
 
 - [x] Register the pilot test seed: `norms_pilot: [6000]` in `configs/seeds.yaml`, sharing the final training seeds; `--purpose norms_pilot` accepted (`src/run_interface/resolve.py`)
-- [x] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)) (Phase 1: without job scripts; `norms_config` only null until the norms configs in `configs/norms/` come with the new norm code)
+- [x] The `norms_test` experiment kind ([Running the experiments](#running-the-experiments)) (Phase 1: `norms_config` only null until the norms configs in `configs/norms/` come with the new norm code)
 - [ ] Norms configs in `configs/norms/`
 - [x] Shared well-being reading in `LearningAgent`, through the model interface `ethics_well_being(agent)` and `ethics_index(agent)` ([Well-being scale](#well-being-scale)); the ethics module's sanctions are unchanged (reference outputs identical)
 - [x] Pilot logging, as a test-run option through `OutputConfig` (`src/run_interface/config.py`) and `execute.py`, recorded in `run.json`: written by `LearningAgent` from the same per-step reading, at Harvest's `HarvestAgent.perform_transition` (`agent.py:139`) and Fruit Market's `FruitMarketAgent.settle`, when the label is known; buffered per episode (Phase 1: through `TestOptions`, not `OutputConfig`; see its notes)
@@ -1469,7 +1469,9 @@ Covers Step 1 A–E, How many pilot episodes, and the Well-being scale check. Tr
 ```bash
 python run.py experiments configs/experiments/harvest_norms_pilot.yaml --freeze        # once, at a clean commit
 python run.py experiments configs/experiments/harvest_norms_pilot.yaml --list          # the 320 commands
-python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8   # one machine, or on Isambard:
+python run.py experiments configs/experiments/harvest_norms_pilot.yaml --job-scripts --time 01:00:00 --setup FILE   # [--account A --partition P]
+cd runs/harvest/harvest_norms_pilot && for s in jobs/*.sh; do sbatch $s; done && cd -
 python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
 python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
 ```
@@ -1498,7 +1500,8 @@ python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilo
 - **gzip CSV, not Parquet.** The brief said Parquet if available; the plan says compressed CSV. The plan was followed. The logs need no extra package, are read in chunks, and are byte-deterministic.
 - **The whole ethics vector is logged, not only own well-being.** The plan's summaries and the dead-others count need it.
 - **Logged label.** The brief asks for the label after `consequent_rules`; the plan wants fidelity scored on the final labels. The log has the final Harvest labels from `HarvestAgent._step_log_label`. `NormsModule` and `_norm_action_label` are unchanged until the norm-code phase.
-- **`norms_test` is a sibling module, without job scripts.** Runs go through `--max-workers` on one machine. `--job-scripts` is refused for this kind.
+- **`norms_test` is a sibling module of `final_runs`,** sharing its folders, freezing, launcher and checksums rather than living inside it.
+- **Job scripts (added after review, 14 Dec 2026).** `--job-scripts` writes one Slurm script per society to `jobs/`, as for the final experiments (`norms_test.job_scripts`). Each training seed is a concurrent job step that runs its network in every condition in turn, through the runner (`--only` with that seed's run ids), so the frozen state and checkpoints are checked and complete runs skipped. A test run stopped at the time limit has no checkpoint to continue from: resubmitting restarts it. At about 1–1.5 minutes per 200-episode run, a society's 8 conditions take about 15 minutes, so `--time 01:00:00` is ample.
 - **`norms_config` only null.** The norms configs come with the new norm code. Commands carry no `--norms-config` yet.
 - **Check 4 counts only actions the society × condition takes.** An action is counted for every training seed (0 where a seed never took it), but only if some seed of that society × condition took it. An action no network takes there does not fail the check.
 - **Fruit Market's sanction reads the before-vector the agent chose by.** It is the same vector as before, computed from the same state, so the values are unchanged. The log's observation and its `well_being_*` both come from the state before the step. In the attributed sanction mode, though, the vector is that state advanced one step with nobody acting (`sanction.before_vector`), so it can differ from the observation's well-being features. The well-being scale check will show how much once Fruit Market's pilot runs.

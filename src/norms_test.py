@@ -9,6 +9,9 @@ shares.
     python run.py experiments configs/experiments/harvest_norms_pilot.yaml --list          # every run's command
     python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8 # run what isn't complete
     python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status        # status.md, from the run folders only
+    python run.py experiments configs/experiments/harvest_norms_pilot.yaml --job-scripts --time 01:00:00 --setup FILE
+                                                                                          # Isambard: one Slurm script per society in
+                                                                                          # jobs/; then sbatch jobs/<society>.sh
 
 An experiment file:
     kind: norms_test
@@ -302,6 +305,47 @@ def write_status(experiment):
     return path
 
 
+def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None, partition=None, setup=(), repo=final_runs.REPO,
+                python=None, mem_per_cpu=process_pool.DEFAULT_MEM_PER_CPU):
+    """
+    One Slurm script per society in jobs/ (submitted by hand from the experiment folder: sbatch jobs/<society>.sh), as the final
+    experiments' (final_runs.job_scripts): each training seed a concurrent job step, running that seed's networks in every condition in
+    turn through the runner, so the frozen state and checkpoints are checked and complete runs skipped. Slurm sends SIGUSR1 ten minutes
+    before the time limit and the script passes it on; a test run stopped part-way is restarted from its start when the script is
+    resubmitted (a test has no checkpoint to continue from). Returns the scripts' paths
+    """
+    manifest = read_manifest(experiment)
+    try:
+        process_pool.slurm_header("", 1, 1, time_limit)
+    except ValueError as error:
+        raise NormsTestError(str(error)) from None
+    folder = experiment["folder"]
+    os.makedirs(os.path.join(folder, "jobs", "logs"), exist_ok=True)
+    python = python or sys.executable
+    frozen = os.path.join(folder, FROZEN_EXPERIMENT)
+    paths = []
+    for society in experiment["societies"]:
+        lines = process_pool.slurm_header(f"{experiment['name']}_{society}", len(experiment["seeds"]), cpus_per_task, time_limit,
+                                          mem_per_cpu, account, partition)
+        lines += ["", f"# {society}'s test runs: each training seed's network in every condition, the seeds as concurrent job steps.",
+                  f"# Submit from the experiment folder:   cd {folder} && sbatch jobs/{society}.sh",
+                  "# Resubmitting skips complete runs and restarts any stopped part-way.",
+                  "set -u", *setup, f"REPO={repo}", f"PYTHON={python}", f"EXPERIMENT_FILE={frozen}", "",
+                  "# ten minutes before the time limit: ask every run to stop",
+                  "trap 'echo \"$(date): time limit near, stopping the runs\"; kill -TERM $(jobs -p) 2>/dev/null' USR1", ""]
+        for seed in experiment["seeds"]:
+            ids = [r["id"] for r in manifest["runs"] if r["society"] == society and r["seed"] == seed]
+            lines.append(f"srun --ntasks=1 --cpus-per-task={cpus_per_task} --exclusive \"$PYTHON\" \"$REPO/run.py\" experiments "
+                         f"\"$EXPERIMENT_FILE\" --only {' '.join(ids)} &")
+        lines += ["", "# wait returns early when the trap runs; wait again for the runs to stop", "wait", "wait", ""]
+        path = os.path.join(folder, "jobs", f"{society}.sh")
+        with open(path, "w") as file:
+            file.write("\n".join(lines))
+        os.chmod(path, 0o755)
+        paths.append(path)
+    return paths
+
+
 def write_readme(experiment, manifest):
     file = os.path.relpath(experiment["path"], final_runs.REPO)
     tests = [final_runs.test_condition(t) for t in experiment["tests"]]
@@ -316,6 +360,8 @@ def write_readme(experiment, manifest):
              f"- Code: commit {manifest['git_commit']}" + (" with uncommitted changes (--allow-dirty)" if manifest["allow_dirty"] else "") + ".",
              "", "## How to", "",
              f"- Run (from the repository): `python run.py experiments {file} --max-workers 8`; complete runs are skipped.",
+             f"- Run on Isambard: `python run.py experiments {file} --job-scripts [--time HH:MM:SS --account A --partition P --setup FILE]`, "
+             "then from this folder `sbatch jobs/<society>.sh` for each society; resubmitting skips complete runs.",
              f"- Status: `python run.py experiments {file} --status` writes `status.md`.",
              "- Choose the antecedent from the step logs: `python -m src.data_analysis.antecedent_selection <this folder> --workers 8`."]
     with open(os.path.join(experiment["folder"], "README.md"), "w") as out:
@@ -326,7 +372,7 @@ def main(path, args):
     try:
         experiment = load(path)
         for flag, given in [("--refreeze", args.refreeze), ("--relocate", args.relocate), ("--amend-tests", args.amend_tests),
-                            ("--preflight", args.preflight), ("--verify", args.verify), ("--job-scripts", args.job_scripts)]:
+                            ("--preflight", args.preflight), ("--verify", args.verify)]:
             if given:
                 raise NormsTestError(f"{flag} is for final experiments (kind: final_training), not norms tests")
         if args.freeze:
@@ -334,6 +380,15 @@ def main(path, args):
             return 0
         if args.status:
             print(open(write_status(experiment)).read())
+            return 0
+        if args.job_scripts:
+            setup = []
+            if args.setup:
+                with open(args.setup) as file:
+                    setup = [line.rstrip("\n") for line in file]
+            for script in job_scripts(experiment, args.time, args.cpus_per_task, args.account, args.partition, setup,
+                                      mem_per_cpu=args.mem_per_cpu):
+                print(script)
             return 0
         if args.list:
             for r in read_manifest(experiment)["runs"]:

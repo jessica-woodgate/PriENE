@@ -5,6 +5,7 @@ checkpoints have changed.
 """
 import json
 import os
+import subprocess
 
 import pytest
 import yaml
@@ -111,6 +112,29 @@ def test_freezing_records_the_training_experiment_and_running_refuses_once_it_ch
         file.write("\n")
     with pytest.raises(nt.NormsTestError, match="training experiment .* has changed"):
         nt.check_frozen(experiment, repo=repo)
+
+
+def test_one_job_script_per_society_runs_each_seed_in_every_condition_as_a_step(tmp_path):
+    training, repo = verified_final(tmp_path)
+    experiment = nt.load(pilot_file(tmp_path, training, tests=[{"scenario": "allotment", "seasons": "y", "season_length": 25, "groups": 2},
+                                                                {"scenario": "colours", "seasons": "n"}]))
+    with pytest.raises(nt.NormsTestError, match="isn't frozen"):
+        nt.job_scripts(experiment)
+    nt.freeze(experiment, repo=repo, log=lambda *a: None)
+    scripts = nt.job_scripts(experiment, "01:00:00", 1, "acct", "grace", ["module load cray-python"], mem_per_cpu="8G")
+    assert sorted(os.path.basename(s) for s in scripts) == ["baseline.sh", "maximin.sh"]
+    text = open(os.path.join(experiment["folder"], "jobs", "maximin.sh")).read()
+    for line in ["#SBATCH --ntasks=2", "#SBATCH --time=01:00:00", "#SBATCH --job-name=harvest_norms_pilot_test_maximin",
+                 "#SBATCH --account=acct", "#SBATCH --partition=grace", "#SBATCH --mem-per-cpu=8G", "#SBATCH --signal=B:USR1@600",
+                 "module load cray-python"]:
+        assert line in text.splitlines()
+    steps = [line for line in text.splitlines() if line.startswith("srun ")]
+    assert [line.split("--only ")[1].rstrip(" &").split() for line in steps] == [
+        [f"test/allotment_seasons25_2groups/maximin/train_seed_{s}", f"test/colours_noseasons/maximin/train_seed_{s}"] for s in [2, 5]]
+    assert f"EXPERIMENT_FILE={experiment['folder']}/run.yaml" in text.splitlines() and text.rstrip().endswith("wait")
+    subprocess.run(["bash", "-n", scripts[0]], check=True)
+    with pytest.raises(nt.NormsTestError, match="over 24"):
+        nt.job_scripts(experiment, "25:00:00")
 
 
 def test_the_shipped_pilot_file_tests_every_network_in_every_final_condition():

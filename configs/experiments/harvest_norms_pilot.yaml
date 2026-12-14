@@ -5,6 +5,7 @@
 # means a new name (src/norms_test.py).
 #   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --freeze
 #   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --max-workers 8
+#   or on Isambard: ... --job-scripts --time 01:00:00 --setup FILE, then from the experiment folder sbatch jobs/<society>.sh
 #   python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
 #   python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
 kind: norms_test
