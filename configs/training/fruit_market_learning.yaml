@@ -1,0 +1,17 @@
+# The learning parameters chosen by the learning-parameter sweep (docs/learning_sweep.md): fruit_market, sweep learning, configuration A3:c01
+# (learning_rate=0.000125, gamma=0.99, exploration_episodes=150, target_update_interval=50, max_experiences=300000, hidden_units=128, batch_size=128).
+# Ranking: runs/fruit_market/fruit_market_sweep_learning/A3/ranking.csv; commit e391bdfcef; written 2026-12-14T11:13:15 by python run.py sweep --fruit-market --write-final.
+# A learning part (src/training_config.py compose): combined with the environment's rewards and sanction parts.
+# final sha256: b0b95ed3c2174aea1264e3892c53e69f25dbe6b894b2b7e9c05bebf72ba225b5
+learning_rate: 0.000125
+gamma: 0.99
+batch_size: 128
+hidden_units: 128
+huber_delta: 1.0
+min_experiences: 100
+max_experiences: 300000
+target_update_interval: 50
+epsilon_start: 1.0
+epsilon_min: 0.01
+epsilon_decay: 0.0307
+max_training_episodes: null
