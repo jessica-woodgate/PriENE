@@ -56,7 +56,7 @@ then a preset:
 
 - **Prompts.** `python run.py train` or `python run.py test` asks for each setting in turn. Pressing enter takes the paper's value.
 - **Flags.** For example, `--scenario`, `--seasons`, `--days`, `--agent-type`, `--num-agents` and `--checkpoint`. `--yes` takes the
-  defaults for anything not given, instead of asking.
+  defaults for anything not explicitly provided.
 - **A file or an earlier run.** `--config <file.yaml>` reads a file. Every run records its settings in its `run.json`, so
   `--config <run folder>` runs it again. `--preset paper` gives the paper's settings.
 

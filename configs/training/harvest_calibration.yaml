@@ -1,0 +1,6 @@
+# The harvest sanction calibration's training config (README "Sanction calibration", step 2; configs/calibration/harvest.yaml):
+# the learning-parameter sweep's chosen parameters with harvest's rewards.
+compose:
+  learning: configs/training/harvest_learning.yaml
+  rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+  sanction: configs/training/sanctions/harvest.yaml   # 1.0, as harvest_final's; the calibration sets each candidate's f

@@ -1,9 +1,8 @@
 # The harvest sanction calibration (docs/sanction_calibration_plan.md §4.1): python run.py calibrate configs/calibration/harvest.yaml
 environment: harvest
 name: harvest_calibration                    # runs/harvest/harvest_calibration/
-training_config: configs/training/harvest_final.yaml   # its learning and rewards parts (the final runs were trained with an equal copy)
-selfish_runs: runs/harvest/harvest_final/train/baseline   # seed_<s>/: the final experiment's baseline runs
-f1_candidate_runs: runs/harvest/harvest_final/train       # <setup>/seed_<s>/: trained with sanction 1.0, reused as f_c = 1
+training_config: configs/training/harvest_calibration.yaml   # the sweep's learning parameters (harvest_learning.yaml) with harvest's rewards
+# No selfish_runs / f1_candidate_runs: harvest_final's runs used other learning parameters, so the calibration trains its own.
 training_seeds: [1, 2, 3, 4, 5]              # the final runs' seeds (configs/seeds.yaml: calibration shares final's)
 test_seed: 5000                              # the calibration's test seed
 episodes: 50                                 # N
