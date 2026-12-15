@@ -18,15 +18,18 @@ Candidate kinds (each a feature of the antecedent, giving one label per step):
     own_well_being    the agent's own well-being, bucketed by the well-being boundaries
     summary           a summary of the living others' well-being: min, mean or max, bucketed by the well-being boundaries (a label of
                       its own when no other is alive); or count_low, how many are in the lowest well-being bucket
-Own well-being and the summaries share one set of boundaries, so "low" means the same for the agent and for the others (Step 1B).
+    comparison        the agent's own well-being bucket against the bucket of the living others' min or mean: lower, same or higher (a
+                      label of its own when no other is alive)
+Own well-being, the summaries and the comparisons share one set of boundaries, so "low" means the same for the agent and for the others
+(Step 1B).
 
 The artefact (antecedent.json):
     {"format": "priene_antecedent", "version": 1, "environment", "num_agents", "observation_size",
      "well_being_boundaries": [...], "features": [spec, ...], "fitted": {how the boundaries were fitted}, "selection": {...}}
     Each spec: name, kind, display (the name as labels carry it), source ({"observation": index or [indices]}, {"dead_others": true} or
-    {"well_being": "own" | "others"}), and as its kind needs: boundaries and labels; special ([{"indices", "values", "label"}]: the label
-    when the observation's values at indices equal values, checked first); reduce and empty_label (summary); sign_labels (sign);
-    vocabulary (every label it can give, sorted: a label's code is its position). The antecedent's string is "IF," then the features'
+    {"well_being": "own" | "others" | "own_and_others"}), and as its kind needs: boundaries and labels; special ([{"indices", "values",
+    "label"}]: the label when the observation's values at indices equal values, checked first); reduce and empty_label (summary,
+    comparison); sign_labels (sign); comparison_labels (comparison: lower, same, higher); vocabulary (every label it can give, sorted: a label's code is its position). The antecedent's string is "IF," then the features'
     labels in order, joined by commas, as NormsModule.get_antecedent writes it.
 """
 import json
@@ -36,9 +39,9 @@ import numpy as np
 
 FORMAT = "priene_antecedent"
 VERSION = 1
-KINDS = ("scalar", "one_hot", "sign", "own_well_being", "summary")
+KINDS = ("scalar", "one_hot", "sign", "own_well_being", "summary", "comparison")
 REDUCTIONS = ("min", "mean", "max", "count_low")
-WELL_BEING_KINDS = ("own_well_being", "summary")
+WELL_BEING_KINDS = ("own_well_being", "summary", "comparison")
 
 
 def display(name):
@@ -59,7 +62,8 @@ def candidates(schema):
         one_hot: {name: {column name: index}}; targets: {name: [distance index, forward index, right index]};
         special_values: {name: [[value, label template], ...]} for scalars, a template's "{feature}" being the feature's display name;
         target_special_values: [[[distance, forward, right], label template], ...] for every target's three features;
-        well_being: true (own well-being and the summaries of living others' well-being); dead_others: true if agents can die
+        well_being: true (own well-being, the summaries of living others' well-being, and the comparisons of the two); dead_others: true
+        if agents can die
     """
     specs = []
     for name, index in schema.get("scalars", {}).items():
@@ -95,6 +99,11 @@ def candidates(schema):
                                     ("count_low", "others_low_well_being", "others with low well-being")]:
             specs.append({"name": name, "kind": "summary", "display": shown, "source": {"well_being": "others"}, "reduce": reduce,
                           "empty_label": f"no living others ({shown})", "fit": True})
+        for reduce, name, shown in [("min", "own_vs_min_other_well_being", "min other well-being"),
+                                    ("mean", "own_vs_mean_other_well_being", "mean other well-being")]:
+            specs.append({"name": name, "kind": "comparison", "display": f"own against {shown}", "source": {"well_being": "own_and_others"},
+                          "reduce": reduce, "comparison_labels": [f"own below {shown}", f"own same as {shown}", f"own above {shown}"],
+                          "empty_label": f"no living others (own against {shown})", "fit": True})
     if schema.get("dead_others"):
         specs.append({"name": "dead_others", "kind": "scalar", "display": "dead others", "source": {"dead_others": True}, "special": [],
                       "fit": True})
@@ -139,8 +148,8 @@ class Steps:
 
 
 def raw_values(spec, steps):
-    """A fitted candidate's values, before bucketing (NaN: none, e.g. a summary with no living others); a scalar's special values are
-    left out of fitting by special_mask"""
+    """A fitted candidate's values, before bucketing (NaN: none, e.g. a summary with no living others; a comparison's are the others'
+    summary it compares own well-being with); a scalar's special values are left out of fitting by special_mask"""
     source = spec["source"]
     if "observation" in source:
         return steps.obs[:, source["observation"]]
@@ -192,6 +201,8 @@ def vocabulary(spec, num_agents=None):
         labels += spec["labels"]
     if kind == "sign":
         labels += spec["sign_labels"]
+    if kind == "comparison":
+        labels += spec["comparison_labels"] + [spec["empty_label"]]
     if len(set(labels)) != len(labels):
         raise ValueError(f"{spec['name']} gives the same label twice: {labels}")
     return sorted(labels)
@@ -215,6 +226,12 @@ def label_indices(spec, steps):
             counts = np.sum(steps.others < low, axis=1)
         table = np.array([vocab[count_low_label(spec, n)] for n in range(steps.others.shape[1] + 1)])
         return table[counts]
+    if kind == "comparison":
+        boundaries = np.asarray(spec["boundaries"], dtype=float)
+        others = raw_values(spec, steps)
+        difference = np.sign(np.searchsorted(boundaries, steps.own, side="right") - np.searchsorted(boundaries, others, side="right"))
+        compared = np.array([vocab[label] for label in spec["comparison_labels"]])[difference + 1]
+        return np.where(np.isnan(others), vocab[spec["empty_label"]], compared)
     special, which = special_mask(spec, steps)
     if special.any():
         out[special] = np.array([vocab[s["label"]] for s in spec["special"]])[which[special]]
@@ -291,7 +308,7 @@ def fitted(spec, boundaries, values, num_agents):
     out = {key: value for key, value in spec.items() if key != "fit"}
     if spec.get("fit"):
         out["boundaries"] = [float(b) for b in boundaries]
-        if not (spec["kind"] == "summary" and spec["reduce"] == "count_low"):
+        if spec["kind"] != "comparison" and not (spec["kind"] == "summary" and spec["reduce"] == "count_low"):
             out["labels"] = bucket_labels(out, boundaries, values)
     out["vocabulary"] = vocabulary(out, num_agents)
     return out

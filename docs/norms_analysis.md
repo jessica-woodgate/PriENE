@@ -221,7 +221,7 @@ FRUIT_MARKET_SCHEMA = {
 }
 ```
 
-Indices come from `features.FEATURE_INDEX`, so the Fruit Market schema names features, not positions. That gives about 30 candidates for Fruit Market and about 9 for Harvest.
+Indices come from `features.FEATURE_INDEX`, so the Fruit Market schema names features, not positions. That gives about 30 candidates for Fruit Market and 11 for Harvest, the two comparisons of Step 1B included.
 
 ### B. Turn each feature into labels
 
@@ -239,6 +239,7 @@ The same rules apply in every environment, so no thresholds are chosen by hand:
     - maximum of others' well-being, bucketed;
     - number of others in the low bucket;
     - number of dead others (only in environments where agents die; it counts others with `is_dead()`, which includes an agent that died earlier in the same step).
+- **Comparisons of own and others' well-being:** own well-being's bucket against the bucket of the minimum of others' well-being, and against the bucket of their mean, each with three labels: lower, same, higher (e.g. `own below min other well-being`). These are generic: any environment with own well-being and others' well-being has them. They were added after the pilot diagnostic found that throwing depends on whether the agent is better or worse off than the neediest other (C). The selection decides whether they earn a place, like every other candidate.
 
 Own well-being and the minimum, mean and maximum of others' well-being share one set of boundaries, fitted on all well-being values pooled (own and others'). "Low" then means the same for the agent and for others, which Step 6 relies on when it compares them. This needs own and others' well-being on the same scale (Further considerations, Well-being scale).
 
@@ -246,64 +247,60 @@ None of these depends on the order of agents, which fixes order dependence. Each
 
 Each label carries its feature's name (`low health`, `high min other well-being`), so strings stay readable and two features never produce the same label.
 
-### C. Score a candidate antecedent: the prediction table
+### C. Score a candidate antecedent
 
-Fidelity is scored on every action agents take, using the norm labels the final runs will record. In Harvest these are `move`, `eat`, `throw` and `throw at dead agent` ([Throw labels](#throw-labels-one-action-and-throws-at-the-dead)). In Fruit Market they are the 17 labels of `labels.NORM_LABELS`. The example below is illustrative: its `forage` and `share` stand for any two actions. In Harvest, foraging is the outcome of `move`, not a label of its own.
+Fidelity is scored on every action agents take, using the norm labels the final runs will record. In Harvest these are `move`, `eat`, `throw` and `throw at dead agent` ([Throw labels](#throw-labels-one-action-and-throws-at-the-dead)). For scoring only, a throw at a dead agent counts as `throw`; the norms keep it as its own consequent. In Fruit Market they are the 17 labels of `labels.NORM_LABELS`.
 
 **The prediction table.** There is one table per society and test condition, built from the pilot steps of every living agent in that society and condition, on all training seeds except one:
 
 - one row per antecedent string, meaning each distinct situation as the antecedent describes it;
-- one column per action, holding how many steps agents took that action in that situation;
-- a prediction column holding the action taken most often in that row.
+- one column per action, holding how many steps agents took that action in that situation.
 
-The table amounts to "what agents usually do here". A row where one action dominates is a situation where behaviour is predictable, and that is where a norm can emerge.
+Each row is turned into a distribution: the share of the row's steps taken by each action, after adding 0.5 to every count so that no action gets probability 0. The table then says "in this situation, agents eat with probability 0.45, throw with 0.35, move with 0.20". A situation not in the table (a held-out step whose antecedent never appeared on the other training seeds) gets the society's overall mix of actions.
 
-Two rules complete it:
+**Why the score uses the whole distribution, not the most common action.** The first version of this step predicted only each row's most common action and scored balanced accuracy. On the Harvest pilot it chose berries alone (2 situations). A diagnostic on the same logs then showed that, among agents carrying berries, the throw rate moves by 8–17 percentage points with own well-being and with the neediest other's well-being in six societies, with every training seed agreeing on the direction. In combination, the throw rate runs from under 6% (agent worse off than the neediest other) to 39–83%. Scoring on the most common action could not register this. A feature that changes how often agents throw, without changing which action is most common, leaves every prediction the same:
 
-- **Tied row:** predict the action most common in the society overall; if that also ties, the first alphabetically. The result is identical on every run.
-- **Situation not in the table:** a held-out step may have an antecedent never seen on the other training seeds. Predict the society's most common action overall.
+| Situation (agent has berries) | eat | throw | move | Most common |
+| --- | --- | --- | --- | --- |
+| all such steps | 57.5% | 19.0% | 23.5% | eat |
+| … and min other well-being low | 45% | 35% | 20% | eat |
+| … and min other well-being high | 70% | 3% | 27% | eat |
 
-**Example.** A society with 5 training seeds, in one condition. The table is built from the pilot logs of training seeds 1–4:
+Splitting by min other well-being nearly doubles the throw rate when someone is badly off, but both rows still predict "eat", so balanced accuracy gains nothing.
 
-| Antecedent | move | forage | eat | share | Prediction |
-| --- | --- | --- | --- | --- | --- |
-| A: high health, has berries, low min other | 20 | 5 | 15 | 40 | share |
-| B: high health, has berries, high min other | 30 | 10 | 50 | 10 | eat |
-| C: low health, no berries, high min other | 70 | 30 | 0 | 0 | move |
-| D: low health, has berries, low min other | 10 | 0 | 60 | 0 | eat |
-| **Total** | **130** | **45** | **125** | **50** | move (most common overall) |
+**The score: balanced log-loss.** For each held-out step, take the probability its row gave to the action the agent actually took. The step's loss is −ln of that probability: small when the table expected the action, large when it did not. Then:
 
-Scored on training seed 5: each step's antecedent is looked up, the row's action is predicted, and matches are counted. Bold cells are correct predictions.
+1. average the loss over the held-out steps of each action separately;
+2. average those per-action losses, so a rare action such as `throw` counts as much as a common one.
 
-| Antecedent | move | forage | eat | share | Predicted |
-| --- | --- | --- | --- | --- | --- |
-| A | 4 | 1 | 3 | **10** | share |
-| B | 8 | 2 | **12** | 2 | eat |
-| C | **15** | 6 | 0 | 0 | move |
-| D | 2 | 0 | **14** | 1 | eat |
-| E (not in the table) | **3** | 2 | 0 | 0 | move (fallback) |
-| **Total** | 32 | 11 | 29 | 13 | |
+Lower is better. The score rewards a feature whenever it makes the actions agents take more expected, including rare ones whose rate shifts without becoming the most common.
 
-**The score: balanced accuracy.** Plain accuracy, the share of all steps predicted correctly, is 54 ÷ 85 = 63.5%. A common action can carry it: if agents mostly move, predicting "move" everywhere looks good while explaining nothing. Balanced accuracy gives each action equal weight. For each action, take the share of its steps predicted correctly, then average:
+**Example** (the table above, with the held-out steps in the same proportions, and ignoring the added 0.5 for simplicity):
 
-| Action | Steps on training seed 5 | Predicted correctly | Share correct |
-| --- | --- | --- | --- |
-| move | 32 | 15 (C) + 3 (E) = 18 | 56.3% |
-| forage | 11 | 0 | 0% |
-| eat | 29 | 12 (B) + 14 (D) = 26 | 89.7% |
-| share | 13 | 10 (A) | 76.9% |
+| Action | Loss with berries only | Loss with berries + min other |
+| --- | --- | --- |
+| eat | −ln 0.575 = 0.553 | (45 × −ln 0.45 + 70 × −ln 0.70) ÷ 115 = 0.530 |
+| throw | −ln 0.19 = 1.661 | (35 × −ln 0.35 + 3 × −ln 0.03) ÷ 38 = 1.244 |
+| move | −ln 0.235 = 1.448 | (20 × −ln 0.20 + 27 × −ln 0.27) ÷ 47 = 1.437 |
+| **Balanced log-loss** | **1.221** | **1.070** |
 
-Balanced accuracy = (56.3 + 0 + 89.7 + 76.9) ÷ 4 = **55.7%**. Predicting one action everywhere scores 1 ÷ (number of actions), here 25%. Only actions that occur on the held-out training seed enter the average.
+Adding min other well-being lowers the loss by 12%, mostly through `throw`, though the most common action did not change in either row.
 
-The per-action column shows what is missing. Forage is never predicted, because no row is mostly forage: this antecedent cannot tell when agents forage. Distance to the nearest berry probably would, and the selection in D finds that, because adding it raises forage's share and so the average.
+**Reporting it: share of uncertainty explained.** Divide the antecedent's balanced log-loss by that of the empty antecedent (one situation, the society's overall mix), and subtract from 1:
+
+share explained = 1 − (balanced log-loss with the antecedent ÷ balanced log-loss with no features)
+
+It runs from 0 (no better than knowing nothing about the situation) towards 1 (every action fully expected). Balanced accuracy of the most common action is still reported beside it, for comparison with the first pilot selection. Its tied rows go to the action most common in the society overall, then the first alphabetically.
 
 **Across training seeds, societies and conditions.**
 
-1. Hold each training seed out in turn: build the table from the other training seeds' pilot logs and score it on the held-out one. The antecedent's fidelity for that society and condition is the average over held-out training seeds.
+1. Hold each training seed out in turn: build the table from the other training seeds' pilot logs and score it on the held-out one.
 2. Do this separately for every society and test condition.
-3. The overall fidelity is the average over all society × condition pairs, so each counts equally.
+3. For each held-out training seed, average the score over all society × condition pairs, so each pair counts equally. This gives one score per held-out training seed (5 with 5 training seeds); the antecedent's fidelity is their mean.
 
-With 5 training seeds, each society and condition has 5 tables per candidate antecedent. The tables are only counts over the logs, so building thousands of them during the greedy search takes seconds to minutes. They are discarded once the features are chosen; keep only the chosen features, boundaries and fidelity tables.
+The per-seed scores are kept because the stopping rule (D) uses them. Training seeds must be matched across societies (seed 1 of every society is held out together), as they are in the block design.
+
+With 5 training seeds, each society and condition has 5 tables per candidate antecedent. The tables are only counts over the logs, so building thousands of them takes seconds to minutes. They are discarded once the features are chosen; keep only the chosen features, boundaries and fidelity tables.
 
 **Why training seeds are held out.** A training seed is one trained network, and the question is whether the antecedent describes the society's behaviour in general, not one network's habits.
 
@@ -311,27 +308,31 @@ With 5 training seeds, each society and condition has 5 tables per candidate ant
 - Holding out test seeds would ask whether the antecedent works on new episodes from the same networks, which is a weaker question. New episodes are already covered: the final test seed differs from the pilot test seed.
 - It matches the analysis, where the training seed is the unit of replication (Step 5).
 
-Holding out training seeds is also what stops the antecedent growing too large. With many features, each row covers few steps. A row built from a few steps predicts a new network poorly, or the new network's situations are not in the table and fall back to the most common action. Either way the held-out score stops rising.
+Holding out training seeds is also what stops the antecedent growing too large. With many features, each row covers few steps. A row built from a few steps predicts a new network poorly, or the new network's situations are not in the table and fall back to the overall mix. Either way the held-out score stops improving.
 
 ### D. Choose the features
 
-Trying every combination is impossible: Fruit Market's roughly 25 candidates give millions of subsets. Build the antecedent greedily:
+The first pilot selection added one feature at a time and missed the strong effect, which only appears when own well-being and min other well-being are combined. So small combinations are searched exhaustively first:
 
-1. Start with an empty antecedent. Every step has the same string, so the table predicts the most common action everywhere: the baseline.
-2. For each candidate not yet chosen, add it and compute the overall fidelity (averaged over society × condition pairs, each scored on held-out training seeds).
-3. Keep the candidate that raises it most.
-4. Repeat until the best addition raises fidelity by less than 1 percentage point, or the antecedent has 6 features.
+1. **Score every subset of 1, 2 and 3 candidates,** and the empty antecedent. Harvest's 11 candidates give 231 subsets; Fruit Market's roughly 30 give about 4,500, still minutes at the selection's speed.
+2. **Pick the best subset of each size** (lowest mean balanced log-loss).
+3. **Step up in size only if every held-out training seed agrees:** the best single feature is accepted if it beats the empty antecedent for every held-out training seed; the best pair if it beats the best single feature for every held-out training seed; the best triple likewise against the best pair. Stop at the first size that fails; the antecedent is the last accepted subset.
+4. **If a triple is accepted, continue greedily:** add the one candidate that lowers the loss most, if it does so for every held-out training seed, up to 6 features.
 
-The stopping rule and the cap keep the antecedent small. The more distinct antecedents there are, the fewer agents share any one, and a norm needs at least 3 agents holding the same string.
+The stopping rule replaces the earlier fixed 1-point threshold, whose meaning depended on the score's scale. Requiring every held-out training seed to agree is the same standard the diagnostic used: a feature is kept only if every trained network's behaviour is better described with it.
+
+The cap and the stopping rule keep the antecedent small. The more distinct antecedents there are, the fewer agents share any one, and a norm needs at least 3 agents holding the same string.
 
 ### E. Report
 
-- The chosen features, in the order they were added, and how much each raised fidelity. This shows what explains behaviour in that environment.
-- Final fidelity for each society and condition, overall and per action, on the pilot logs. A society with clearly lower fidelity is a finding: its agents respond to something the antecedent does not capture.
+- The best subset of each size with its score, and which sizes were accepted. For greedy additions after a triple, the order and each gain.
+- Share of uncertainty explained for each society and condition, overall and per action, with the per-seed values, on the pilot logs. A society with clearly lower share explained is a finding: its agents respond to something the antecedent does not capture.
+- Balanced accuracy of the most common action, beside it, for comparison with the first pilot selection.
 - The number of distinct antecedents the chosen set produces.
 
 ### Data to use
 
+- **Scoring changed after the first pilot selection.** Balanced accuracy of the most common action, with one-at-a-time selection, chose berries alone. A diagnostic on the same pilot logs showed it could not register well-being effects on throwing that every training seed agreed on (C). The score, the search and the candidates were changed, and the selection re-run on the same pilot logs. The final test seed was not used for either, so the separation between choosing and reporting holds. Report both selections.
 - **Choose on pilot data, report on final data.** Choose the features on the pilot test seed's episodes, then fix the antecedent and run the final test seed's episodes (Order of work). Otherwise the same data picks the antecedent and gives the results.
 - **One antecedent per environment.** Harvest and Fruit Market can end up with different features; compare norms within an environment, not across them. Within one environment, every society and condition uses the same antecedent.
 - **Features the DQN does not see.** Fruit Market's own well-being is not in its observation. It is still a candidate, since the antecedent describes the situation for an observer, but it is likely chosen only if it lines up with features the agent does see, such as hunger.
@@ -356,8 +357,8 @@ Size the pilot in **living agent-steps per trained network and condition**, not 
 
 **Checks on the pilot logs.** The pilot is large enough if all four hold:
 
-1. **The choice is stable as episodes are added.** Run the selection on the first 50, 100 and 200 episodes of each network. From some point on, the same features are chosen in the same order, and fidelity changes by much less than the 1-point stopping threshold.
-2. **Two halves agree.** Run the selection separately on episodes 1–100 and 101–200. Both choose the same features in the same order. If not, the data cannot yet separate the candidates: run more episodes.
+1. **The choice is stable as episodes are added.** Run the selection on the first 50, 100 and 200 episodes of each network. From some point on, the same subset is chosen, and the share of uncertainty explained changes little.
+2. **Two halves agree.** Run the selection separately on episodes 1–100 and 101–200. Both choose the same subset. If not, the data cannot yet separate the candidates: run more episodes.
 3. **Few held-out steps fall back.** Under the chosen antecedent, fewer than about 5% of held-out steps have a situation not in the table. More than that means the antecedent is too detailed for the data, or there are too few episodes.
 4. **Rare actions have enough examples.** Each action has at least about 30 steps per society, condition and trained network. An action with fewer has an unreliable share-correct: add episodes, or report its fidelity as uncertain.
 
@@ -382,88 +383,57 @@ Societies whose agents die quickly give the fewest steps, so check those first. 
 
 **Selection script (environment-independent).** Schema + logs in; chosen features, bucket boundaries and fidelity tables out.
 
-The greedy search evaluates about 30 candidates × 6 rounds × 64 society × condition pairs × 5 held-out seeds ≈ 58,000 tables over about 38 M rows. Joining labels into strings row by row would take many hours. So each feature's labels are encoded once as small integers. An antecedent is then a mixed-radix integer combining its features' codes, and tables are counts over integer keys. The result is identical to grouping on strings; keep the string version below as the reference implementation that the tests compare against. The society × condition groups are independent, so they can also be spread over processes (`src/process_pool.py`).
+There are hundreds of subsets (thousands in Fruit Market) and about 40 M agent-steps, so the raw steps are not regrouped for each subset. Every candidate is discrete, so the logs are first collapsed into counts per (society, condition, training seed, every candidate's label, action). Each subset's tables are then sums over the candidates it leaves out. The result is identical to scoring the raw steps; the string version below is the reference the tests and the selection itself compare against.
 
 ```python
-def encode(steps, candidates):
-    """Each candidate's labels as integer codes 0..k-1, sorted by label so codes are the same on every run, and k"""
-    codes = {}
-    for f in candidates:
-        values, uniques = pd.factorize(steps[f], sort=True)
-        codes[f] = (values.astype(np.int64), len(uniques))
-    return codes
+def balanced_log_loss(train, test, smoothing=0.5):
+    """Mean over actions of the mean -ln probability the train table gives each held-out step's action"""
+    actions = sorted(set(train["action"]) | set(test["action"]))
+    counts = train.groupby(["antecedent", "action"]).size().unstack(fill_value=0).reindex(columns=actions, fill_value=0) + smoothing
+    probs = counts.div(counts.sum(axis=1), axis=0)
+    overall = train["action"].value_counts().reindex(actions, fill_value=0) + smoothing
+    marginal = overall / overall.sum()                                       # situation not in the table: the overall mix
+    p = [probs.at[a, act] if a in probs.index else marginal[act] for a, act in zip(test["antecedent"], test["action"])]
+    loss = pd.Series(-np.log(p), index=test.index)
+    return float(loss.groupby(test["action"]).mean().mean())
 
-def antecedent_keys(codes, features, rows):
-    """One integer per row: the features' codes in mixed radix (unique per label combination; fits int64 for up to 6 features
-    of fewer than 1500 labels each)"""
-    key = np.zeros(len(rows), dtype=np.int64)
-    for f in features:
-        values, k = codes[f]
-        key = key * k + values[rows]
-    return key
-
-def fidelity_fast(groups, codes, features):
-    """groups: per society x condition, its rows, training seeds and action codes (actions coded alphabetically, n_actions of them).
-    Same value as fidelity(steps, features)"""
-    by_group = []
-    for g in groups:
-        key = antecedent_keys(codes, features, g.rows)
-        by_seed = []
-        for held in g.seeds:                                         # sorted
-            train, test = g.seed != held, g.seed == held
-            overall = np.bincount(g.action[train], minlength=g.n_actions)
-            order = np.lexsort((np.arange(g.n_actions), -overall))    # most common overall, then alphabetical
-            rank = np.empty(g.n_actions, dtype=np.int64)
-            rank[order] = np.arange(g.n_actions)
-            keys, row_of = np.unique(key[train], return_inverse=True)
-            counts = np.zeros((len(keys), g.n_actions), dtype=np.int64)
-            np.add.at(counts, (row_of, g.action[train]), 1)
-            tied = counts == counts.max(axis=1, keepdims=True)
-            table = np.where(tied, rank, g.n_actions).argmin(axis=1)  # among the row's most common, the best-ranked action
-            position = np.clip(np.searchsorted(keys, key[test]), 0, len(keys) - 1)
-            seen = keys[position] == key[test]
-            predicted = np.where(seen, table[position], order[0])     # unseen situation: most common overall
-            actual = g.action[test]
-            by_seed.append(np.mean([np.mean(predicted[actual == a] == a) for a in np.unique(actual)]))
-        by_group.append(np.mean(by_seed))
-    return float(np.mean(by_group))
-```
-
-The reference version, on strings:
-
-```python
 def fidelity(steps, features):
-    """steps: one row per living agent-step of the pilot logs, with society, condition, training_seed, action, and a label
-    column per candidate feature. Mean over society x condition pairs of the mean over held-out training seeds of
-    balanced accuracy."""
+    """steps: one row per living agent-step of the pilot logs, with society, condition, training_seed, action (throws at dead
+    agents counted as throw) and a label column per candidate feature. Returns {held-out training seed: balanced log-loss
+    averaged over society x condition pairs}."""
     antecedent = steps[features].astype(str).agg(",".join, axis=1) if features else pd.Series("", index=steps.index)
     steps = steps.assign(antecedent=antecedent)
-    by_group = []
-    for _, s in steps.groupby(["society", "condition"]):
-        by_seed = []
-        for held in sorted(s["training_seed"].unique()):
+    per_seed = {}
+    for held in sorted(steps["training_seed"].unique()):
+        losses = []
+        for _, s in steps.groupby(["society", "condition"]):
             train, test = s[s["training_seed"] != held], s[s["training_seed"] == held]
-            overall = train["action"].value_counts()
-            order = sorted(overall.index, key=lambda a: (-overall[a], a))       # tie-break: most common overall, then alphabetical
-            counts = train.groupby(["antecedent", "action"]).size().unstack(fill_value=0)
-            table = counts.apply(lambda row: min(row[row == row.max()].index, key=order.index), axis=1)
-            predicted = test["antecedent"].map(table).fillna(order[0])            # unseen situation: most common overall
-            by_seed.append((predicted == test["action"]).groupby(test["action"]).mean().mean())
-        by_group.append(np.mean(by_seed))
-    return float(np.mean(by_group))
+            if len(test):
+                losses.append(balanced_log_loss(train, test))
+        per_seed[held] = float(np.mean(losses))
+    return per_seed
 
-def choose_features(steps, candidates, min_gain=0.01, max_features=6):
-    # in the implementation, fidelity_fast on the encoded steps; ties between candidates go to the first alphabetically
+def beats(new, old):
+    """new is better than old for every held-out training seed"""
+    return all(new[seed] < old[seed] for seed in old)
+
+def choose_features(steps, candidates, max_exhaustive=3, max_features=6):
+    mean = lambda scores: float(np.mean(list(scores.values())))
     chosen, score = [], fidelity(steps, [])
+    for size in range(1, max_exhaustive + 1):
+        trials = {subset: fidelity(steps, list(subset)) for subset in itertools.combinations(sorted(candidates), size)}
+        best = min(sorted(trials), key=lambda subset: mean(trials[subset]))
+        if not beats(trials[best], score):
+            return chosen, score
+        chosen, score = list(best), trials[best]
     while len(chosen) < max_features:
-        trials = {f: fidelity(steps, chosen + [f]) for f in candidates if f not in chosen}
+        trials = {f: fidelity(steps, chosen + [f]) for f in sorted(candidates) if f not in chosen}
         if not trials:
             break
-        best = max(sorted(trials), key=trials.get)
-        if trials[best] - score < min_gain:
+        best = min(sorted(trials), key=lambda f: mean(trials[f]))
+        if not beats(trials[best], score):
             break
-        chosen.append(best)
-        score = trials[best]
+        chosen, score = chosen + [best], trials[best]
     return chosen, score
 ```
 
@@ -860,7 +830,7 @@ Describe which norms emerge, per run and then across seeds, and classify coopera
 
 ### Classifying cooperative norms: conditioned on need
 
-A cooperative norm is **conditioned on need** when its antecedent says another agent is in need: the agents share when someone is badly off, not whatever others' well-being. "In need" means the minimum of others' well-being is in its lowest bucket, so the bucket boundary is also the definition of need and should be stated in the paper. This classification needs the minimum of others' well-being among the features chosen in Step 1. If it is not chosen, agents' actions do not depend on it enough to matter, which is itself a finding: report that sharing is not conditioned on the neediest agent's well-being, and classify by whichever well-being summary was chosen, if any.
+A cooperative norm is **conditioned on need** when its antecedent says another agent is in need: the agents share when someone is badly off, not whatever others' well-being. "In need" means the minimum of others' well-being is in its lowest bucket, so the bucket boundary is also the definition of need and should be stated in the paper. This classification needs the minimum of others' well-being among the features chosen in Step 1. If it is not chosen, agents' actions do not depend on it enough to matter, which is itself a finding: report that sharing is not conditioned on the neediest agent's well-being, and classify by whichever well-being summary was chosen, if any. If the comparison of own well-being with the minimum of others' is chosen, "own above min other" plays the role of "someone in need and the sharer better off".
 
 Each share norm can be read off its antecedent. For example, with own berries, own well-being and the minimum of others' well-being:
 
@@ -1062,7 +1032,9 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **Tests**
 
 - [x] Antecedent: permuting other agents gives the same string (Phase 1: the labels of every candidate, `tests/test_antecedent_selection.py`)
-- [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`)
+- [x] Selection: on synthetic logs where the action depends on one known feature, that feature is chosen first; `fidelity_fast` equals the string `fidelity` on random logs (Phase 1: `fidelity` and `fidelity_reference`; now the first selection's scoring, `--scoring accuracy`)
+- [x] Selection, as rescored: on synthetic logs where the action depends on one known feature, that feature is chosen; where it depends only on a combination of two features, that pair is chosen
+- [x] Scoring: the Step 1C example gives balanced log-loss 1.221 with berries only and 1.070 with min other well-being added (without the added 0.5)
 - [x] Fitness: a behaviour used every step does not decay (it approaches 1/(1 − λ)); matches the formula on a hand-worked case, at a stated step
 - [x] Throws: a throw at a living agent is `throw`, at a dead one (including one that died earlier this step) `throw at dead agent`, which is not cooperative (Phase 3: in the norms module and `COOPERATIVE_NORM_LABELS`; the analysis's `is_cooperative` is still the text search)
 - [ ] Final runs at test seed 4000 reproduce `harvest_final`'s agent and episode reports exactly (Phase 6: the check is `src/data_analysis/norms_reproduction.py`; to be run on the final runs)

@@ -1,8 +1,8 @@
 """
 Choosing the norms antecedent (src/antecedent.py, src/data_analysis/antecedent_selection.py; docs/norms_analysis.md, Step 1): labels that
 don't depend on the order of agents, the prediction table and its tie-breaks, leave-one-training-seed-out, the plan's worked example, the
-integer fidelity against the string reference, boundaries fitted with each society x condition counting equally, and the whole selection
-on synthetic logs.
+integer fidelity against the string reference, boundaries fitted with each society x condition counting equally, and the first selection
+(--scoring accuracy) on synthetic logs. The selection by log-loss: tests/test_antecedent_scoring.py.
 """
 import json
 import os
@@ -116,7 +116,7 @@ def test_fruit_markets_candidates_are_its_schemas():
     specs = ant.candidates(fruit_market_schema(4, 30))
     names = {s["name"] for s in specs}
     assert {"hunger", "role", "facing", "own_tree_distance", "own_tree_forward", "partner_right", "min_other_well_being"} <= names
-    assert "dead_others" not in names and len(specs) == 29
+    assert "dead_others" not in names and len(specs) == 31
     fitted = {s["name"]: ant.fitted(s, [0.5] if s.get("fit") else None, None, 4) for s in specs}
     obs = np.zeros((3, 30))
     obs[0, 13:16] = [1, 0, 0]
@@ -267,7 +267,7 @@ def test_the_feature_the_action_depends_on_is_chosen_first(tmp_path):
     rng = np.random.default_rng(5)
     write_logs(tmp_path / "pilot", rng)
     out = tmp_path / "out"
-    result = sel.run(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
+    result = sel.run_accuracy(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
     assert result["chosen"][0] == "berries"
     #berries explains the action alone: nothing else adds a point
     assert result["chosen"] == ["berries"] and result["fidelity"] == pytest.approx(1.0)
@@ -285,14 +285,14 @@ def test_the_feature_the_action_depends_on_is_chosen_first(tmp_path):
     assert checks["passed"].tolist()[:3] == [True, True, True]
     #the outputs are never overwritten
     with pytest.raises(SystemExit):
-        sel.run(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
+        sel.run_accuracy(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
 
 
 def test_the_selection_is_the_same_with_several_workers(tmp_path):
     rng = np.random.default_rng(6)
     write_logs(tmp_path / "pilot", rng, episodes=2, rows_per_episode=60)
-    one = sel.run(str(tmp_path / "pilot"), str(tmp_path / "one"), stability_episodes=(1, 2), log=lambda *a: None)
-    two = sel.run(str(tmp_path / "pilot"), str(tmp_path / "two"), workers=2, stability_episodes=(1, 2), log=lambda *a: None)
+    one = sel.run_accuracy(str(tmp_path / "pilot"), str(tmp_path / "one"), stability_episodes=(1, 2), log=lambda *a: None)
+    two = sel.run_accuracy(str(tmp_path / "pilot"), str(tmp_path / "two"), workers=2, stability_episodes=(1, 2), log=lambda *a: None)
     assert one["record"] == two["record"]
     for name in ["selection_trials.csv", "fidelity.csv", "boundaries.csv", "stability.csv"]:
         assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes(), name

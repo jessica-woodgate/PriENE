@@ -26,6 +26,8 @@ def schema(num_agents, observation_size):
         "well_being": True,
         #agents die, so the number of dead others is a candidate
         "dead_others": True,
+        #for scoring an antecedent only, a throw at a dead agent counts as a throw (Step 1C); the norms keep it as its own consequent
+        "scoring_labels": {"throw at dead agent": "throw"},
         #where the observation holds well-being, to compare with the ethics vector (the well-being scale check): own, and each other
         #agent's in id order
         "observation_well_being": {"own": DAYS_LEFT, "others": list(range(4, 4 + n_others))},

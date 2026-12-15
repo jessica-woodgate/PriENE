@@ -124,7 +124,7 @@ def test_quartiles_split_at_the_quarters_and_tertiles_are_unchanged():
 def test_the_refit_keeps_the_chosen_features_and_refits_only_their_boundaries(tmp_path):
     rng = np.random.default_rng(7)
     write_logs(tmp_path / "pilot", rng, episodes=2, rows_per_episode=90)
-    main = sel.run(str(tmp_path / "pilot"), str(tmp_path / "main"), stability_episodes=(1, 2), log=lambda *a: None)
+    main = sel.run_log_loss(str(tmp_path / "pilot"), str(tmp_path / "main"), stability_episodes=(1, 2), log=lambda *a: None)
     artefact = str(tmp_path / "main" / "antecedent.json")
     refit = sel.refit(str(tmp_path / "pilot"), artefact, 4, str(tmp_path / "quartiles"), log=lambda *a: None)
     record = refit["record"]
