@@ -7,9 +7,10 @@ every test episode as an independent replicate, which with several trained runs 
 
     python -m src.data_analysis.legacy_analysis configs/experiments/harvest_final.yaml
 
-reads the current analysis's results on the original metrics in <experiment folder>/analysis/ (read_original: analysis_shared/ and
-analysis_agent_totals/'s episodes.csv, the episode-level metrics, and per_seed.csv; analysis_agent_totals/selection.csv, the PriENE
-chosen in each condition; and PriENE's contrasts, priene_contrasts.csv) and writes into <experiment folder>/analysis/analysis_legacy/:
+reads the current analysis's results on the original metrics in its folder (multiseed_analysis.analysis_folder: <experiment
+folder>/analysis/, or its analysis_1/ if it has one; read_original: analysis_shared/ and analysis_agent_totals/'s episodes.csv, the
+episode-level metrics, and per_seed.csv; analysis_agent_totals/selection.csv, the PriENE chosen in each condition; and PriENE's
+contrasts, priene_contrasts.csv) and writes into that folder's analysis_legacy/:
     legacy_anova.csv -- the one-way ANOVA across societies, per variant (and seed), condition, metric and family
     legacy_tukey.csv -- Tukey's HSD on every pair of the family's societies, and the verdict (significant only if the ANOVA is too)
     legacy_cohens_d.csv -- Cohen's d of PriENE against every other society (pooled sd of the episode values) and its label
@@ -483,7 +484,7 @@ def read_original(analysis):
 
 def analyse(path, analysis=None, out=None, workers=1, log=print):
     folder = msa.experiment_folder(path)
-    analysis = analysis or os.path.join(folder, "analysis")
+    analysis = analysis or msa.analysis_folder(folder)
     out = out or os.path.join(analysis, "analysis_legacy")
     if os.path.abspath(out) in {os.path.abspath(analysis)} | {os.path.abspath(p) for p in glob.glob(os.path.join(analysis, "analysis_*"))
                                                              if not p.endswith("analysis_legacy")}:
@@ -534,9 +535,9 @@ def analyse(path, analysis=None, out=None, workers=1, log=print):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment", help="An experiment's folder or its experiment file (as multiseed_analysis takes)")
-    parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis)")
-    parser.add_argument("--out", help="Where to write (default <experiment folder>/analysis/analysis_legacy; never into the analysis's "
-                                      "results)")
+    parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis, or its "
+                                           "analysis_1/ if it has one)")
+    parser.add_argument("--out", help="Where to write (default analysis_legacy/ in the current analysis's folder; never into its results)")
     parser.add_argument("--workers", type=int, default=min(9, os.cpu_count() or 1), help="Conditions tested at once")
     args = parser.parse_args()
     analyse(args.experiment, args.analysis, args.out, args.workers)

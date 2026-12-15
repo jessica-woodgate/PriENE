@@ -296,6 +296,14 @@ ways of computing the metrics*): `analysis_shared/` holds the metrics every way 
 - plots and the paper's tables;
 - with `--aggregations`, PriENE chosen in each way of computing the metrics, and how the verdicts change (`analysis/summary.md`).
 
+`harvest_final` has two analyses: the one above is in `analysis/analysis_1/` (the scripts use that folder where it exists), and a second,
+mostly descriptive one is in `analysis/analysis_2/`: the metrics at every step, and box plots and comparison tables of the episode
+metrics with health added (`docs/data_analysis.md`, *The second analysis*):
+
+```bash
+python -m src.data_analysis.descriptive_analysis configs/experiments/harvest_final.yaml
+```
+
 ## Testing
 
 The test suite covers the agents and their modules, the DQN, the scenarios, full simulations, the run interface, the experiment runners,

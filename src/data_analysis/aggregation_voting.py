@@ -4,15 +4,19 @@ which stays as it is and still decides which aggregation the tests and tables ca
 
     python -m src.data_analysis.aggregation_voting configs/experiments/harvest_final.yaml
 
-The candidates are the aggregations. Each (metric, training seed) is one voter with one vote: it ranks the candidates by their run means
-of that metric at that seed, best first in the metric's own direction. Two ways of counting the same ballots:
+The candidates are the aggregations. Each metric is one voter with one vote per condition: it ranks the candidates by their means over the
+training seeds, best first in the metric's own direction (--seeds separate: each metric at each seed is a voter, ranking the run means of
+that seed). The metrics: the current rule's without M5, and with M6 (VOTING_METRICS; --metrics names others, health's too). Two ways of
+counting the same ballots:
     Borda count -- with n candidates, a ballot gives its first n - 1 points and its last 0; tied candidates share their positions' points
     Condorcet -- the candidates head to head, by how many ballots rank one strictly above the other. The Condorcet winner beats every
         other; there may be none (a cycle, or a drawn pair), so the Schulze method (strongest paths) gives the full ranking, and the
         Copeland score (pairwise wins minus losses) is a cross-check
 
-Reads the analysis's results on the original metrics in <experiment folder>/analysis/ (analysis_shared/ and analysis_agent_totals/'s
-per_seed.csv, and the latter's selection.csv: the current rule's choice) and writes into <experiment folder>/analysis/analysis_voting/:
+Reads the analysis's results on the original metrics in its folder (multiseed_analysis.analysis_folder: <experiment folder>/analysis/, or
+its analysis_1/ if it has one; analysis_shared/ and analysis_agent_totals/'s per_seed.csv, and the latter's selection.csv: the current
+rule's choice), and M6 and health from the second analysis's (descriptive_analysis; analysis_2/analysis_episode_mean/'s m6_per_seed.csv and
+health_per_seed.csv). Writes into the second analysis's analysis_voting/, or the first's if no metric is from the second:
     ranking.csv -- per condition, a row per aggregation: Borda total, mean and rank, Copeland score, Schulze rank, the current rule's rank
     condorcet.csv -- per condition: the ballots used and dropped, the Condorcet winner (if any), the cycles, and each method's winner
     ballots.csv -- every ballot: each aggregation's rank on it (1 = best; tied ones share the mean of their positions)
@@ -31,10 +35,19 @@ import os
 import numpy as np
 import pandas as pd
 
+from src.data_analysis import descriptive_analysis as second
 from src.data_analysis import multiseed_analysis as msa
 
 LOGGER = logging.getLogger(__name__)
 FOLDER = "analysis_voting"
+#the metrics that vote: the current rule's, with M6 (do all agents survive) in place of M5 (how long the episode lasts)
+VOTING_METRICS = [m for m in msa.SELECTION_METRICS if m != second.M5] + [second.M6]
+#the metrics only the second analysis has, by the name of their file (<name>_per_seed.csv)
+EXTRA_METRICS = {"m6": [second.M6], "health": second.HEALTH_METRICS}
+#one ballot per metric, from the means over seeds; or one per metric and seed
+AVERAGED, SEPARATE = "averaged", "separate"
+#the averaged ballots' training_seed
+SEEDS_MEAN = "mean"
 #what to do with a ballot on which a candidate has no value
 DROP, WORST, ERROR = "drop", "worst", "error"
 #the pairwise heatmap: the share of ballots the row wins, from the column's side through an even split (neutral) to the row's
@@ -58,9 +71,26 @@ def rank_values(values, lower_is_better=False, atol=0.0, rtol=0.0):
     return positions.groupby(groups).transform("mean").reindex(values.index)
 
 
+def averaged_over_seeds(run_means):
+    """
+    Run means (per_seed.csv's rows) as one row per condition, metric and society: its mean over the training seeds, each weighing the
+    same, with training_seed SEEDS_MEAN. A society without a value at every seed has none (NaN, so build_ballots' missing decides):
+    otherwise it would be compared on other seeds than the rest
+    """
+    cell = ["test_condition", "metric", "society"]
+    repeated = run_means.duplicated(cell + ["training_seed"])
+    if repeated.any():
+        raise ValueError(f"{int(repeated.sum())} repeated values of a society's metric at a seed")
+    seeds = run_means["training_seed"].nunique()
+    averaged = run_means.groupby(cell)["mean"].agg(["mean", "count"]).reset_index()
+    averaged["mean"] = averaged["mean"].where(averaged.pop("count") == seeds)
+    return averaged.assign(training_seed=SEEDS_MEAN)
+
+
 def build_ballots(run_means, candidates, metrics, lower_is_better, atol=0.0, rtol=0.0, missing=DROP):
     """
-    Every (metric, training seed)'s ballot, from one condition's run means (per_seed.csv's rows: metric, society, training_seed, mean).
+    Every (metric, training seed)'s ballot, from one condition's run means (per_seed.csv's rows: metric, society, training_seed, mean), or
+    every metric's from averaged_over_seeds' rows.
     missing: a ballot on which a candidate has no value is dropped with a warning (drop), kept with those candidates tied last (worst;
     still dropped if no candidate has a value), or refused (error).
     Returns (ballots: a row per metric and training_seed, a column per candidate, its rank), [the (metric, seed) dropped]
@@ -190,13 +220,18 @@ def vote(ballots):
     return {"ranking": ranking, "pairwise": pairwise, "condorcet_winner": condorcet_winner(pairwise), "cycles": majority_cycles(pairwise)}
 
 
-def vote_by_condition(seed_means, chosen_table, candidates, metrics, lower_is_better, atol=0.0, rtol=0.0, missing=DROP):
+def vote_by_condition(seed_means, chosen_table, candidates, metrics, lower_is_better, atol=0.0, rtol=0.0, missing=DROP, seeds=AVERAGED):
     """
     Every condition's vote, and all_conditions' (each run's mean over the conditions), as the current rule groups them. seed_means:
-    per_seed.csv's rows; chosen_table: selection.csv. Returns {condition: vote's results, with "ballots", "dropped", "current_rank" in
-    the ranking, and "means" (the candidates' means over seeds, metrics x candidates: what the current rule ranks)}
+    per_seed.csv's rows; chosen_table: selection.csv; seeds: AVERAGED (a ballot per metric) or SEPARATE (one per metric and seed).
+    Returns {condition: vote's results, with "ballots", "dropped", "current_rank" in the ranking, and "means" (the candidates' means
+    over seeds, metrics x candidates)}
     """
+    if seeds not in (AVERAGED, SEPARATE):
+        raise ValueError(f"seeds must be {AVERAGED} or {SEPARATE}, not {seeds!r}")
     every = pd.concat([seed_means, msa.averaged_over_conditions(seed_means)], ignore_index=True)
+    if seeds == AVERAGED:
+        every = averaged_over_seeds(every)
     results = {}
     for condition in sorted(seed_means["test_condition"].unique()) + [msa.ALL_CONDITIONS]:
         group = every[every["test_condition"] == condition]
@@ -279,10 +314,14 @@ def pairwise_plot(results, path):
 
 
 def head_to_head(result, a, b, lower_is_better):
-    """How a and b compare as the vote sees them (ballots, and each seed's) and as the current rule does (metrics of the seeds' means)"""
+    """How a and b compare as the vote sees them: the metrics each is ahead on; or, with a ballot per seed, the ballots (and each seed's)
+    and the metrics of the seeds' means"""
     ballots, means = result["ballots"], result["means"]
     above = ballots[a] < ballots[b]
     below = ballots[a] > ballots[b]
+    if set(ballots.index.get_level_values("training_seed")) == {SEEDS_MEAN}:
+        ahead = {name: ", ".join(which.index[which].get_level_values("metric")) or "none" for name, which in [(a, above), (b, below)]}
+        return f"{a} against {b}: {int(above.sum())}–{int(below.sum())} on ballots ({a} ahead on {ahead[a]}; {b} ahead on {ahead[b]})"
     by_seed = pd.DataFrame({"above": above, "below": below}).groupby(level="training_seed").sum()
     sign = np.array([-1 if metric in lower_is_better else 1 for metric in means.index])
     difference = (means[a] - means[b]) * sign
@@ -320,13 +359,51 @@ The ballots aren't independent: the metrics are related, and one seed's {metrics
 lead in ballots is not a measure of certainty. This is a description; nothing is tested."""
 
 
-def summary(results, lower_is_better):
-    """summary.md"""
-    table = condorcet_table(results)
+EXPLANATION_AVERAGED = """## How to read this
+
+**Candidates and voters.** The candidates are the aggregations ({candidates}). Each metric is one voter with one equal vote per condition,
+ranking the candidates by their means over the {seeds} training seeds: {metrics} ballots per condition. Lower is better on {lower}; higher
+is better on the rest. No norm metric votes.
+
+**The metrics.** {metric_names}. Against the current rule's: added {added}; left out {left_out}.
+
+**How the current rule differs from the vote.** The current rule also averages each metric over the seeds, ranks the candidates once per
+metric, and averages those ranks. On the same metrics that is this Borda count, so where they differ here, it is because of the metrics
+added or left out, or the current rule's tie-breaks (the vote has none: tied candidates share the place). Schulze counts the same
+ballots differently, so it can differ from both.
+
+**The size of a seed's result counts.** As the seeds are averaged first, one run that is far worse (or better) than the others can move a
+candidate's mean, and so its rank, on many metrics at once.
+
+**Borda and Condorcet.** Borda counts positions, so it rewards a candidate that is rarely last. Condorcet counts only who wins each
+pair, so it rewards one that beats each other candidate on more ballots, however badly it does on the rest. With so few ballots, one
+metric can decide a pair, and an even split ({half}–{half}) is a draw.
+
+**The grouping.** As the current rule's: *each test condition* votes on its own. *{all}* is not those votes added up: each metric is
+averaged over the {conditions} conditions as well as the seeds, then votes once. Conditions where a metric takes larger values or varies
+more therefore weigh more on it.
+
+The ballots aren't independent: the metrics are related, and come from the same trained networks. A lead in ballots is not a measure of
+certainty. This is a description; nothing is tested."""
+
+
+def explanation(results, lower_is_better, training_seeds):
+    """summary.md's "How to read this", for the kind of ballots in results; training_seeds: how many were run"""
     first = next(iter(results.values()))
-    metrics = len(first["means"])
-    seeds = first["ballots"].index.get_level_values("training_seed").nunique()
-    conditions = len(results) - 1
+    names = list(first["means"].index)
+    averaged = set(first["ballots"].index.get_level_values("training_seed")) == {SEEDS_MEAN}
+    metrics, conditions = len(names), len(results) - 1
+    listed = lambda chosen: ", ".join(chosen) or "none"
+    return (EXPLANATION_AVERAGED if averaged else EXPLANATION).format(
+        candidates=", ".join(first["ballots"].columns), metrics=metrics, seeds=training_seeds, ballots=metrics * training_seeds,
+        lower=", ".join(m for m in names if m in lower_is_better) or "none of them", all=msa.ALL_CONDITIONS, conditions=conditions,
+        pooled=metrics * training_seeds * conditions, metric_names=listed(names), half=f"{metrics / 2:g}",
+        added=listed([m for m in names if m not in msa.SELECTION_METRICS]), left_out=listed([m for m in msa.SELECTION_METRICS if m not in names]))
+
+
+def summary(results, lower_is_better, training_seeds):
+    """summary.md; training_seeds: how many were run"""
+    table = condorcet_table(results)
     disagree = table[~table["all_agree"]]
     cell = lambda row, name: row[f"{name}_winner"]
     lines = ["# Choosing among the aggregations by voting", "",
@@ -344,9 +421,7 @@ def summary(results, lower_is_better):
             f"{c}: " + ", ".join(f"{m} seed {s}" for m, s in r["dropped"]) for c, r in results.items() if r["dropped"]) + "."]
     else:
         lines += ["", "No ballot was dropped."]
-    lines += ["", EXPLANATION.format(candidates=", ".join(first["ballots"].columns), metrics=metrics, seeds=seeds, ballots=metrics * seeds,
-                                     lower=", ".join(m for m in first["means"].index if m in lower_is_better) or "none of them",
-                                     all=msa.ALL_CONDITIONS, conditions=conditions, pooled=metrics * seeds * conditions)]
+    lines += ["", explanation(results, lower_is_better, training_seeds)]
     lines += ["", "## Where the methods differ", ""]
     for _, r in disagree.iterrows():
         result = results[r["test_condition"]]
@@ -366,29 +441,38 @@ def summary(results, lower_is_better):
     return "\n".join(lines)
 
 
-def read_inputs(analysis):
-    """The original metrics' run means (analysis_shared/ and the original calculation's per_seed.csv, the selection metrics only), the
-    current rule's choices (the original calculation's selection.csv), and the paths read"""
+def read_inputs(analysis, metrics=None, episode_means=None):
+    """The metrics' run means (default: the selection metrics; analysis_shared/ and the original calculation's per_seed.csv, and for
+    those only the second analysis has, M6's and health's in its folder episode_means), the current rule's choices (the original
+    calculation's selection.csv), and the paths read"""
+    metrics = msa.SELECTION_METRICS if metrics is None else metrics
     original = msa.location_folder(analysis, msa.environments.ORIGINAL_CALCULATION)
     paths = [os.path.join(msa.location_folder(analysis, msa.SHARED), "per_seed.csv"), os.path.join(original, "per_seed.csv"),
              os.path.join(original, "selection.csv")]
     absent = [p for p in paths if not os.path.exists(p)]
     if absent:
         raise FileNotFoundError(f"{', '.join(absent)}: run multiseed_analysis with --aggregations first")
-    seed_means = pd.concat([pd.read_csv(p) for p in paths[:2]], ignore_index=True)
-    return seed_means[seed_means["metric"].isin(msa.SELECTION_METRICS)], pd.read_csv(paths[2]), paths
+    extra = [os.path.join(episode_means or "", f"{name}_per_seed.csv") for name, its in EXTRA_METRICS.items() if set(its) & set(metrics)]
+    absent = [p for p in extra if not os.path.exists(p)]
+    if absent:
+        raise FileNotFoundError(f"{', '.join(absent)}: run descriptive_analysis first")
+    seed_means = pd.concat([pd.read_csv(p) for p in paths[:2] + extra], ignore_index=True)
+    return seed_means[seed_means["metric"].isin(metrics)], pd.read_csv(paths[2]), paths + extra
 
 
-def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plots=True, log=print):
+def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plots=True, log=print, seeds=AVERAGED, metrics=None):
     folder = msa.experiment_folder(path)
-    analysis = analysis or os.path.join(folder, "analysis")
-    out = out or os.path.join(analysis, FOLDER)
-    seed_means, chosen_table, inputs = read_inputs(analysis)
+    analysis = analysis or msa.analysis_folder(folder)
+    metrics = list(VOTING_METRICS if metrics is None else metrics)
+    second_analysis = os.path.join(folder, "analysis", second.FOLDER)
+    if out is None:
+        needs_second = any(set(its) & set(metrics) for its in EXTRA_METRICS.values())
+        out = os.path.join(second_analysis if needs_second else analysis, FOLDER)
+    seed_means, chosen_table, inputs = read_inputs(analysis, metrics, os.path.join(second_analysis, second.EPISODE_FOLDER))
     if os.path.abspath(out) in {os.path.abspath(analysis)} | {os.path.abspath(os.path.dirname(p)) for p in inputs}:
         raise ValueError("the vote is written next to the current analysis's results, never into them")
     candidates = sorted(chosen_table["aggregation"].unique())
-    metrics = [m for m in msa.SELECTION_METRICS if m in set(seed_means["metric"])]
-    results = vote_by_condition(seed_means, chosen_table, candidates, metrics, msa.LOWER_IS_BETTER, atol, rtol, missing)
+    results = vote_by_condition(seed_means, chosen_table, candidates, metrics, msa.LOWER_IS_BETTER, atol, rtol, missing, seeds)
     os.makedirs(os.path.join(out, "pairwise"), exist_ok=True)
     ranking, condorcet = ranking_table(results), condorcet_table(results)
     ranking.to_csv(os.path.join(out, "ranking.csv"), index=False)
@@ -399,8 +483,8 @@ def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plo
     if plots:
         pairwise_plot(results, os.path.join(out, "pairwise.png"))
     with open(os.path.join(out, "summary.md"), "w") as file:
-        file.write(summary(results, msa.LOWER_IS_BETTER))
-    arguments = {"experiment": path, "analysis": analysis, "out": out, "atol": atol, "rtol": rtol, "missing": missing,
+        file.write(summary(results, msa.LOWER_IS_BETTER, seed_means["training_seed"].nunique()))
+    arguments = {"experiment": path, "analysis": analysis, "out": out, "seeds": seeds, "atol": atol, "rtol": rtol, "missing": missing,
                  "candidates": candidates, "metrics": metrics, "lower_is_better": sorted(set(metrics) & msa.LOWER_IS_BETTER)}
     record = msa.provenance(folder, out, arguments, ["pairwise"])
     #what the vote read: the current analysis's outputs (the test reports behind them are record["inputs"])
@@ -416,14 +500,19 @@ def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plo
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment", help="An experiment's folder or its experiment file (as multiseed_analysis takes)")
-    parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis)")
-    parser.add_argument("--out", help=f"Where to write (default <experiment folder>/analysis/{FOLDER})")
+    parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis, or its "
+                                           "analysis_1/ if it has one)")
+    parser.add_argument("--out", help=f"Where to write (default {FOLDER}/ in {second.FOLDER}/, or in the current analysis's folder if no "
+                                      "metric is from the second analysis)")
+    parser.add_argument("--seeds", choices=[AVERAGED, SEPARATE], default=AVERAGED,
+                        help="A ballot per metric, from the means over seeds (default), or one per metric and seed")
+    parser.add_argument("--metrics", nargs="+", default=VOTING_METRICS, help="The metrics that vote (default: M1-M4 and M6)")
     parser.add_argument("--atol", type=float, default=0.0, help="Values within atol + rtol x their size are tied (default: only if equal)")
     parser.add_argument("--rtol", type=float, default=0.0)
     parser.add_argument("--missing", choices=[DROP, WORST, ERROR], default=DROP,
                         help="A ballot with a value missing: dropped with a warning, kept with those candidates last, or an error")
     args = parser.parse_args()
-    analyse(args.experiment, args.analysis, args.out, args.atol, args.rtol, args.missing)
+    analyse(args.experiment, args.analysis, args.out, args.atol, args.rtol, args.missing, seeds=args.seeds, metrics=args.metrics)
 
 
 if __name__ == "__main__":

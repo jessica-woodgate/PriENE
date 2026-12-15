@@ -65,7 +65,11 @@ NORM_METRICS = norm_analysis.EPISODE_NORM_COLUMNS
 #the metrics the analysis tests and tabulates: M1-M4 of each variable, and M5. No norm metric: norms are described, not tested
 #(docs/norms_analysis.md, Step 5)
 MAIN_METRICS = list(METRICS)
-LOWER_IS_BETTER = {metric for metric in METRICS if metric.startswith("M1_inequality")}
+#variables only the second analysis uses (descriptive_analysis.py), {name: its agent report column}: computed only when asked for (extra),
+#and in none of the lists above, so this analysis's outputs don't have them
+EXTRA_VARIABLES = {"health": "health"}
+EXTRA_METRICS = [f"{name}_{variable}" for variable in EXTRA_VARIABLES for name, _ in STATISTICS]
+LOWER_IS_BETTER = {metric for metric in METRICS + EXTRA_METRICS if metric.startswith("M1_inequality")}
 #the metrics PriENE's aggregation is chosen on (docs/data_analysis.md step 1): M1-M4 of every variable, and M5. Not the norms: more norms,
 #or a larger share of cooperative ones, is how the societies differ in what they learn, not an outcome for the agents
 SELECTION_METRICS = list(METRICS)
@@ -88,21 +92,24 @@ EPISODE_LENGTH = "M5_robustness"
 NORM_OUTCOMES = {"inequality": "M1_inequality_days_left", "minimum": "M2_minimum_days_left", "total": "M4_total_days_left"}
 
 
-def read_agent_report(agent_report_path):
-    """The agent report's columns the analysis uses: the metrics' always, the descriptive metrics' if it has them"""
-    wanted = set(AGENT_COLUMNS + [DAYS_LEFT_COLUMN] + DESCRIPTIVE_COLUMNS)
+def read_agent_report(agent_report_path, extra=()):
+    """The agent report's columns the analysis uses: the metrics' always, the descriptive metrics' if it has them, and extra's (names of
+    EXTRA_VARIABLES)"""
+    wanted = set(AGENT_COLUMNS + [DAYS_LEFT_COLUMN] + DESCRIPTIVE_COLUMNS + [EXTRA_VARIABLES[variable] for variable in extra])
     #the throw columns as text: mostly empty, so their type would otherwise be guessed chunk by chunk
     return pd.read_csv(agent_report_path, usecols=lambda column: column in wanted, low_memory=False,
                        dtype={"group_thrown_to": str, "agent_thrown_to": str})
 
 
-def agent_values(agents):
-    """The three variables for each agent in each episode (one row per episode x agent), from the agent report's rows"""
+def agent_values(agents, extra=()):
+    """The three variables for each agent in each episode (one row per episode x agent), from the agent report's rows; and each of extra's
+    (names of EXTRA_VARIABLES) summed over the steps the agent was alive, as days_left is"""
     agents = agents.sort_values(["episode", "agent_id", "day"], kind="stable")
     by_agent = agents.groupby(["episode", "agent_id"])
     last = by_agent.last()
     return pd.DataFrame({"days_left": by_agent[DAYS_LEFT_COLUMN].sum(), "days_alive": last["day"],
-                         "berries": last["berries"] + last["berries_consumed"]}).reset_index()
+                         "berries": last["berries"] + last["berries_consumed"],
+                         **{variable: by_agent[EXTRA_VARIABLES[variable]].sum() for variable in extra}}).reset_index()
 
 
 def descriptive_metrics(agents):
@@ -146,14 +153,14 @@ def variable_metrics(grouped, variable, label=None):
             for name, statistic in STATISTICS if f"{name}_{variable}" not in DUPLICATES}
 
 
-def episode_metrics(agent_report_path):
-    """M1-M4 of each variable, and M5, for each episode of a harvest agent report (one row per episode), and the descriptive metrics
-    if the report has their columns"""
-    agents = read_agent_report(agent_report_path)
-    values = agent_values(agents)
+def episode_metrics(agent_report_path, extra=()):
+    """M1-M4 of each variable (and of each of extra's, names of EXTRA_VARIABLES), and M5, for each episode of a harvest agent report (one
+    row per episode), and the descriptive metrics if the report has their columns"""
+    agents = read_agent_report(agent_report_path, extra)
+    values = agent_values(agents, extra)
     by_episode = values.groupby("episode")
     table = pd.DataFrame(index=by_episode.size().index)
-    for variable in VARIABLES:
+    for variable in VARIABLES + list(extra):
         for name, series in variable_metrics(by_episode, variable).items():
             table[name] = series
     table["M5_robustness"] = by_episode["days_alive"].max()
@@ -213,19 +220,20 @@ CALCULATIONS = {
 TOLERANCE = 1e-9
 
 
-def step_values(agents):
+def step_values(agents, extra=()):
     """
-    The per-step variables (STEP_VARIABLES), one row per agent per step it is alive, from the agent report's rows (one per agent per
+    The per-step variables (STEP_VARIABLES, and extra's), one row per agent per step it is alive, from the agent report's rows (one per agent per
     day it is alive). An agent's last row is the step it died in (or the episode's last): its health reached 0 in that step and it is
     removed after its row is written. That row counts as a step it was alive, as in the main metrics (days_alive is its day, days_left
     adds its days_left_to_live), so the alternative metrics' totals reproduce the main ones
     """
     agents = agents.sort_values(["episode", "agent_id", "day"], kind="stable")
     return pd.DataFrame({"episode": agents["episode"], "agent_id": agents["agent_id"], "day": agents["day"],
-                         "days_left": agents[DAYS_LEFT_COLUMN], "berries": agents["berries"] + agents["berries_consumed"]}).reset_index(drop=True)
+                         "days_left": agents[DAYS_LEFT_COLUMN], "berries": agents["berries"] + agents["berries_consumed"],
+                         **{variable: agents[EXTRA_VARIABLES[variable]] for variable in extra}}).reset_index(drop=True)
 
 
-def step_metrics(steps):
+def step_metrics(steps, extra=()):
     """
     A's step-level metrics: for each episode and day, over the agents alive at that step (step_values; the dead are left out, never
     counted as 0), M1-M4 of each per-step variable, and living_agents, how many there were. M1 is missing at a step with fewer than 2
@@ -233,7 +241,7 @@ def step_metrics(steps):
     """
     by_step = steps.groupby(["episode", "day"])
     table = pd.DataFrame({"living_agents": by_step.size()})
-    for variable in STEP_VARIABLES:
+    for variable in STEP_VARIABLES + list(extra):
         for name, series in variable_metrics(by_step, variable).items():
             table[name] = series
         table[f"M1_inequality_{variable}"] = table[f"M1_inequality_{variable}"].where(table["living_agents"] >= 2)
@@ -286,11 +294,11 @@ def check_calculations(original, step_total, per_agent, values, label=""):
     return {name: float(value) for name, value in differences.items()}
 
 
-def step_days(step_table):
+def step_days(step_table, extra=()):
     """The trajectories (D) within one run: each day's step-level metrics averaged over the episodes still running that day (for M1,
     those with at least 2 living agents), with the number of episodes and of living agents behind each value"""
     rows = []
-    for variable in STEP_VARIABLES:
+    for variable in STEP_VARIABLES + list(extra):
         for name, _ in STATISTICS:
             metric = f"{name}_{variable}"
             days = step_table[step_table[metric].notna()].groupby("day")

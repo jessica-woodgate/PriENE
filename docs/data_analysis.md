@@ -1,5 +1,9 @@
 # Analysis plan: harvest_final
 
+**Where the results are.** Since 15 Dec 2026 this analysis's results are in `runs/harvest/harvest_final/analysis/analysis_1/`. Wherever
+this document says `analysis/` of harvest_final's results, read `analysis/analysis_1/`. A second, mostly descriptive analysis is in
+`analysis/analysis_2/` (*The second analysis*, below).
+
 Written and committed **before** `runs/harvest/harvest_final/analysis/` is produced. Any change made after seeing results goes
 under *Deviations*, with its date and reason. The code is `src/data_analysis/multiseed_analysis.py`, with harvest's metrics in
 `src/data_analysis/environments/harvest.py`. One command runs every step:
@@ -456,9 +460,38 @@ order:
 
 Fruit Market follows the same steps once its final training experiment exists. It has no experiment files yet.
 
+## The second analysis
+
+`src/data_analysis/descriptive_analysis.py` writes `analysis/analysis_2/`. It was planned after the results had been seen, describes
+them in three more ways, and changes nothing in this analysis. Its `README.md` explains every file.
+
+    python -m src.data_analysis.descriptive_analysis configs/experiments/harvest_final.yaml
+
+- **`analysis_agent_step_mean/`** (description, not tested). At each step, each agent's mean days left, berries so far and health over
+  every episode (all 5 seeds) in which it was alive at that step; then M1–M4 across the 4 agents' means. M5 is the mean number of agents
+  alive, counting ended episodes as 0.
+- **`analysis_episode_mean/`**. This analysis's original metrics, read from `analysis_1/`, with health added: each agent's health summed
+  over the steps it was alive, then M1–M4, tested as in steps 1–2 (the same families). PriENE is step 1's choice, without health.
+- **`analysis_step_metric_mean/`** (description; only its box plots' marks are tests). The other order, as D above: M1–M4 in each
+  episode at each step first, then averaged over episodes and seeds. M5 is, at each step, the share of episodes
+  whose last day is that step or later (over the steps, these add up to the mean episode length). Line graphs, and box plots of each
+  society's 200 steps.
+
+All three folders also have **M6**, the share of episodes in which all four agents are alive on day 200 (one that dies on day 200 counts as
+alive); at each step, the share in which all four are still alive. It is tested as health is, was added after the results had been seen,
+and has no part in choosing PriENE.
+
+The box plots of both folders mark the best society (★) and those significantly different from it (*), by the rule of this analysis's box
+plots: run means (in `analysis_step_metric_mean/`, each run's mean over the steps), every pair tested, Holm over all 28. `best_societies.csv`
+has the p values.
+
 ## Reproduce
 
-    git checkout <commit recorded in analysis/provenance.json>
+Results are written to `analysis/analysis_1/` by default where that folder exists. `analysis_1/`'s norm results were made before norms
+became descriptive only, so running today's code changes them (M1–M5, their tests and PriENE are unchanged); write to another folder
+with `--out` to keep them.
+
+    git checkout <commit recorded in analysis/analysis_1/provenance.json>
     python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml --aggregations veto optimist average majoritarian
 
 `provenance.json` records the commit, package versions, arguments, and the SHA-256 of every report read and every output written.
@@ -490,3 +523,5 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
   `analysis/` into `analysis/analysis_agent_totals/` (days left and berries) and `analysis/analysis_shared/` (the metrics every
   calculation shares, with `priene_agent_totals/` for the original PriENE's rows); the earlier paper's comparison moved from
   `analysis_legacy/` to `analysis/analysis_legacy/`. The original's numbers are unchanged: the same tests, the same values.
+- **15 Dec 2026: a second analysis was added, and this one moved to `analysis/analysis_1/`** (*The second analysis*). The files were
+  moved, not remade (checksums unchanged). It adds health, which was not planned and was chosen after the results had been seen.

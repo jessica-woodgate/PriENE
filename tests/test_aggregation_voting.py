@@ -172,7 +172,7 @@ def analysis(tmp_path):
 
 
 def test_the_whole_vote_next_to_the_current_rule(analysis):
-    result = av.analyse(str(analysis), log=lambda message: None)
+    result = av.analyse(str(analysis), log=lambda message: None, seeds=av.SEPARATE, metrics=[HIGHER, LOWER])
     assert set(result["condorcet"]["test_condition"]) == {"basic_noseasons", "colours_noseasons", msa.ALL_CONDITIONS}
     #the seeds' means favour b, the ballots a (4 of 6)
     assert set(result["condorcet"]["current_winner"]) == {"b"}
@@ -187,4 +187,43 @@ def test_the_whole_vote_next_to_the_current_rule(analysis):
 def test_the_vote_is_never_written_into_the_results_it_reads(analysis):
     own = msa.location_folder(str(analysis / "analysis"), msa.environments.ORIGINAL_CALCULATION)
     with pytest.raises(ValueError, match="never into them"):
-        av.analyse(str(analysis), out=own)
+        av.analyse(str(analysis), out=own, metrics=[HIGHER, LOWER])
+
+
+# --- one ballot per metric, from the means over seeds ---
+
+def test_m6_votes_and_m5_does_not():
+    assert "M6_all_survive" in av.VOTING_METRICS and "M6_all_survive" not in msa.LOWER_IS_BETTER
+    assert set(msa.SELECTION_METRICS) - set(av.VOTING_METRICS) == {"M5_robustness"}
+
+
+def test_averaging_the_seeds_gives_one_ballot_per_metric():
+    #a is ahead in two seeds of three, but its mean (7) is below b's (8)
+    table, _ = av.build_ballots(av.averaged_over_seeds(run_means({HIGHER: {"a": [10, 10, 1], "b": [8, 8, 8]}})), ["a", "b"], [HIGHER], set())
+    assert list(table.index) == [(HIGHER, av.SEEDS_MEAN)] and table.iloc[0].to_dict() == {"a": 2, "b": 1}
+
+
+def test_a_society_without_every_seed_has_no_mean():
+    means = run_means({HIGHER: {"a": [3, 3], "b": [2, np.nan]}})
+    for rows in [means, means.dropna()]:
+        averaged = av.averaged_over_seeds(rows).set_index("society")["mean"]
+        assert averaged["a"] == 3 and np.isnan(averaged["b"])
+    with pytest.raises(ValueError, match="repeated"):
+        av.averaged_over_seeds(pd.concat([means, means]))
+
+
+def test_the_averaged_vote_reads_m6_from_the_second_analysis(analysis):
+    with pytest.raises(FileNotFoundError, match="m6_per_seed.csv"):
+        av.analyse(str(analysis), metrics=[HIGHER, LOWER, av.second.M6])
+    folder = analysis / "analysis" / av.second.FOLDER / av.second.EPISODE_FOLDER
+    os.makedirs(folder)
+    pd.concat([run_means({av.second.M6: {"a": [1, 1, 0.8], "b": [0.5, 0.5, 0.5]}}, c) for c in ["basic_noseasons", "colours_noseasons"]]
+              ).to_csv(folder / "m6_per_seed.csv", index=False)
+    result = av.analyse(str(analysis), log=lambda message: None, plots=False, metrics=[HIGHER, LOWER, av.second.M6])
+    assert result["out"] == str(analysis / "analysis" / av.second.FOLDER / av.FOLDER)
+    assert set(result["condorcet"]["ballots"]) == {3}
+    #the means favour b on the two metrics and a on M6
+    assert set(result["condorcet"]["borda_winner"]) == set(result["condorcet"]["schulze_winner"]) == {"b"}
+    with open(os.path.join(result["out"], "summary.md")) as file:
+        text = file.read()
+    assert "over the 3 training seeds: 3 ballots per condition" in text and "added M6_all_survive" in text

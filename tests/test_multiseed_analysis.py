@@ -247,7 +247,9 @@ def test_the_main_metrics_are_each_environments_own(tmp_path):
     assert msa.MAIN_METRICS == METRICS
     assert set(msa.NORM_METRICS) <= set(msa.DESCRIPTIVE_METRICS) and not set(msa.NORM_METRICS) & set(msa.SELECTION_METRICS)
     assert len(METRICS) == 12 and "M3_maximum_days_alive" not in METRICS and METRICS[-1] == "M5_robustness"
-    assert msa.LOWER_IS_BETTER == {"M1_inequality_days_left", "M1_inequality_days_alive", "M1_inequality_berries"}
+    #health's is only in the second analysis (descriptive_analysis.py): its direction is known here, but it is no metric of this one
+    assert msa.LOWER_IS_BETTER == {"M1_inequality_days_left", "M1_inequality_days_alive", "M1_inequality_berries", "M1_inequality_health"}
+    assert not any("health" in metric for metric in METRICS)
     assert msa.SELECTION_METRICS == METRICS
     with open(msa.__file__) as file:
         assert "M2_minimum" not in file.read()

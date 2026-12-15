@@ -7,7 +7,8 @@ Analysis of a multi-seed experiment (src/experiments.py), with the training seed
     python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml --aggregations veto optimist average majoritarian
         # the paper's analysis: PriENE chosen from these aggregations (docs/data_analysis.md, steps 0-4)
 
-writes into <experiment folder>/analysis/ (the steps are docs/data_analysis.md's), once per way of computing the metrics (the
+writes into <experiment folder>/analysis/, or its analysis_1/ if it has one (analysis_folder: harvest_final does, with a second analysis
+in analysis_2/, descriptive_analysis.py). The steps are docs/data_analysis.md's, run once per way of computing the metrics (the
 environment's CALCULATIONS: harvest's original agent_totals, step_mean, step_total, agent_mean, agent_p10, agent_mean_p10; --calculations
 names some). Every calculation keeps MAIN_METRICS's names and recomputes only some of them; each result is written in one place:
     analysis_shared/ -- the metrics no calculation changes (harvest's M1, M2, M4 of days alive, M5, the norms), computed and tested once,
@@ -125,6 +126,8 @@ EQUIVALENCE_MARGIN = 0.2
 ALL_CONDITIONS = "all_conditions"
 #the society the tables and summary call PriENE: in each condition, the aggregation chosen in step 1
 PRIENE = "PriENE"
+#this analysis's folder in an experiment's analysis/, where a second analysis is kept beside it (analysis_folder)
+FIRST_ANALYSIS = "analysis_1"
 
 
 # ── collecting ──────────────────────────────────────────────────
@@ -139,6 +142,16 @@ def experiment_folder(path):
     from src.experiments import load_experiment
     experiment = load_experiment(path)
     return os.path.join(experiment["output_root"], experiment["name"])
+
+
+def analysis_folder(folder):
+    """
+    An experiment's folder for this analysis, read and written by default (--out or --analysis name another): <folder>/analysis/, or
+    <folder>/analysis/analysis_1/ where that exists (an experiment with a second analysis beside it: descriptive_analysis.py)
+    """
+    root = os.path.join(folder, "analysis")
+    first = os.path.join(root, FIRST_ANALYSIS)
+    return first if os.path.isdir(first) else root
 
 
 def expected_test_runs(path, folder):
@@ -1183,21 +1196,38 @@ def ordered_societies(societies):
     return [s for s in SOCIETY_ORDER if s in societies] + sorted(societies - set(SOCIETY_ORDER))
 
 
-def _box_panel(axes, data, means, marked, label_size=8, priene=None):
+def _darker(colour, by=0.45):
+    """A darker shade of a hex colour"""
+    return "#" + "".join(f"{round(int(colour[i:i + 2], 16) * (1 - by)):02x}" for i in (1, 3, 5))
+
+
+def _box_panel(axes, data, means, marked, label_size=8, priene=None, styles=None):
     """
     One condition's box plot of one metric, on axes: each society's test episodes (box), its run means (dots), and the mean of its run
     means (dashed, labelled "mean ..."); marked is best_and_ties' (society means, best, ties, worse): the best's and the ties' columns are
     shaded; priene, the
     aggregation chosen as PriENE in the condition (step 1; each of an unresolved tie), gets a thick outline and "(PriENE)" under its
     name. Returns the best
+    styles -- society_styles', for boxes in the societies' colours (the aggregations' hatched) with their outliers drawn (hollow, grey) and
+        the run means in a darker shade of the colour; None for white boxes without outliers
     """
     priene = as_tuple(priene)
     societies = ordered_societies(data["society"].unique())
-    boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], showfliers=False, patch_artist=True,
-                         medianprops={"color": "tab:orange"})
+    outliers = {"showfliers": False} if styles is None else {"flierprops": {
+        "marker": "o", "markersize": 2, "markerfacecolor": "none", "markeredgecolor": "#b0b0b0", "markeredgewidth": 0.4, "rasterized": True}}
+    boxes = axes.boxplot([data[data["society"] == s]["value"] for s in societies], patch_artist=True,
+                         medianprops={"color": "tab:orange" if styles is None else "black"}, **outliers)
     society_means, best, ties, _ = marked
     for i, (society, box) in enumerate(zip(societies, boxes["boxes"]), start=1):
         box.set_facecolor("white")
+        dots = {"s": 18, "color": "tab:blue", "linewidths": 0.5}
+        if styles is not None:
+            colour, line = styles[society]
+            #a light tint, so the darker dots stand out; the hatch (aggregations) takes the edge's colour
+            box.set_facecolor(colour + "59")
+            box.set_edgecolor(colour)
+            box.set_hatch("////" if line == "--" else "")
+            dots = {"s": 22, "color": _darker(colour), "linewidths": 0.6}
         if society in priene:
             box.set_edgecolor(PRIENE_EDGE)
             box.set_linewidth(2.5)
@@ -1205,8 +1235,7 @@ def _box_panel(axes, data, means, marked, label_size=8, priene=None):
         if society == best or society in ties:
             axes.axvspan(i - 0.45, i + 0.45, color=BEST_SHADE if society == best else TIE_SHADE, zorder=0)
         values = means[means["society"] == society]["mean"]
-        axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, s=18, zorder=3, color="tab:blue",
-                     edgecolors="white", linewidths=0.5)
+        axes.scatter(np.full(len(values), i) + np.linspace(-0.12, 0.12, len(values)), values, zorder=3, edgecolors="white", **dots)
         if society in society_means:
             mean = society_means[society]
             axes.hlines(mean, i - 0.3, i + 0.3, colors="black", linestyles="--", zorder=4)
@@ -1707,7 +1736,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
             calculations=None, workers=1, antecedent=None):
     """
     The whole analysis, steps 0-4 of docs/data_analysis.md, for every way of computing the metrics (calculations: their names, default
-    every one of the environment's; see "Ways of computing the metrics"), written into out (default <experiment folder>/analysis/):
+    every one of the environment's; see "Ways of computing the metrics"), written into out (default analysis_folder's):
         analysis_shared/ -- the metrics every calculation shares (e.g. harvest's days alive, M5 and norms), computed and tested once,
             with norms.csv and the learning curves; and priene_<calculation>/, their PriENE views for each calculation's PriENE
         analysis_<calculation>/ -- each calculation's own metrics, and its step 1 (selection.csv: PriENE chosen on its own metrics and
@@ -1734,7 +1763,7 @@ def analyse(path, out=None, max_model_episodes=None, bootstrap_reps=10000, plots
                  "antecedent": antecedent, "antecedent_sha256": file_sha256(antecedent) if antecedent else None}
     folder = experiment_folder(path)
     expected = None if os.path.isdir(path) else expected_test_runs(path, folder)
-    out = out or os.path.join(folder, "analysis")
+    out = out or analysis_folder(folder)
     os.makedirs(out, exist_ok=True)
     # step 0: every test episode's metrics in every calculation (from the agent reports, read once each), then each run's values
     tables, report = collect(folder, expected, workers)
@@ -2084,6 +2113,14 @@ def trajectories(days):
     return table
 
 
+def society_styles(societies):
+    """{society: (hue, line style)}: four hues, solid for the societies that aren't aggregations, dashed for the aggregations"""
+    principles = [s for s in societies if s in SOCIETY_ORDER[:4]]
+    others = [s for s in societies if s not in principles]
+    return {**{s: (TRAJECTORY_HUES[i % 4], "-") for i, s in enumerate(principles)},
+            **{s: (TRAJECTORY_HUES[i % 4], "--") for i, s in enumerate(others)}}
+
+
 def trajectory_plots(table, out):
     """trajectories/<condition>_<variable>.png: a panel per metric of the variable, a line per society (mean across runs, on the days
     drawn) and a band of +/- 1 sd across runs"""
@@ -2091,10 +2128,7 @@ def trajectory_plots(table, out):
     from matplotlib.lines import Line2D
     os.makedirs(os.path.join(out, "trajectories"), exist_ok=True)
     societies = ordered_societies(table["society"].unique())
-    principles = [s for s in societies if s in SOCIETY_ORDER[:4]]
-    others = [s for s in societies if s not in principles]
-    style = {**{s: (TRAJECTORY_HUES[i % 4], "-") for i, s in enumerate(principles)},
-             **{s: (TRAJECTORY_HUES[i % 4], "--") for i, s in enumerate(others)}}
+    style = society_styles(societies)
     labels = environments.TRAJECTORY_LABELS
     for (condition, variable), data in table.groupby(["test_condition", "variable"]):
         metrics = list(dict.fromkeys(data["metric"]))
@@ -2136,7 +2170,7 @@ def trajectory_plots(table, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment", help="An experiment's folder (<output_root>/<name>) or its experiment file")
-    parser.add_argument("--out", help="Where to write the analysis (default <experiment folder>/analysis)")
+    parser.add_argument("--out", help="Where to write the analysis (default <experiment folder>/analysis, or its analysis_1/ if it has one)")
     parser.add_argument("--max-model-episodes", type=int, default=None,
                         help="Fit the mixed models on the first this many test episodes (they grow with the number of episodes)")
     parser.add_argument("--bootstrap", type=int, default=10000, help="Bootstrap resamples of the seeds")
