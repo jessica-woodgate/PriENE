@@ -73,7 +73,7 @@ The report's own running total, `total_days_left_to_live`, isn't used for `days_
 written before 8 Dec 2026 it left out a berry thrown to the agent by an agent acting after it in the step (on that step only), so it
 is lower the more an agent is given (about 1.3-1.7% per episode for maximin and egalitarian in basic harvest), which would
 disadvantage societies that share. Reports written since add each step's days left once every agent has acted, as the row shows
-them (8 + the sum of `days_left_to_live`); `scripts/check_total_days_left.py` checks a report's total against its rows.
+them (8 + the sum of `days_left_to_live`).
 
 For each variable, over the society's agents (4 per episode):
 
