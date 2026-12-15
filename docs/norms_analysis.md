@@ -2016,3 +2016,65 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
   - a shorter run is checked on its own episodes, and a missing run is reported;
   - other episodes, or an extra column, are a difference.
 - Fruit Market's sensitivity condition, and the role-specific emergence check (Open questions).
+
+### Antecedent selection, second version (15 December 2026)
+
+Changes Step 1 B–E after the throw-rate diagnostic (`<pilot>/analysis/throw_rate_diagnostic/`). Phase 1's notes above describe the first selection, which still runs with `--scoring accuracy`. No norms config was changed: pinning the new artefacts is still to be decided.
+
+**What changed**
+
+- **Candidates** (`src/antecedent.py`). A new kind, `comparison`: `own_vs_min_other_well_being` and `own_vs_mean_other_well_being`.
+  - Labels: `own below min other well-being`, `own same as …`, `own above …`, and one of its own when no other agent is alive. They compare buckets, on the shared well-being boundaries.
+  - Harvest now has 11 candidates and Fruit Market 31.
+  - `NormsModule` needs no change: it labels steps through the artefact.
+- **Scoring labels.** A schema may give `scoring_labels`, used only to score. Harvest's counts `throw at dead agent` as `throw`.
+- **Scoring and search** (`src/data_analysis/antecedent_scoring.py`, new). `Counts` (the collapsed logs), `log_loss`, `fidelity` (one score per held-out seed), `search`, and `reference_log_loss` (the plan's string version).
+  - Two scores within 1e-10 are equal. Subsets that split the steps alike differ only by rounding, which must not break a tie or count as an improvement.
+  - The smoothing count goes to every action the society × condition takes.
+  - Every size up to 3 is scored and reported even after the search has stopped, but never accepted then.
+- **Selection** (`antecedent_selection.run_log_loss`, the default).
+  - Each log is collapsed as it is read, so the raw steps are never held together.
+  - The logs are then read once more, to score the chosen antecedent from the raw steps as strings and to measure the behaviour bases. The run stops if any score differs by more than 1e-9.
+  - Check 1 passes if the largest number of episodes short of them all (100) chooses the same subset as all 200, with the share explained within 1 percentage point. Check 4 counts steps under the scoring labels.
+- **The first selection** (`run_accuracy`, `--scoring accuracy`) leaves out the comparison candidates and keeps the norms' labels. Run again on the pilot, it gives every file of `antecedent_selection/` byte for byte, except `provenance.json`.
+- **`refit`** writes by default beside the artefact it refits, with `_<buckets>_buckets` after the folder's name.
+
+**Commands**
+
+```bash
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8      # writes analysis/antecedent_selection_v2/
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 \
+    --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2/antecedent.json --buckets 4
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --scoring accuracy --out <folder>
+```
+
+The files are listed in the script's docstring.
+
+**Result on the Harvest pilot** (commit `27a1c836`, 77 s with 8 workers on the Mac, of which each search takes 1–2 s; 39,782,882 agent-steps collapse into 327,454 cells)
+
+| Size | Best subset | Mean loss | Share explained | Seeds better than the size below | Accepted |
+| --- | --- | --- | --- | --- | --- |
+| 0 | (none) | 1.9174 | 0% | | |
+| 1 | `berries` | 1.1371 | 40.7% | 5/5 | yes |
+| 2 | `berries`, `own_vs_min_other_well_being` | 1.0771 | 43.8% | 5/5 | yes |
+| 3 | `berries`, `mean_other_well_being`, `own_well_being` | 1.0357 | 46.0% | 3/5 | no |
+
+- **Chosen:** `berries` and `own_vs_min_other_well_being`; 8 distinct antecedents; behaviour bases of 17 at most.
+- **Pilot-size checks:** 1, 2 and 3 pass. Check 4 fails: 9 of 960 cells have under 30 throws, all in the baseline society.
+- **Artefacts (SHA-256):**
+  - `antecedent_selection_v2/antecedent.json`: `e44f49bd85a886f7bafe4d39997d4f2b7e49e7c62f655f94f531bbbd267474f9`
+  - `antecedent_selection_v2_4_buckets/antecedent.json`: `1d4f8aa52ab55956f87b66f96992b7c0ad5aad9a09a7b3d7d8f6f801b877251b`
+
+**Found, not changed**
+
+- **The rule tests only the triple with the lowest mean.** It fails for seeds 3 and 5. Three other triples beat the chosen pair for all five seeds, with higher means: the pair with `dead_others` (1.0545), the pair with `distance_to_berry` (1.0549), and `berries`, `distance_to_berry`, `own_vs_mean_other_well_being` (1.0670).
+- **A pure interaction stops the search.** If two features matter only together and neither helps alone, no single feature is accepted, so the search stops at none. The best pair is still reported. A test records this.
+- **Step 6 can't classify norms under this antecedent yet.** `harvest.NEED_FEATURES` lists `min_other_well_being`, `others_low_well_being` and `mean_other_well_being`, and none was chosen, so every cooperative norm would be `unclassified`. Reading `own above min other` as the need class (Step 6) needs a rule in `norm_analysis.NeedClassifier`.
+
+**Tests.** `tests/test_antecedent_scoring.py` (new): the comparison labels, the plan's worked example, counts against raw steps, the single feature and the pair, a subset that is better on average but worse for one seed, ties, additions after a triple, and the whole selection on synthetic logs.
+
+**Differences from the brief, and why**
+
+- **231 subsets, not 377.** Harvest has 11 candidates, not 13.
+- **Notes here, not in `docs/norms_implementation_notes.md`,** which Phase 0 merged into this file.
+- **Boundaries keep the equal weighting per society × condition** decided on 14 December.
