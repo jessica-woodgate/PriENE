@@ -1760,7 +1760,7 @@ Covers Step 4's Summary statistics, and the part of Step 5's code changes that r
   - *Fitness per holder* and *adoption* are means over norms, or over a norm's episodes. This matches the plan's `mean_steps_held_per_holder` (mean over norms of a per-norm ratio).
 - **`num_norms` is excluded from the significance tests.** The plan retires the norm significance tests in `DataAnalysis`. The behaviour base size is a norm statistic, and its Tukey file is a norm result, so it goes too.
 - **Tie-break by name** in the merged order, for deterministic files.
-- **`run.py graphs` still rewrites its own outputs** (`_merged.json` and the other analysis files) when run again into the same folder, as before (code review B8). Refusing to overwrite would change the graphs workflow beyond this phase.
+- **`run.py graphs` still rewrites its own outputs** (`_merged.json` and the other analysis files) when run again into the same folder, as before. Refusing to overwrite would change the graphs workflow beyond this phase.
 
 **Not done in this phase** (Steps 5–7, the `environments` and `multiseed_analysis` checklist)
 

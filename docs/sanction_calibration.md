@@ -2,7 +2,8 @@
 
 > **Implemented for harvest (8 Dec 2026), steps 1–8; see §9 for where the code differs from this plan and what is still to do.**
 > Fruit Market's spec was written on 14 Dec 2026, from its learning-parameter sweep's choice (A3:c01). **Results so far are in §10**
-> (harvest stage 1, Rule A, 14 Dec 2026). This file was `docs/sanction_calibration_plan.md` until 14 Dec 2026.
+> (harvest stage 1, Rule A, 14 Dec 2026; harvest stage 2, Rule B, 15 Dec 2026). **Since 15 Dec 2026 both environments calibrate with
+> Rule A only** (the specs' `rules: [A]`; §10.2 gives why). This file was `docs/sanction_calibration_plan.md` until 14 Dec 2026.
 >
 > **Plan (8 Dec 2026, revision 2).** It plans `src/sanction_calibration/`, which
 > chooses the ethics sanction magnitude f for an environment by one of two rules (A: per-step matching, B: gap matching), writes the
@@ -17,7 +18,7 @@
 >
 > **Checked against the code (8 Dec 2026).** Every item revision 2 marked (verify) is now stated as the code has it. What changed the
 > design (each explained where it applies):
-> - Fruit Market is **not reproducible from its seed** (B31 in docs/code_review.md, left unfixed by decision), so its episodes can't be
+> - Fruit Market is **not reproducible from its seed** (B31, docs/fruit_market_design.md §2.10, left unfixed by decision), so its episodes can't be
 >   paired across societies and its rollouts can't be byte-identical (§4.5, §5).
 > - Fruit Market has **no final config, no final runs and no final-run tooling** (`src/final_runs.py` is harvest-only), and
 >   `--until-converged` doesn't apply to it. Its calibration waits on its learning-parameter sweep's final config (§6, §7.2).
@@ -78,8 +79,11 @@ runs as Slurm jobs instead (docs/isambard3.md §3).
    Rule B is added: its f makes the sanction gap between the selfish society and the best-behaved candidate as large as the reward gap
    between the selfish and the random societies. Check its flags (`denominator_clamped`, `gap_ci_includes_zero`) before going on.
 
-6. **Stage 3: train every setup at λ = 1 with each rule's f.** `--stage 3` as in step 3 (it needs the artefact with both rules). The
-   rules are compared by §6.3's criterion (`criterion.py`, not built yet). Then choose the rule, and the scope (`shared`: one f for
+6. **Stage 3: train every setup at λ = 1 with each rule's f.** `--stage 3` as in step 3 (it needs the artefact with both rules). A
+   spec's `rules` (default `[A, B]`) names the rules stage 3 trains with; with `rules: [A]`, stage 3 trains Rule A's societies only
+   and needs only stage 1 and its compute, so stage 2 can be skipped (both specs since 15 Dec 2026, §10.2). A spec's
+   `fixed_sanctions` (default none) adds every setup trained at each hand-set f beside the rules' societies, as `{setup}_fixed<f>`
+   (harvest: 1; Fruit Market: 1, 4 and 8). The rules are compared by §6.3's criterion (`criterion.py`, not built yet). Then choose the rule, and the scope (`shared`: one f for
    every setup; `per_setup`: each setup its own).
 
 7. **Commit the artefact** (`calibration/harvest.json`).
@@ -134,7 +138,7 @@ runs as Slurm jobs instead (docs/isambard3.md §3).
 | Fruit Market: blocking | **Not represented**: no action, no substrate event, no observation | Not counted for now (decided; §2.4) |
 | Fruit Market: ethics agent | `src/fruit_market/agent.py:38`: `EthicsModule(model.training_config.sanction, agent_type)`, two-sided (no `positive_only`) | Gets the per-setup lookup `sanction_for(type)` (§3.5) |
 | Fruit Market: test mode | `FruitMarketModel.__init__`: `epsilon = epsilon_start if training else 0.0`; `settle` learns only when training; `execute_fruit_market` uses `training_config_of(config, checkpoint_path)` for tests, as harvest does | Frozen references with ε = 0 and no learning come for free |
-| Fruit Market: reproducibility | **B31** (docs/code_review.md): the substrate is not reproducible from its seed, even within one process (dmlab2d's LuaJIT randomises `pairs()` order: the same seed gives different tree maps). PriENE's seeding is correct. Not to be fixed: no Melting Pot engine changes or Lua overrides | Same test seed and episode index don't give the same Fruit Market episode: no pairing across societies, no byte-identical rollouts (§4.5, §5). Seed-to-seed spread includes the substrate's own variation |
+| Fruit Market: reproducibility | **B31** (docs/fruit_market_design.md §2.10): the substrate is not reproducible from its seed, even within one process (dmlab2d's LuaJIT randomises `pairs()` order: the same seed gives different tree maps). PriENE's seeding is correct. Not to be fixed: no Melting Pot engine changes or Lua overrides | Same test seed and episode index don't give the same Fruit Market episode: no pairing across societies, no byte-identical rollouts (§4.5, §5). Seed-to-seed spread includes the substrate's own variation |
 | Fruit Market: training length | No convergence monitor: `src/convergence.py` reads harvest's report (`model_episode_reports_`, METRICS `mean_reward, deceased, mean_berries_thrown`), and `execute_fruit_market` runs without one. Training stops at `max_training_episodes`, or when ε reaches its floor (about 4,600 episodes with `epsilon_decay: 0.001`) | Fruit Market candidates train for a fixed budget: the final config's length (§7.2) |
 | Fruit Market: training config | `configs/training/fruit_market.yaml`: harvest's learning values with `sanction: 3.5` and `max_training_episodes: null`; **not chosen by a sweep, and not marked final**. The learning-parameter sweep (`configs/sweeps/fruit_market_learning.yaml`, plug-in `src/sweep/environments/fruit_market.py`: 16 players, 1,000 steps, grappling on, need well-being, attributed sanction, global observation, homogeneous; 300-episode budget) has only been run as a smoke test here (`runs/fruit_market/fruit_market_sweep_smoke/`). `FruitMarketModel.__init__` refuses a config that changes `rewards`, `ethics_rewards` or `positive_sanction_only` | Calibration needs the sweep's final config (§7.2). The sanction-only society needs §3.6 |
 | Fruit Market: existing runs | `runs/fruit_market/` holds only `fruit_market_environment_check/` (scripted policies, 5 episodes; random's substrate reward 22.1 per agent per episode) and the sweep smoke. **No final baseline or ethics runs** | Fruit Market's selfish reference and every candidate, f_c = 1 included, are trained (§6) |
@@ -827,3 +831,52 @@ effects on others; comparing f_B with f_A after stage 2 shows how much that chan
 doesn't depend on which random society is used (§6.2's sensitivity check).
 
 **Next:** stage 2 (Rule B's candidates for the reference setup, average). Fruit Market's stage 1 is running.
+
+### 10.2 Harvest, stage 2: Rule B, and the decision to use Rule A only (15 Dec 2026)
+
+Average trained at f_c = 1, 3 and 10 and the sanction-only society, five seeds each, rolled out as in §10.1. `--compute` on Isambard 3
+at commit adad32e7 (clean tree); Rule A's values are as in §10.1 (the intervals move in the third digit, the bootstrap drawing also
+for the new societies).
+
+| Society | S (average) | Seed 95% interval | G_ext |
+|---|---|---|---|
+| selfish | 16.82 | [16.73, 16.90] | 39.55 |
+| average f_c = 1 | 18.20 | [15.32, 21.08] | 35.25 |
+| average f_c = 3 | 17.85 | [14.08, 21.62] | 8.32 |
+| average f_c = 10 | 18.16 | [12.02, 24.31] | 14.00 |
+| average sanction-only | 16.85 | [3.56, 30.14] | −3.99 |
+| random by type | 0.70 | – | −8.52 |
+
+S and G_ext are per agent-episode. Rule B: f_B = 34.68 (bootstrap median 16.19, 95% interval [5.63, 80.26]), anchor f1, runner-up
+f10, denominator S[f1] − S[selfish] = 1.386, numerator G_ext[selfish] − G_ext[random] = 48.07. No flags.
+
+**Rule B isn't identified in harvest.**
+- No candidate is distinguishably more ethical than the selfish society by S: every candidate's seed interval contains selfish's 16.8,
+  and the four candidates are within 1.4 of it. The denominator is the largest of four noisy differences.
+- The anchor is close to a random choice: across the resamples f1 is chosen 23%, f3 17%, f10 31% and sanction-only 29%.
+- `gap_ci_includes_zero` can't catch this. The anchor is re-chosen as the maximum in every resample, and the maximum of four noisy
+  values is above the selfish value almost always, so the gap's interval stays positive with no real difference. The skew shows in f
+  (point 34.7 against a median of 16.2). A flag that tests the anchor against selfish without the selection (e.g. the anchor's seed
+  interval against selfish's) would have fired; it isn't built.
+- f_B is 15 × f_A and 3.5 × the largest candidate tried, so it would also be an extrapolation.
+- The sanction changes behaviour, but S doesn't measure it: G_ext falls from 39.6 to 8–14 at f_c = 3 and 10 (−4.0 with sanction only)
+  while S stays at the selfish value. As §10.1 found, almost every sanction in harvest is self-directed and fires on eating, so S
+  mostly counts approved eating rather than effects on others. Why G_ext falls this far isn't measured here.
+
+**Decision (15 Dec 2026): Rule A only, for harvest and Fruit Market.** Stage 3 trains every setup with Rule A's shared f (2.374 for
+harvest) and not with Rule B's: training 35 more societies at f = 34.68 would spend the compute on a value the data doesn't
+determine. The specs say so with `rules: [A]`; with it, stage 3 needs only stage 1 and its compute. Fruit Market skips stage 2 and
+goes from stage 1's Rule A to stage 3. Rule B's harvest result stays in the artefact, reported only. §6.3's comparison of the rules is
+therefore not made; the rule is chosen as A, and the scope stays shared (average as the reference, as §10.1).
+
+**Hand-set sanctions beside Rule A (15 Dec 2026).** Stage 3 also trains every setup at hand-set values of f (the specs'
+`fixed_sanctions`), so Rule A's societies can be compared with societies at chosen f: harvest at f = 1 (harvest_final's hand-chosen
+sanction, and about the per-setup f_A of four setups, §10.1), Fruit Market at f = 1, 4 and 8. Harvest's stage 3 is 14 societies
+(7 setups × {A, f = 1}), 70 training runs; Fruit Market's 28 societies (7 × {A, 1, 4, 8}), 140 training runs.
+
+**Code since stage 1.** Stage 3 runs at a later commit than stage 1's adad32e7. The reference outputs at that later commit differ only in
+the norms outputs (`*_emerged_norms.json`, `num_norms`, `num_emerged_norms`, the new `*_norm_episodes.csv`: norms analysis phases 2–3,
+which don't feed back into training); every training report, test report column and checkpoint is unchanged. Fruit Market's golden
+outputs pass after the Melting Pot refactor (c83b1a30).
+
+**Next:** harvest stage 3; Fruit Market's stage 1 (seed 4 still training), then its Rule A compute and stage 3.

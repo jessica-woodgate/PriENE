@@ -1,8 +1,8 @@
 import os
 
 #TensorFlow on one thread (intra- and inter-op) in every test process and every run.py a test starts, as the real runs are
-#(--num-threads 1); set before TensorFlow starts. With its default pools across every core, N1 (docs/code_review.md) appeared,
-#rarely, under the parallel suite
+#(--num-threads 1); set before TensorFlow starts. With its default pools across every core, a training step
+#rarely failed ("Incompatible shapes", a tensor of size 0) under the parallel suite
 os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
 os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
 #numpy's and scipy's BLAS on one thread in every test process and run.py (as run.py sets for itself): with a thread per core in each,

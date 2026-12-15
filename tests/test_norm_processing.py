@@ -148,7 +148,7 @@ def test_merge_norms_without_days_held_fields(tmp_path):
 
 
 def test_merged_norms_stay_one_json_document_when_written_again(tmp_path):
-    """Analysing again into the same folder replaces the merged norms (code review B8)"""
+    """Analysing again into the same folder replaces the merged norms"""
     out = str(tmp_path / "out")
     harvest_norm_processing()._merge_norms({"1": [norm_entry(2)]}, out)
     harvest_norm_processing()._merge_norms({"1": [norm_entry(3)], "2": []}, out)

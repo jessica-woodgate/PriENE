@@ -118,7 +118,7 @@ def test_runs_go_training_first_then_tests_skipping_complete_runs_and_reporting_
 
 def test_a_run_that_stopped_is_stopped_and_one_running_elsewhere_is_skipped(tmp_path, monkeypatch):
     """The runners' launcher reads a stop (run.py's exit code 3) as stopped, not failed; a run another process is running isn't launched
-    again (code review B4)"""
+    again"""
     from src import process_pool
     experiment = ex.load_experiment(experiment_file(tmp_path))
     runs = ex.plan(experiment)
@@ -137,7 +137,7 @@ def test_a_run_that_stopped_is_stopped_and_one_running_elsewhere_is_skipped(tmp_
 
 
 def test_the_runner_passes_stop_signals_on_and_starts_no_more_runs_once_asked_to_stop(tmp_path, monkeypatch):
-    """Launching its runs itself, the runner forwards SIGTERM/SIGUSR1 to them, and once stopping starts none (code review B12)"""
+    """Launching its runs itself, the runner forwards SIGTERM/SIGUSR1 to them, and once stopping starts none"""
     from src import process_pool
     forwarded = []
     monkeypatch.setattr(process_pool, "forward_stop_signals", lambda: forwarded.append(True))

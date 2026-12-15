@@ -96,6 +96,53 @@ def test_a_stage_waits_for_the_one_before_and_stage_3_for_the_artefact(tmp_path)
         launch.run_stage(spec, 2)
 
 
+def test_with_rule_a_alone_stage_3_trains_only_it_and_needs_only_stage_1(tmp_path, monkeypatch):
+    from src.run_record import write_status
+    from src.sanction_calibration import artefact
+    spec = _spec(tmp_path, rules=["A"])
+    third = {r.id for r in plan.stage_runs(spec, 3)}
+    assert len(third) == 2 * 2 * 2 and "train/maximin_A/seed_2" in third and not [i for i in third if "_B/" in i]
+    #stage 3 waits for stage 1, not for stage 2 (Rule B's candidates, never run here)
+    assert "stage 1 isn't complete" in plan.not_ready(spec, 3)
+    for run in plan.stage_runs(spec, 1):
+        os.makedirs(run.folder(spec))
+        write_status(run.folder(spec), "complete")
+    assert "no such calibration artefact" in plan.not_ready(spec, 3)
+    #an artefact with Rule A's shared result alone is enough; with both rules in the spec, it isn't
+    monkeypatch.setattr(artefact, "read", lambda path: {"rules": {"A": {"shared": {"f": 2.0}}, "B": {}}})
+    assert plan.not_ready(spec, 3) is None
+    both = _spec(tmp_path)
+    for run in plan.stage_runs(both, 2):
+        os.makedirs(run.folder(both), exist_ok=True)
+        write_status(run.folder(both), "complete")
+    assert "no shared result for rule ['B']" in plan.not_ready(both, 3)
+
+
+def test_a_spec_names_only_known_rules_and_positive_fixed_sanctions(tmp_path):
+    with pytest.raises(SpecError, match=r"rules \['A', 'C'\]"):
+        _spec(tmp_path, rules=["A", "C"])
+    with pytest.raises(SpecError, match=r"fixed_sanctions \[1, 0\]"):
+        _spec(tmp_path, fixed_sanctions=[1, 0])
+    with pytest.raises(SpecError, match=r"fixed_sanctions \[1, 1.0\]"):
+        _spec(tmp_path, fixed_sanctions=[1, 1.0])
+    spec = _spec(tmp_path)
+    assert spec.rules == ("A", "B") and spec.fixed_sanctions == ()
+
+
+def test_stage_3_trains_every_setup_with_each_fixed_sanction_beside_the_rules(tmp_path):
+    spec = _spec(tmp_path, rules=["A"], fixed_sanctions=[1, 8])
+    third = plan.stage_runs(spec, 3)
+    assert {r.society for r in third} == {"average_A", "maximin_A", "average_fixed1", "maximin_fixed1", "average_fixed8", "maximin_fixed8"}
+    assert len(third) == 3 * 2 * 2 * 2
+    #a fixed society's training run reads its own part, which gives that f; stage 2's candidate societies (average_f1) are distinct
+    train = next(r for r in third if r.id == "train/maximin_fixed8/seed_2")
+    part = train.command[train.command.index("--sanction") + 1]
+    assert part.endswith("parts/sanction_fixed8.yaml") and train.command[train.command.index("--agent-type") + 1] == "maximin"
+    plan.write_parts(spec)
+    assert tc.read_part("sanction", os.path.join(spec.folder, "parts", "sanction_fixed8.yaml")) == {"sanction": 8.0}
+    assert not [r for r in third if r.society == "average_f1"]
+
+
 def test_only_runs_the_chains_named(tmp_path):
     spec = _spec(tmp_path)
     started = []

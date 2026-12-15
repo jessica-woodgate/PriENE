@@ -3,8 +3,8 @@ The Fruit Market adapter (docs/sanction_calibration.md §2.1): the substrate's d
 (16 players, 1,000 steps, grappling on, need well-being, attributed sanction, global observation, homogeneous;
 src/sweep/environments/fruit_market.py). Training runs until converged (src/convergence.py CRITERIA), capped at 2,000 episodes as the
 sweep's step A3 (14 Dec 2026; before, it ran for its config's episodes, planned when Fruit Market had no convergence monitor). The substrate
-isn't reproducible from its seed (B31, docs/code_review.md), so episodes aren't paired across societies. The observer's hook is
-FruitMarketModel.step (model.sanction_observer), which also counts grapples.
+isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10), so episodes aren't paired across societies. The observer's
+hook is FruitMarketModel.step (model.sanction_observer), which also counts grapples.
 """
 from src.fruit_market import substrate as fm
 from src.sweep.environments.base import run_flags

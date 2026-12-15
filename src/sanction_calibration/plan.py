@@ -6,8 +6,9 @@ own under the spec's folder (runs/<environment>/<name>/):
              the selfish society trained first where the spec names no existing runs (Fruit Market)
     stage 2  Rule B's candidates for the reference setup: f_c for each candidate, and the sanction-only society, per training seed, each
              trained (f_c = 1 reused from f1_candidate_runs where given) and rolled out
-    stage 3  lambda = 1 societies: every setup trained with each rule's shared calibrated sanction (from the artefact), per training
-             seed, and rolled out
+    stage 3  lambda = 1 societies: every setup trained with each of the spec's rules' shared calibrated sanction (from the artefact),
+             per training seed, and rolled out; with the spec's rules A alone it needs stage 1, not stage 2; and every setup with
+             each of the spec's fixed_sanctions (hand-set f, as {setup}_fixed<f>), beside them
 Stage 4 (per-setup scope, other lambdas) is decided at gate 3 (§6.2) and isn't planned here.
 
 Every training run uses the spec's training config as parts (learning, and harvest's rewards) and a generated sanction part, all written
@@ -51,6 +52,11 @@ def candidate_label(value):
     return f"f{float(value):g}"
 
 
+def fixed_label(value):
+    """fixed1 for 1, fixed0.5 for 0.5: a stage-3 society trained with a hand-set sanction (apart from stage 2's f_c candidates)"""
+    return f"fixed{float(value):g}"
+
+
 # ── the generated training config parts ─────────────────────────
 
 def parts(spec):
@@ -63,6 +69,8 @@ def parts(spec):
         found["rewards"] = ("parts/rewards.yaml", rewards)
     for value in spec.candidates:
         found[f"sanction_{candidate_label(value)}"] = (f"parts/sanction_{candidate_label(value)}.yaml", {"sanction": float(value)})
+    for value in spec.fixed_sanctions:
+        found[f"sanction_{fixed_label(value)}"] = (f"parts/sanction_{fixed_label(value)}.yaml", {"sanction": float(value)})
     for rule in RULES:
         found[f"sanction_{rule}_shared"] = (f"parts/sanction_{rule}_shared.yaml",
                                             {"mode": "calibrated", "artefact": spec.artefact, "rule": rule, "scope": "shared"})
@@ -157,10 +165,15 @@ def stage_runs(spec, stage):
         for seed in spec.training_seeds:
             runs += _trained(spec, adapter, 2, f"{setup}_sanction_only", setup, seed, "sanction_sanction_only", sanction_only=True)
     elif stage == 3:
-        for rule in RULES:
+        for rule in spec.rules:
             for setup in spec.setups:
                 for seed in spec.training_seeds:
                     runs += _trained(spec, adapter, 3, f"{setup}_{rule}", setup, seed, f"sanction_{rule}_shared")
+        for value in spec.fixed_sanctions:
+            label = fixed_label(value)
+            for setup in spec.setups:
+                for seed in spec.training_seeds:
+                    runs += _trained(spec, adapter, 3, f"{setup}_{label}", setup, seed, f"sanction_{label}")
     else:
         raise PlanError(f"stage {stage} isn't planned here (stages {list(STAGES)}; stage 4 is decided at gate 3)")
     return runs
@@ -175,21 +188,22 @@ def state(spec, run):
 
 
 def not_ready(spec, stage):
-    """Why a stage can't start yet (None: it can): the previous stage's runs must be complete, and stage 3 needs the artefact with both
-    rules' shared results"""
+    """Why a stage can't start yet (None: it can): the previous stage's runs must be complete, and stage 3 needs the artefact with the
+    shared result of each of the spec's rules. Stage 2 is Rule B's, so with the spec's rules A alone stage 3 waits for stage 1 instead"""
     if stage > 1:
-        unfinished = [run.id for run in stage_runs(spec, stage - 1) if state(spec, run) != "complete"]
+        previous = 1 if stage == 3 and "B" not in spec.rules else stage - 1
+        unfinished = [run.id for run in stage_runs(spec, previous) if state(spec, run) != "complete"]
         if unfinished:
-            return f"stage {stage - 1} isn't complete ({len(unfinished)} runs, e.g. {unfinished[0]})"
+            return f"stage {previous} isn't complete ({len(unfinished)} runs, e.g. {unfinished[0]})"
     if stage == 3:
         from . import artefact
         try:
             content = artefact.read(spec.artefact)
         except artefact.ArtefactError as error:
             return str(error)
-        missing = [rule for rule in RULES if not content["rules"].get(rule, {}).get("shared")]
+        missing = [rule for rule in spec.rules if not content["rules"].get(rule, {}).get("shared")]
         if missing:
-            return f"{spec.artefact} has no shared result for rule {missing} (compute after stage 2)"
+            return f"{spec.artefact} has no shared result for rule {missing} (compute after stage {2 if 'B' in missing else 1})"
     return None
 
 

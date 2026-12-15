@@ -2,8 +2,8 @@
 The Commons Harvest adapter (docs/sanction_calibration.md §2.1; docs/commons_harvest_design.md §10): the substrate's defaults as the
 learning-parameter sweep trains them (the open map, 7 players, 1,000 steps, zapping on, wealth well-being, attributed sanction, global
 observation, homogeneous; src/sweep/environments/commons_harvest.py). Training runs until converged (src/convergence.py CRITERIA), capped
-at 2,000 episodes, as Fruit Market's. The substrate isn't reproducible from its seed (B31, docs/code_review.md), so episodes aren't paired
-across societies. The observer's hook is CommonsHarvestModel.step (model.sanction_observer), which also counts zaps.
+at 2,000 episodes, as Fruit Market's. The substrate isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10), so episodes
+aren't paired across societies. The observer's hook is CommonsHarvestModel.step (model.sanction_observer), which also counts zaps.
 """
 from src.commons_harvest import substrate as ch
 from src.sweep.environments.base import run_flags

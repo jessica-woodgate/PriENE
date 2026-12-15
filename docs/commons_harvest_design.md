@@ -21,7 +21,7 @@ that one is unchanged.
 
 Every substrate's `build()` starts with `del config`: its map, regrowth, zapper and episode ending are module constants. PriENE never
 changes them (only the number of players, through the roles). Steps per episode are at most 1000, so the random ending never comes into
-play. Melting Pot isn't reproducible from its seed (B31, docs/code_review.md): the same seed and actions give different episodes.
+play. Melting Pot isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10): the same seed and actions give different episodes.
 
 ## 2. What agents observe, and how it is read
 

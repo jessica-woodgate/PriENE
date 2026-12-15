@@ -126,7 +126,7 @@ def test_the_mixed_model_recovers_the_societies_difference(experiment):
 
 
 def test_the_mixed_models_seed_variance_is_the_training_seeds():
-    """mixed_model.csv's seed and episode variances, by name: here seeds vary by sd 5 and episodes hardly at all (code review B1)"""
+    """mixed_model.csv's seed and episode variances, by name: here seeds vary by sd 5 and episodes hardly at all"""
     rng = np.random.default_rng(0)
     rows = []
     for seed in range(5):
@@ -171,7 +171,7 @@ def test_a_test_runs_episode_report_is_never_a_training_report(tmp_path):
 
 
 def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path):
-    """Every run writes into its run folder's reports/ (docs/data_layout.md) (code review B2)"""
+    """Every run writes into its run folder's reports/ (docs/data_layout.md)"""
     test = tmp_path / "test" / "basic" / "baseline" / "train_seed_1"
     train = tmp_path / "train" / "basic" / "baseline" / "seed_1"
     for folder, mode in [(test, "test"), (train, "train")]:
@@ -186,7 +186,7 @@ def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path)
 
 
 def test_the_final_experiments_runs_are_found_and_planned_from_its_file(tmp_path):
-    """Its training runs are train/<society>/seed_<s>/, and its file plans its test runs (src/final_runs.plan) (code review B3)"""
+    """Its training runs are train/<society>/seed_<s>/, and its file plans its test runs (src/final_runs.plan)"""
     from tests.test_final_runs import experiment_file
     path = experiment_file(tmp_path)
     folder = msa.experiment_folder(path)

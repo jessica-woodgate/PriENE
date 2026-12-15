@@ -44,7 +44,7 @@ def test_the_one_gini_gives_the_known_values(values, expected_gini):
 
 
 def test_every_gini_is_the_shared_one():
-    #the models, the paper's analysis and harvest's M1 all use src/inequality.py's (code review I6: there were four)
+    #the models, the paper's analysis and harvest's M1 all use src/inequality.py's (there were four)
     from src import inequality
     from src.data_analysis.environments import harvest
     from src.fruit_market import model as fruit_market_model

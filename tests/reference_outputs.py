@@ -31,7 +31,7 @@ import zipfile
 from concurrent.futures import ProcessPoolExecutor
 
 #TensorFlow on one thread in every run (intra- and inter-op), as the real runs are (--num-threads 1), through the environment so no
-#run's command (nor its run.json or settings.json) changes; the workers and every run.py step inherit it. See N1, docs/code_review.md
+#run's command (nor its run.json or settings.json) changes; the workers and every run.py step inherit it (why: tests/conftest.py)
 os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
 os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
 

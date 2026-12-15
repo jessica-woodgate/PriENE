@@ -151,7 +151,7 @@ def test_a_test_run_takes_its_days_from_its_checkpoint_and_refuses_another_train
 
 
 def test_a_test_run_takes_its_number_of_agents_from_its_checkpoint(tmp_path):
-    """The checkpoint's only <n>_agents, else the default's; a number it hasn't is refused, as is a choice left open (code review B22)"""
+    """The checkpoint's only <n>_agents, else the default's; a number it hasn't is refused, as is a choice left open"""
     import json
     trained = tc.load(os.path.join(tc.CONFIG_DIR, "harvest_final.yaml")).to_dict()
 
@@ -175,7 +175,7 @@ def test_a_test_run_takes_its_number_of_agents_from_its_checkpoint(tmp_path):
 
 
 def test_a_fruit_market_test_reads_its_players_numerically_or_as_given(tmp_path):
-    """16_agents sorts before 2_agents as text: the default (16) is taken, or the players given (code review B22)"""
+    """16_agents sorts before 2_agents as text: the default (16) is taken, or the players given"""
     import json
     trained = tc.for_scenario("fruit_market").to_dict()
     for players in [2, 16]:
@@ -191,8 +191,7 @@ def test_a_fruit_market_test_reads_its_players_numerically_or_as_given(tmp_path)
 
 
 def test_a_recorded_test_run_resolves_again_and_refuses_days_other_than_its_checkpoints(tmp_path):
-    """A test's run.json records its checkpoint's days: read back (--config), they are the checkpoint's; other days are refused (code
-    review B7)"""
+    """A test's run.json records its checkpoint's days: read back (--config), they are the checkpoint's; other days are refused"""
     import json
     checkpoint = tmp_path / "trained"
     (checkpoint / "4_agents").mkdir(parents=True)

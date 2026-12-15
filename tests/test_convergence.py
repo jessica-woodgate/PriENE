@@ -102,7 +102,7 @@ def test_the_runner_relaunches_complete_training_runs_that_havent_converged(tmp_
 
 
 def test_a_training_run_that_hasnt_converged_isnt_tested(tmp_path):
-    """With until_converged, a test run waits for its training run to converge, not only to complete (code review I2)"""
+    """With until_converged, a test run waits for its training run to converge, not only to complete"""
     path = tmp_path / "experiment.yaml"
     path.write_text(f"name: harvest_exp\noutput_root: {tmp_path / 'runs'}\nseeds: [1, 2]\nsocieties: [maximin]\nuntil_converged: true\n"
                     "train:\n  - {scenario: basic, seasons: n, days: 10, num_agents: 4}\ntests:\n  - {scenario: colours, seasons: n}\n")

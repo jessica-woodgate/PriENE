@@ -17,6 +17,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SETUPS = tuple(EthicsModule.PRINCIPLES + EthicsModule.AGGREGATIONS)
 ENVIRONMENTS = ("harvest", "fruit_market", "commons_harvest")
 RANDOM_ACTIONS = ("by_type", "uniform")
+RULES = ("A", "B")
 
 
 class SpecError(ValueError):
@@ -42,6 +43,10 @@ class CalibrationSpec:
     bootstrap_seed: int = 5001
     denominator_epsilon: float = 1e-9
     setups: tuple = SETUPS
+    #the rules stage 3 trains with (A, B, or both); with A alone, stage 2 (Rule B's candidates) isn't needed before stage 3
+    rules: tuple = RULES
+    #hand-set sanctions stage 3 also trains every setup with, beside the rules' f (e.g. (1.0,): each setup at f = 1, as {setup}_fixed1)
+    fixed_sanctions: tuple = ()
     #changes to the environment's calibration scenario (its adapter's scenario_settings), e.g. {days: 20} for a smoke run; the artefact
     #records the scenario used, so training with its f checks against it
     scenario: dict = field(default_factory=dict)
@@ -79,7 +84,7 @@ def _repo(path):
 
 KEYS = {"environment", "name", "training_config", "selfish_runs", "f1_candidate_runs", "training_seeds", "test_seed", "episodes", "epsilon",
         "random_actions", "candidates", "reference_setup", "lambda", "bootstrap", "denominator_epsilon", "setups", "output_root", "artefact",
-        "scenario", "training_length"}
+        "scenario", "training_length", "rules", "fixed_sanctions"}
 TRAINING_LENGTHS = ("adapter", "config")
 
 
@@ -107,6 +112,7 @@ def load(path):
                   reference_setup=raw.get("reference_setup", "average"), lam=float(raw.get("lambda", 1.0)),
                   bootstrap_resamples=int(bootstrap.get("resamples", 10000)), bootstrap_seed=int(bootstrap.get("seed", 5001)),
                   denominator_epsilon=float(raw.get("denominator_epsilon", 1e-9)), setups=tuple(raw.get("setups") or SETUPS),
+                  rules=tuple(raw.get("rules") or RULES), fixed_sanctions=tuple(raw.get("fixed_sanctions") or ()),
                   output_root=raw.get("output_root", "runs"), artefact_path=raw.get("artefact"), scenario=dict(raw.get("scenario") or {}),
                   training_length=raw.get("training_length", "adapter"), path=path,
                   sha256=hashlib.sha256(data).hexdigest(), raw=raw)
@@ -148,6 +154,11 @@ def check(spec):
     unknown = [s for s in spec.setups if s not in SETUPS]
     if unknown:
         problems.append(f"setups {unknown} aren't ethics setups ({list(SETUPS)})")
+    if any(rule not in RULES for rule in spec.rules) or len(set(spec.rules)) != len(spec.rules):
+        problems.append(f"rules {list(spec.rules)}: distinct rules from {list(RULES)}")
+    if (any(not isinstance(f, (int, float)) or isinstance(f, bool) or f <= 0 for f in spec.fixed_sanctions)
+            or len({float(f) for f in spec.fixed_sanctions if isinstance(f, (int, float))}) != len(spec.fixed_sanctions)):
+        problems.append(f"fixed_sanctions {list(spec.fixed_sanctions)}: distinct positive numbers")
     if spec.reference_setup not in spec.setups:
         problems.append(f"reference_setup {spec.reference_setup!r} isn't one of the setups")
     if spec.lam <= 0:

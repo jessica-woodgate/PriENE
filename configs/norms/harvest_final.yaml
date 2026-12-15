@@ -6,7 +6,7 @@
 # (shasum -a 256 <antecedent.json>). norms_test refuses a config that names an artefact without its SHA-256, so the runs can only ever
 # describe norms with the artefact chosen on the pilot.
 antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json   # relative to the repository
-# antecedent_sha256: <the SHA-256 of that antecedent.json>
+antecedent_sha256: 26179305a3ef2dc4e98c1d6f419153331fa7fe9c72dc57f26d30f49035366387
 decay_rate: 0.95            # λ (Step 2)
 n_max_behaviours: 100       # the behaviour base's cap
 clipping_frequency: 10

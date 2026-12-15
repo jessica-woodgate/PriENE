@@ -169,7 +169,7 @@ def test_after_freezing_a_changed_file_or_commit_refuses_to_run(tmp_path, change
 
 
 def test_after_freezing_other_packages_or_other_uncommitted_code_refuse_to_run(tmp_path, monkeypatch):
-    """The package versions frozen are compared, and with --allow-dirty the uncommitted code frozen (code review B14)"""
+    """The package versions frozen are compared, and with --allow-dirty the uncommitted code frozen"""
     from src import freezing
     repo = git_repo(tmp_path)
     open(os.path.join(repo, "src", "code.py"), "a").write("y = 2\n")
@@ -554,7 +554,7 @@ def test_verify_checks_every_run_records_checkpoint_checksums_and_marks_training
 
 
 def test_testing_refuses_checkpoints_changed_since_training_was_verified(tmp_path):
-    """The checksums verify records are checked before any test run starts (code review B13)"""
+    """The checksums verify records are checked before any test run starts"""
     experiment, repo = frozen(tmp_path, societies=["baseline"])
     manifest = fr.read_manifest(experiment)
     config = tc.load(os.path.join(experiment["folder"], "training_config.yaml")).to_dict()

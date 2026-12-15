@@ -52,8 +52,7 @@ def test_a_seasons_episode_starts_the_same_whatever_came_before(in_tmp_dir, chec
     """
     Each episode's start depends only on the seed and the episode: berries are placed in id order, as a fresh model (a continued run)
     places them, whichever were dormant when the last episode ended, and a season's added berries are the lowest ids not in use, as a
-    fresh model makes them (code review B10)
-    """
+    fresh model makes them    """
     episodes = 8
     model = build(checkpoint_path, scenario, seed=3, max_days=12, max_episodes=episodes)
     starts = {1: layout(model)}

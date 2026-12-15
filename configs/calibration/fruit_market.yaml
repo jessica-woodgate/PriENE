@@ -10,6 +10,8 @@ epsilon: 0.0                                 # the trained societies act greedil
 random_actions: by_type                      # the random society Rule B uses; the uniform one is rolled out too, for sensitivity
 candidates: [1, 3, 10]                       # f_c, plus the sanction-only society
 reference_setup: average                     # the shared scope's setup
+rules: [A]                                   # Rule A only, as harvest (sanction_calibration.md §10.2): stage 3 follows stage 1; stage 2 isn't run
+fixed_sanctions: [1, 4, 8]                   # and every setup at hand-set f = 1, 4 and 8 beside it, as {setup}_fixed1 etc.
 lambda: 1.0
 bootstrap: {resamples: 10000, seed: 5001}
 denominator_epsilon: 1.0e-9                  # only so Rule B's division is defined (a smaller gap is flagged)

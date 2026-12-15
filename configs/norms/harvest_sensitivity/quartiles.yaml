@@ -5,4 +5,4 @@
 # which writes runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_4_buckets/antecedent.json. Then put its SHA-256 below.
 extends: ../harvest_final.yaml
 antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_4_buckets/antecedent.json
-# antecedent_sha256: <the SHA-256 of that antecedent.json>
+antecedent_sha256: d2ef806ee93f4693a79405db032ac816d763d4441fc1dfa9fac225cd1666111e

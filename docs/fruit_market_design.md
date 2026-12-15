@@ -204,6 +204,16 @@ Alternatives considered:
 
   Both files are committed: `requirements-fruit-market.txt` (the exact versions above) and `constraints-prenv.txt`. Afterwards, run the full test suite and the reference-output check, to confirm existing checkpoints still load and the hashes still match.
 
+### 2.10 Not reproducible from its seed (B31)
+
+Other files refer to this as **B31**. It applies to every Melting Pot substrate, Commons Harvest included.
+
+- **What:** the same seed and actions can give different episodes, even within one process. PriENE's seeding is correct: the episode seed reaches the Lua `random:seed`.
+- **Why:** dmlab2d's LuaJIT randomises the order `pairs()` walks over text-keyed tables, separately for each Lua state. The trade level's `FruitType:spawn` (`meltingpot/lua/levels/trade/components.lua:72`) builds its probability cut-offs in that order.
+- **Evidence:** the same seed built four times gave four different tree maps. With `spawn` overridden to sort its keys, the tree maps agreed, but the positions still differed (other `pairs()` loops in `base_simulation.lua`).
+- **Not fixed, by decision:** no change is made to Melting Pot's engine or its Lua behaviour, including from PriENE's own level. The proper fix would be to rebuild dmlab2d with LuaJIT's string-hash randomisation turned off.
+- **Consequence:** results vary between runs of the same seed, so episodes aren't paired across societies and rollouts aren't byte-identical.
+
 ---
 
 ## 3. Reuse analysis and refactors

@@ -8,9 +8,8 @@ configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. Only `conf
 runs/
   harvest/
     harvest_final/                  the final experiment (python run.py experiments configs/experiments/harvest_final.yaml)
-    harvest_final_preflight/        its preflight checks
     harvest_reward_trials/          the reward trials (configs/experiments/harvest_reward_trials_*.yaml)
-    harvest_sweep_<name>/           a learning-parameter sweep (python run.py sweep --harvest), e.g. harvest_sweep_smoke/
+    harvest_sweep_<name>/           a learning-parameter sweep (python run.py sweep --harvest), e.g. harvest_sweep_learning/
     harvest_adhoc/                  direct run.py train/test runs, given neither --output-root nor --run-folder
     harvest_graphs/<run>/<condition>/   python run.py graphs
   fruit_market/

@@ -128,7 +128,7 @@ def test_a_stopped_run_continued_from_its_checkpoint_matches_an_uninterrupted_ru
 
 @pytest.mark.parametrize("scenario", ["basic", "allotment"])
 def test_a_stopped_seasons_run_continued_from_its_checkpoint_matches_an_uninterrupted_run(tmp_path, scenario):
-    """With seasons, berries dormant at an episode's end are put back in id order, and reused by id (code review B10)"""
+    """With seasons, berries dormant at an episode's end are put back in id order, and reused by id"""
     uninterrupted = str(tmp_path / "whole")
     train(uninterrupted, 3, episodes=8, scenario=scenario, checkpoint_every=2, season_length=2)
     stopped = str(tmp_path / "stopped")

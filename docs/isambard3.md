@@ -41,7 +41,7 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
        conda activate prenv
 
    - `environment.yml` uses conda-forge, which has every pinned conda package for linux-aarch64 and Python 3.11.
-   - pip installs the rest, which has aarch64 wheels too (`docs/code_review.md` D4).
+   - pip installs the rest, which has aarch64 wheels too.
    - An environment from the Mac, or any x86 one, won't run here: build it on Isambard 3.
    - **When `environment.yml` changes a pip pin,** update `prenv` in place rather than rebuilding it: `pip install` the changed pins
      (for TensorFlow 2.18.1, 8 Dec 2026: `pip install tensorflow==2.18.1 ml-dtypes==0.4.1 numpy==1.26.4`), then
@@ -192,7 +192,10 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
    run is complete. Then `--compute` again, which adds Rule B, and review its flags (`denominator_clamped`, `gap_ci_includes_zero`).
 
 6. **Stage 3** (every setup at λ = 1 with each rule's f), as in step 3 with `--stage 3`. It needs the artefact with both rules' shared
-   f. The rules are then compared by the criterion in the plan's §6.3 (`criterion.py`, not built yet).
+   f. The rules are then compared by the criterion in the plan's §6.3 (`criterion.py`, not built yet). The spec's `rules` names the
+   rules stage 3 trains with. Harvest's and Fruit Market's are `[A]` since 15 Dec 2026 (`docs/sanction_calibration.md` §10.2): stage 3
+   trains Rule A's societies only and needs stage 1's compute, not stage 2. The spec's `fixed_sanctions` adds every setup at hand-set
+   values of f beside them (harvest `[1]`, 14 jobs; Fruit Market `[1, 4, 8]`, 28 jobs).
 
 7. **Commit the artefact,** `calibration/<environment>.json`.
 

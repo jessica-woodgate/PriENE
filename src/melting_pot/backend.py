@@ -2,7 +2,7 @@
 Building and stepping a Melting Pot substrate for a PriENE model, exactly as Melting Pot builds it (substrate.build_substrate's wrappers),
 optionally with read-only observers added to its settings. A scenario subclasses SubstrateBackend: it names the substrate and the
 observations it reads, may add observers (settings), and turns a timestep and its events into its own state (state).
-Melting Pot isn't seeded reproducibly (docs/code_review.md B31): the same seed can give different episodes.
+Melting Pot isn't seeded reproducibly (B31, docs/fruit_market_design.md §2.10): the same seed can give different episodes.
 """
 import copy
 import os
