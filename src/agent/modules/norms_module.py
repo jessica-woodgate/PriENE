@@ -1,5 +1,6 @@
 import numpy as np
 
+from ...antecedent import string as antecedent_string
 from ...norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
 
 #what joins a behaviour's antecedent to its consequent in its name, "<antecedent>,THEN,<consequent>"
@@ -10,6 +11,11 @@ def consequent_of(name):
     """A behaviour's or norm's consequent, the action label after THEN, e.g. "throw" in "IF,low health,THEN,throw": compared exactly with an
     environment's label classes, never searched for text (docs/norms_analysis.md, What each environment provides)"""
     return name.split(THEN, 1)[1]
+
+
+def antecedent_of(name):
+    """A behaviour's or norm's antecedent string, e.g. "IF,low health" in "IF,low health,THEN,throw\""""
+    return name.split(THEN, 1)[0]
 
 
 class NormsModule():
@@ -41,12 +47,20 @@ class NormsModule():
         max_norms -- the behaviour base's cap (config.n_max_behaviours): clipping keeps the fittest this many
         norm_clipping_frequency -- clip every this many steps (config.clipping_frequency)
         norm_decay_rate -- λ, each use's weight decays by this factor per step in fitness (config.decay_rate)
-        min_uses -- uses before a behaviour counts as held (config.min_uses)
+        min_uses -- counted uses before a behaviour counts as held (config.min_uses)
+        norm_burn_in_days -- uses on the episode's first this many steps don't count towards holding (config.norm_burn_in_days)
+        hold_window -- W, a behaviour is actively held for this many steps from each use (config.hold_window)
+        antecedent_labels -- {antecedent string: its labels, in order}, of every antecedent get_antecedent has written, so a label with a
+            comma in it never has to be parsed back out of the string
         behaviour_base -- {"<antecedent>,THEN,<consequent>": behaviour}, each behaviour a dict:
                 reward -- cumulative shaped reward over its uses (environment reward plus sanction)
                 numerosity -- number of uses
                 decayed_uses -- Σ λ^(last_used - t_k) over its uses t_k, as of last_used (fitness decays it to the day read)
                 first_used, last_used -- the steps of its first and latest use
+                counted_uses -- its uses after the burn-in, which holding counts (held)
+                steps_held -- the steps it was actively held before last_used (steps_held_at adds those since)
+        Steps here are the model's day as the agent acts, so an episode's first step is 0; the model's own checks, after it has added 1
+        to its day, call the same step 1 (first_day_held). The model converts (SocietyModel._check_emerged_norms)
         behaviours_clipped -- behaviours removed by clipping this episode
     """
     def __init__(self, agent_id, antecedent_features, consequent_rules, config=DEFAULT_NORMS_CONFIG, antecedent=None):
@@ -61,6 +75,9 @@ class NormsModule():
         self.norm_clipping_frequency = config.clipping_frequency
         self.norm_decay_rate = config.decay_rate
         self.min_uses = config.min_uses
+        self.norm_burn_in_days = config.norm_burn_in_days
+        self.hold_window = config.hold_window
+        self.antecedent_labels = {}
         self.reset()
 
     @property
@@ -85,15 +102,18 @@ class NormsModule():
         if self.antecedent is not None:
             if observation is None or society_well_being is None:
                 raise ValueError("the artefact's antecedent is read from the observation and the well-being reading")
-            return self.antecedent.string(observation, society_well_being)
-        view = ["IF"]
-        for spec, value in zip(self.antecedent_features, feature_values):
-            if spec.get("repeated"):
-                for v in value:
-                    view.append(self._bucket(v, spec))
-            else:
-                view.append(self._bucket(value, spec))
-        return ",".join(view)
+            labels = self.antecedent.labels(observation, society_well_being)
+        else:
+            labels = []
+            for spec, value in zip(self.antecedent_features, feature_values):
+                if spec.get("repeated"):
+                    for v in value:
+                        labels.append(self._bucket(v, spec))
+                else:
+                    labels.append(self._bucket(value, spec))
+        antecedent = antecedent_string(labels)
+        self.antecedent_labels[antecedent] = labels
+        return antecedent
 
     def get_consequent(self, action):
         """
@@ -139,16 +159,23 @@ class NormsModule():
     def _update_behaviour(self, antecedent, action, reward, day):
         """
         A use at step day: the running decayed use count is decayed to day, then the use adds 1, so Σ λ^(day - t_k) is kept without
-        storing every use (Step 2, Computing it without storing every use)
+        storing every use (Step 2, Computing it without storing every use). The steps it was actively held are kept likewise: a use adds
+        those since the one before, hold_window at most
         """
         key = ",".join([antecedent, self.get_consequent(action)])
         behaviour = self.behaviour_base.get(key)
+        #day counts from 0, so the burn-in's steps are 0 to norm_burn_in_days - 1
+        counted = int(day >= self.norm_burn_in_days)
         if behaviour is None:
-            self.behaviour_base[key] = {"reward": reward, "numerosity": 1, "decayed_uses": 1.0, "first_used": day, "last_used": day}
+            self.behaviour_base[key] = {"reward": reward, "numerosity": 1, "decayed_uses": 1.0, "first_used": day, "last_used": day,
+                                        "counted_uses": counted, "steps_held": 0}
         else:
-            behaviour["decayed_uses"] = behaviour["decayed_uses"] * self.norm_decay_rate ** (day - behaviour["last_used"]) + 1
+            since = day - behaviour["last_used"]
+            behaviour["decayed_uses"] = behaviour["decayed_uses"] * self.norm_decay_rate ** since + 1
+            behaviour["steps_held"] += min(since, self.hold_window)
             behaviour["reward"] += reward
             behaviour["numerosity"] += 1
+            behaviour["counted_uses"] += counted
             behaviour["last_used"] = day
 
     def fitness(self, behaviour, day):
@@ -162,8 +189,17 @@ class NormsModule():
         return round(behaviour["reward"] / behaviour["numerosity"] * decayed, 4)
 
     def held(self, behaviour):
-        """Whether the agent holds the behaviour, towards a norm's adoption: used at least min_uses times (the config's; default once)"""
-        return behaviour["numerosity"] >= self.min_uses
+        """Whether the agent holds the behaviour, towards a norm's adoption: used at least min_uses times (the config's; default once) after
+        the burn-in (norm_burn_in_days). It stays held until the episode ends, or it is clipped"""
+        return behaviour["counted_uses"] >= self.min_uses
+
+    def actively_held(self, behaviour, day):
+        """Whether the behaviour was used within the last hold_window steps, day included (Step 2, Two new columns record active holding)"""
+        return day - behaviour["last_used"] < self.hold_window
+
+    def steps_held_at(self, behaviour, day):
+        """The steps of the episode, up to and including day, on which the behaviour was actively held"""
+        return behaviour["steps_held"] + min(day - behaviour["last_used"] + 1, self.hold_window)
 
     def held_behaviours(self):
         """(name, behaviour) of every held behaviour, in the behaviour base's order"""

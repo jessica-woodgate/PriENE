@@ -55,7 +55,9 @@ def test_the_alternatives_values_are_the_plans():
     #a Harvest base holds at most one behaviour per step of a 200-step episode, so a cap of 200 never clips
     assert load("no_clipping").n_max_behaviours >= 200
     assert load("two_uses").min_uses == 2
-    assert load("quartiles").antecedent.endswith("antecedent_selection_4_buckets/antecedent.json")
+    #the main artefact's own refit, not an earlier selection's
+    assert load("quartiles").antecedent == main.antecedent.replace("/antecedent.json", "_4_buckets/antecedent.json")
+    assert (main.norm_burn_in_days, main.hold_window) == (3, 14)
 
 
 def test_extends_takes_the_base_and_replaces_only_what_is_given(tmp_path):

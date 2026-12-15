@@ -5,11 +5,16 @@
 # Before freezing any experiment that uses it: run the antecedent selection on the pilot, then put the artefact's SHA-256 below
 # (shasum -a 256 <antecedent.json>). norms_test refuses a config that names an artefact without its SHA-256, so the runs can only ever
 # describe norms with the artefact chosen on the pilot.
-antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json   # relative to the repository
-antecedent_sha256: 26179305a3ef2dc4e98c1d6f419153331fa7fe9c72dc57f26d30f49035366387
+#
+# Pinned 15 Dec 2026: own berries, own well-being against the neediest other's, and distance to the nearest berry, the last added by hand
+# after seeing the pilot (docs/norms_analysis.md, The third feature).
+antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json   # relative to the repository
+antecedent_sha256: d1ea953c07e9a306c0d646f6e45141f87700a80d9993d1c31d659b07b7de5197
 decay_rate: 0.95            # λ (Step 2)
 n_max_behaviours: 100       # the behaviour base's cap
 clipping_frequency: 10
-min_uses: 1                 # a behaviour is held once used
+min_uses: 1                 # a behaviour is held once used, after the burn-in
 min_agents_for_norm: 3      # Step 3
+norm_burn_in_days: 3        # the first norm can emerge on day 4 (Step 3)
+hold_window: 14             # a behaviour is actively held for 14 steps from each use (Step 2)
 recipient_label: false      # one throw label

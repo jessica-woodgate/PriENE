@@ -166,7 +166,8 @@ def test_update_behaviour_base_creates_new_norm():
     nm = make_norms_module()
     nm.update_behaviour_base("IF,no berries,low health", "move", 0.5, day=1, episode=1)
     key = "IF,no berries,low health,THEN,move"
-    assert nm.behaviour_base == {key: {"reward": 0.5, "numerosity": 1, "decayed_uses": 1.0, "first_used": 1, "last_used": 1}}
+    assert nm.behaviour_base == {key: {"reward": 0.5, "numerosity": 1, "decayed_uses": 1.0, "first_used": 1, "last_used": 1,
+                                       "counted_uses": 0, "steps_held": 0}}
 
 
 def test_update_behaviour_base_accumulates_on_repeat():
@@ -185,7 +186,8 @@ def test_nothing_is_stored_but_the_running_values():
     #age and the stored fitness are gone: fitness is computed when read, and no step loops over the base
     nm = make_norms_module()
     nm.update_behaviour_base("IF,a", "move", 1.0, day=1, episode=1)
-    assert set(nm.behaviour_base["IF,a,THEN,move"]) == {"reward", "numerosity", "decayed_uses", "first_used", "last_used"}
+    assert set(nm.behaviour_base["IF,a,THEN,move"]) == {"reward", "numerosity", "decayed_uses", "first_used", "last_used", "counted_uses",
+                                                        "steps_held"}
     for gone in ["_update_behaviours_age", "_update_norm_fitness", "_assess"]:
         assert not hasattr(nm, gone)
 
@@ -317,10 +319,62 @@ def test_a_behaviour_is_held_after_min_uses_uses():
     once = make_norms_module()
     twice = make_norms_module(config=NormsConfig(min_uses=2))
     for nm in [once, twice]:
-        uses(nm, [1], [1.0], key="IF,once")
-        uses(nm, [1, 2], [1.0, 1.0], key="IF,twice")
+        uses(nm, [6], [1.0], key="IF,once")
+        uses(nm, [6, 7], [1.0, 1.0], key="IF,twice")
     assert [name for name, _ in once.held_behaviours()] == ["IF,once,THEN,move", "IF,twice,THEN,move"]
     assert [name for name, _ in twice.held_behaviours()] == ["IF,twice,THEN,move"]
+
+
+def test_only_uses_after_the_burn_in_count_towards_holding():
+    #days count from 0, so the episode's first 3 steps are days 0 to 2 and its fourth is day 3
+    for min_uses, expected in [(1, ["IF,step 4,THEN,move", "IF,both,THEN,move", "IF,after,THEN,move"]), (2, ["IF,after,THEN,move"])]:
+        nm = make_norms_module(config=NormsConfig(min_uses=min_uses))
+        uses(nm, [0, 2], [1.0, 1.0], key="IF,before")
+        uses(nm, [3], [1.0], key="IF,step 4")
+        uses(nm, [0, 2, 3], [1.0] * 3, key="IF,both")
+        uses(nm, [3, 9], [1.0, 1.0], key="IF,after")
+        assert [name for name, _ in nm.held_behaviours()] == expected
+        #the burn-in's uses are recorded all the same
+        assert nm.behaviour_base["IF,before,THEN,move"]["numerosity"] == 2
+    nm = make_norms_module(config=NormsConfig(norm_burn_in_days=0))
+    uses(nm, [0], [1.0])
+    assert len(nm.held_behaviours()) == 1
+
+
+# --- active holding: used within the last hold_window steps ---
+
+def test_active_holding_lasts_the_window_from_each_use():
+    nm = make_norms_module(config=NormsConfig(hold_window=3))
+    behaviour = uses(nm, [10], [1.0])
+    assert [nm.actively_held(behaviour, day) for day in [10, 12, 13]] == [True, True, False]
+    assert [nm.steps_held_at(behaviour, day) for day in [10, 11, 12, 13, 50]] == [1, 2, 3, 3, 3]
+    #used again after a gap: 10-12, then from 20; used within the window, the overlap counts once
+    uses(nm, [20, 21], [1.0, 1.0])
+    assert [nm.steps_held_at(behaviour, day) for day in [21, 23, 30]] == [5, 7, 7]
+
+
+def test_steps_held_is_the_number_of_steps_actively_held():
+    rng = random.Random(11)
+    for window in [1, 4, 14]:
+        nm = make_norms_module(config=NormsConfig(hold_window=window))
+        used = []
+        for day in range(120):
+            if rng.random() < 0.12:
+                used.append(day)
+                uses(nm, [day], [1.0])
+            if used:
+                held = sum(any(0 <= step - use < window for use in used) for step in range(day + 1))
+                assert nm.steps_held_at(nm.behaviour_base["IF,a,THEN,move"], day) == held
+
+
+def test_the_antecedents_labels_are_kept_beside_its_string(tmp_path):
+    nm = artefact_module(tmp_path)
+    antecedent = nm.get_antecedent(observation=[0.8, 2, 12, 0, 0, 1, 0], society_well_being=reading([3, 12, 7, 1], own_index=1))
+    #a label with a comma in it stays one label
+    assert nm.antecedent_labels[antecedent][1] == "distance to berry 0 (no berry path, or at a berry)"
+    assert len(nm.antecedent_labels[antecedent]) == len(ARTEFACT["features"])
+    legacy = make_norms_module()
+    assert legacy.antecedent_labels[legacy.get_antecedent([0, 0.5, [5]])] == ["no berries", "low health", "low days"]
 
 
 # --- the norms config ---
@@ -329,6 +383,7 @@ def test_the_default_config_is_the_legacy_antecedent_with_lambda_0_95():
     nm = make_norms_module()
     assert nm.legacy_antecedent
     assert (nm.norm_decay_rate, nm.max_norms, nm.norm_clipping_frequency, nm.min_uses) == (0.95, 100, 10, 1)
+    assert (nm.norm_burn_in_days, nm.hold_window) == (3, 14)
 
 
 def test_a_config_file_sets_every_setting_and_refuses_unknown_ones(tmp_path):
@@ -341,7 +396,7 @@ def test_a_config_file_sets_every_setting_and_refuses_unknown_ones(tmp_path):
 
 
 @pytest.mark.parametrize("settings", [{"decay_rate": 0}, {"decay_rate": 1.5}, {"n_max_behaviours": 0}, {"min_uses": 1.5},
-                                      {"clipping_frequency": True}, {"antecedent": ""}])
+                                      {"clipping_frequency": True}, {"antecedent": ""}, {"norm_burn_in_days": -1}, {"hold_window": 0}])
 def test_impossible_settings_are_refused(settings):
     with pytest.raises(NormsConfigError):
         NormsConfig(**settings)
@@ -580,12 +635,12 @@ def test_only_held_behaviours_count_towards_adoption(in_tmp_dir, monkeypatch, mi
     from src.society_model import SocietyModel
     monkeypatch.setattr(SocietyModel, "norms_config", NormsConfig(min_uses=min_uses))
     model = harvest_model(in_tmp_dir)
-    model.day = 3
+    model.day = 7
     for agent in learning_agents(model):
         agent.norms_module.reset()
-        agent.norms_module.update_behaviour_base("IF,x", "eat", 1.0, day=2, episode=1)
+        agent.norms_module.update_behaviour_base("IF,x", "eat", 1.0, day=6, episode=1)
     model._check_emerged_norms()
     assert ("IF,x,THEN,eat" in model.emerged_norms) == emerged
     if emerged:
-        #fitness read at the model's day 3, a step after the use: 1.0 * 0.95 per holder
+        #fitness read at the model's day 7, a step after the use: 1.0 * 0.95 per holder
         assert model.emerged_norms["IF,x,THEN,eat"]["fitness"] == pytest.approx(0.95 * len(learning_agents(model)))

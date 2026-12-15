@@ -406,20 +406,20 @@ order:
        #   or on Isambard: --job-scripts --time 01:00:00 --setup FILE, then from the experiment folder: sbatch jobs/<society>.sh
        python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
 
-2. **Antecedent selection** (Step 1). The second command refits the chosen features into quartiles, for the bucket-boundary
-   sensitivity check.
+2. **Antecedent selection** (Step 1). The first command also adds a third feature by hand (The third feature, in the norms plan).
+   The second refits the chosen features into quartiles, for the bucket-boundary sensitivity check.
 
-       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
-       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot \
-           --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json --buckets 4
+       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --add-feature distance_to_berry
+       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --buckets 4 \
+           --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
 
    Read `summary.md` and `pilot_checks.csv` first. If `behaviour_base_sizes.csv` shows no base over 100, the no-clipping check
    changes nothing, and the plan says to skip it. Then put each artefact's SHA-256 (`shasum -a 256 <antecedent.json>`) into
    `antecedent_sha256`: the main one in `configs/norms/harvest_final.yaml`, the quartile one in
    `configs/norms/harvest_sensitivity/quartiles.yaml`. Commit both. `norms_test` refuses an artefact that isn't pinned this way.
 
-3. **Final test runs.** 320 runs: test seed 4000, 500 episodes. Freeze only once the norm code is final, meaning the day-5 burn-in,
-   the hold window and the norm fields in `docs/norms_analysis.md`'s checklist are done.
+3. **Final test runs.** 320 runs: test seed 4000, 500 episodes. Freeze only once the norm code is final (it is since 15 December 2026)
+   and both artefacts are pinned.
 
        python run.py experiments configs/experiments/harvest_norms_final.yaml --freeze
        python run.py experiments configs/experiments/harvest_norms_final.yaml --max-workers 8   # or --job-scripts on Isambard
@@ -447,7 +447,7 @@ order:
 
        python -m src.data_analysis.multiseed_analysis runs/harvest/harvest_norms_final \
            --aggregations veto optimist average majoritarian \
-           --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json
+           --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
        python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final \
            runs/harvest/harvest_norms_sensitivity_decay_099 runs/harvest/harvest_norms_sensitivity_quartiles \
            runs/harvest/harvest_norms_sensitivity_no_clipping runs/harvest/harvest_norms_sensitivity_two_uses

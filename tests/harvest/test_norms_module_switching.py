@@ -70,21 +70,24 @@ def test_emerged_norm_statistics_are_overwritten_and_days_held_tracked(in_tmp_di
             agent.norms_module.behaviour_base = {}
         for agent in holders:
             agent.norms_module.behaviour_base = {norm: {"reward": 2*numerosity, "numerosity": numerosity, "decayed_uses": 0.5,
-                                                        "first_used": 1, "last_used": model.day}}
+                                                        "first_used": 3, "last_used": model.day, "counted_uses": numerosity, "steps_held": 4}}
 
-    for day, numerosity in [(1, 1), (2, 2), (3, 3)]:
+    #the first step after the burn-in is 4
+    for day, numerosity in [(3, 1), (4, 1), (5, 2), (6, 3)]:
         model.day = day
         set_totals(numerosity, agents)
         model._check_emerged_norms()
     # statistics are the society's current totals, not summed across steps
-    assert model.emerged_norms[norm] == {"first_day_held": 1, "last_day_held": 3, "days_held": 3,
-                                         "reward": 6*len(agents), "numerosity": 3*len(agents),
-                                         "fitness": len(agents), "adoption": len(agents)}
+    # (last_used is the day read here, a step later than agents record it, so steps_held is the stored 4 alone)
+    assert model.emerged_norms[norm] == {"consequent": "eat", "antecedent_labels": None,
+                                         "first_day_held": 4, "last_day_held": 6, "days_held": 3, "days_active": 3, "last_active_day": 6,
+                                         "reward": 6*len(agents), "numerosity": 3*len(agents), "steps_held": 4*len(agents),
+                                         "fitness": len(agents), "adoption": len(agents), "living_agents": len(agents)}
     # below the emergence threshold: kept, but neither updated nor counted as held
-    model.day = 4
+    model.day = 7
     set_totals(4, agents[:1])
     model._check_emerged_norms()
-    assert model.emerged_norms[norm]["last_day_held"] == 3 and model.emerged_norms[norm]["days_held"] == 3
+    assert model.emerged_norms[norm]["last_day_held"] == 6 and model.emerged_norms[norm]["days_held"] == 3
     assert model.emerged_norms[norm]["numerosity"] == 3*len(agents)
 
 
@@ -97,8 +100,10 @@ def test_dead_agents_do_not_count_towards_emergence(in_tmp_dir):
         agent.norms_module.behaviour_base = {}
     # only the agents that die hold the norm
     for agent in agents[:-2]:
-        agent.norms_module.behaviour_base = {norm: {"reward": 1, "numerosity": 1, "decayed_uses": 1.0, "first_used": 1, "last_used": 1}}
+        agent.norms_module.behaviour_base = {norm: {"reward": 1, "numerosity": 1, "decayed_uses": 1.0, "first_used": 6, "last_used": 6,
+                                                    "counted_uses": 1, "steps_held": 0}}
         model._remove_agent(agent)
+    model.day = 7
     model._check_emerged_norms()
     assert norm not in model.emerged_norms
 

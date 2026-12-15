@@ -11,7 +11,13 @@ A norms config file (configs/norms/*.yaml) gives any of these keys; a key left o
     decay_rate           λ, the decay of each use's weight per step in fitness (default 0.95: a use halves in weight in about 14 steps)
     n_max_behaviours     the behaviour base's cap: clipping keeps the fittest this many (default 100)
     clipping_frequency   clip every this many steps (default 10)
-    min_uses             uses before a behaviour counts as held, towards a norm's adoption (default 1; 2 is the sensitivity check)
+    min_uses             uses after the burn-in before a behaviour counts as held, towards a norm's adoption (default 1; 2 is the
+                         sensitivity check)
+    norm_burn_in_days    the steps at the start of an episode in which no norm can emerge, and whose uses don't count towards holding
+                         (default 3, Step 3: the first norm can emerge on day 4): every agent starts an episode
+                         alike, so what they all do first describes the start state. Behaviour bases still record those steps. 0: no burn-in
+    hold_window          W, a behaviour is actively held for this many steps from each use (default 14, Step 2: the steps over which a use
+                         keeps at least half its fitness weight). It describes norms; it never decides whether one emerges
     min_agents_for_norm  living agents needed for a norm to emerge (default 3, Step 3): a norm needs a society, and with 2 alive the 90%
                          threshold is reached by two policies agreeing. Each model reads it into its own min_agents_for_norm
     recipient_label      Harvest only (default false): label a throw to a living agent "throw to neediest" or "throw to other", by
@@ -63,6 +69,8 @@ class NormsConfig:
     clipping_frequency: int = 10
     min_uses: int = 1
     min_agents_for_norm: int = 3
+    norm_burn_in_days: int = 3
+    hold_window: int = 14
     recipient_label: bool = False
 
     def __post_init__(self):
@@ -70,10 +78,11 @@ class NormsConfig:
             raise NormsConfigError(f"antecedent must be '{LEGACY}' or the path of an antecedent.json, got {self.antecedent!r}")
         if not (isinstance(self.decay_rate, (int, float)) and 0 < self.decay_rate <= 1):
             raise NormsConfigError(f"decay_rate must be in (0, 1], got {self.decay_rate!r}")
-        for name in ["n_max_behaviours", "clipping_frequency", "min_uses", "min_agents_for_norm"]:
+        for name, least in [("n_max_behaviours", 1), ("clipping_frequency", 1), ("min_uses", 1), ("min_agents_for_norm", 1),
+                            ("norm_burn_in_days", 0), ("hold_window", 1)]:
             value = getattr(self, name)
-            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-                raise NormsConfigError(f"{name} must be a whole number of at least 1, got {value!r}")
+            if not isinstance(value, int) or isinstance(value, bool) or value < least:
+                raise NormsConfigError(f"{name} must be a whole number of at least {least}, got {value!r}")
         if not isinstance(self.recipient_label, bool):
             raise NormsConfigError(f"recipient_label must be true or false, got {self.recipient_label!r}")
         if self.recipient_label and self.legacy_antecedent:

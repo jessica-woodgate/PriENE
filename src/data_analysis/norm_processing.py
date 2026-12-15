@@ -9,6 +9,8 @@ EPISODE_COLUMNS = ["episode", "total_norms", "cooperative_norms", "cooperative_p
 MERGED_FIELDS = ["episodes_emerged", "episodes_emerged_share", "mean_reward_per_use", "mean_adoption", "mean_fitness_per_holder"]
 #written only from norms files whose norms carry days_held (runs since emerged norm statistics stopped being summed every step)
 DAYS_HELD_FIELDS = ["total_days_held", "mean_days_held", "mean_first_day_held", "mean_last_day_held"]
+#written only from norms files whose norms carry active holding (days_active, steps_held: docs/norms_analysis.md, Step 2)
+ACTIVE_FIELDS = ["mean_active_share", "mean_steps_held_per_holder"]
 
 
 def _ratio(numerator, denominator):
@@ -28,6 +30,8 @@ def merge_episode_norms(data, run_episodes=None, is_ignored=lambda norm_name: Fa
         mean_adoption -- its mean adoption over those episodes
         mean_fitness_per_holder -- the mean over those episodes of fitness / adoption
         total_days_held, mean_days_held, mean_first_day_held, mean_last_day_held -- when it was held (_merge_days_held), if the file says
+        mean_active_share -- the mean over those episodes of days_active / days_held, how far it was kept up; mean_steps_held_per_holder
+            -- of steps_held / adoption, the steps each holder actively held it (active_holding), if the file says
     """
     sums = {}
     for episode_norms in data.values():
@@ -45,13 +49,16 @@ def merge_episode_norms(data, run_episodes=None, is_ignored=lambda norm_name: Fa
                 #held-day fields are only written by runs after emerged norm statistics stopped being summed every step
                 if "days_held" in norm_data:
                     _merge_days_held(merged, norm_data)
+                if "days_active" in norm_data:
+                    active = merged.setdefault("active", [])
+                    active.append(active_holding(norm_data))
     run_episodes = len(data) if run_episodes is None else run_episodes
     merged_norms = {norm_name: _merged_statistics(merged, run_episodes) for norm_name, merged in sums.items()}
     return dict(sorted(merged_norms.items(), key=merged_order))
 
 
 def _merged_statistics(merged, run_episodes):
-    """A merged norm's entry (MERGED_FIELDS, then DAYS_HELD_FIELDS if held days were recorded) from its sums over its episodes"""
+    """A merged norm's entry (MERGED_FIELDS, then DAYS_HELD_FIELDS and ACTIVE_FIELDS if recorded) from its sums over its episodes"""
     episodes = merged["episodes_emerged"]
     statistics = {"episodes_emerged": episodes, "episodes_emerged_share": _ratio(episodes, run_episodes),
                   "mean_reward_per_use": _ratio(merged["reward"], merged["numerosity"]),
@@ -62,7 +69,17 @@ def _merged_statistics(merged, run_episodes):
         statistics["mean_days_held"] = merged["total_days_held"] / instances_held
         statistics["mean_first_day_held"] = merged["sum_first_day_held"] / instances_held
         statistics["mean_last_day_held"] = merged["sum_last_day_held"] / instances_held
+    if "active" in merged:
+        for i, field in enumerate(ACTIVE_FIELDS):
+            statistics[field] = sum(values[i] for values in merged["active"]) / len(merged["active"])
     return statistics
+
+
+def active_holding(norm_data):
+    """An emerged norm's (active share, steps held per holder) in an episode: days_active / days_held, and steps_held / adoption; missing
+    for a norm written before active holding was recorded"""
+    return (_ratio(norm_data.get("days_active", NAN), norm_data.get("days_held", NAN)),
+            _ratio(norm_data.get("steps_held", NAN), norm_data.get("adoption", NAN)))
 
 
 def merged_order(item):
@@ -152,12 +169,13 @@ class NormProcessing():
         return df
 
     def _get_cooperative_norms(self, data, output_file):
-        """The merged norms (_merge_norms) that are cooperative, in its order: norm, then MERGED_FIELDS and any DAYS_HELD_FIELDS"""
+        """The merged norms (_merge_norms) that are cooperative, in its order: norm, then MERGED_FIELDS and any DAYS_HELD_FIELDS
+        and ACTIVE_FIELDS"""
         cooperative_norms = []
         for norm_name, norm_value in data.items():
             if self.is_cooperative(norm_name):
                 norm_data = {"norm": norm_name, **{field: norm_value[field] for field in MERGED_FIELDS}}
-                for held_field in DAYS_HELD_FIELDS:
+                for held_field in DAYS_HELD_FIELDS + ACTIVE_FIELDS:
                     if held_field in norm_value:
                         norm_data[held_field] = norm_value[held_field]
                 cooperative_norms.append(norm_data)

@@ -20,7 +20,7 @@ The analysis describes the rule-based norms that emerge when trained policies ar
 - **One throw action** (decided 14 Dec 2026). In Harvest, every successful or failed throw to a living agent is one consequent, `throw`. A throw at a dead agent is a separate consequent, `throw at dead agent`, and is never cooperative (Step 1, [Throw labels](#throw-labels-one-action-and-throws-at-the-dead)).
 - **The final norm runs re-run `harvest_final`'s tests on the new norm code** (decided 14 Dec 2026). They use the same trained networks, conditions, test seed (4000) and episodes (500), under a new experiment kind that points at the frozen training experiment's checkpoints ([Running the experiments](#running-the-experiments)).
 - **Well-being is read once per step, from the vector the ethics module receives** (decided 14 Dec 2026). The shared agent class, `LearningAgent`, which talks to both the ethics module and the norms module, reads the vector and hands the same object to both. The ethics module does not change. Each environment provides the vector through one model method ([Well-being scale](#well-being-scale)).
-- **Emergence is checked only after day 5** (decided 14 Dec 2026). Every agent starts each episode in the same state, so the first steps produce trivial norms ([Step 3](#code-changes-in-societymodel_check_emerged_norms)).
+- **Emergence is checked only after day 3**, so the first norm can emerge on day 4 (decided 15 Dec 2026; it was day 5, decided 14 Dec, which the notes of Phases 0 to 6 still say). Every agent starts each episode in the same state, so the first steps produce trivial norms ([Step 3](#code-changes-in-societymodel_check_emerged_norms)).
 - **Norms last until the end of the episode** (decided 14 Dec 2026). A behaviour stays held once used, as now, because norms are descriptive. Two new columns record how many steps a behaviour and a norm were actively held, meaning used recently ([Step 2](#the-cap-is-never-reached-in-harvest)).
 - **Fruit Market's cooperative consequents are `offer generous` and `offer fair`** (decided 14 Dec 2026), classified by need with the same table as Harvest's `throw` (Step 6).
 - **Bucket boundaries are fitted with equal weight per society × condition** (decided 14 Dec 2026), not on pooled agent-steps (Step 1B).
@@ -33,7 +33,7 @@ The method has seven steps. Step 1 runs on pilot data before the final test runs
 
 1. **Choose the antecedent (pilot phase).** Choose its features by how well they predict agents' actions (fidelity), from the agent's observation, its own well-being and order-invariant summaries of others' well-being. Agents in the same situation then produce the same string, and no principle's view of a situation is favoured.
 2. **Track behaviours (final test phase).** Record each (antecedent, action) pair an agent uses, with a fitness that is computed when read, so it is never out of date. When the behaviour base passes `n_max_behaviours`, clipping keeps the fittest behaviours.
-3. **Detect emergence (final test phase).** At each step after day 5, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it. Each norm also records how many steps it was actively held: used recently by at least 90% of living agents.
+3. **Detect emergence (final test phase).** At each step after day 3, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it. Each norm also records how many steps it was actively held: used recently by at least 90% of living agents.
 4. **Summarise (analysis phase).** Compute per-episode norm metrics, then per-run (per training seed) metrics. The cooperative proportion (cooperative norms ÷ all norms) has no value in an episode where no norm emerged, so it is computed per run, by pooling the run's episodes (Step 4). Two further cooperative metrics have a value in every episode.
 5. **Describe across training seeds (analysis phase).** Summarise each norm metric per run and across training seeds with `multiseed_analysis`'s descriptive outputs (run means, intervals, consistency counts), including how quickly norms emerge. No significance tests.
 6. **Describe content (analysis phase).** Report which norms emerged, how often, in how many training seeds, and whether cooperative norms are conditioned on need: whether agents share when another agent is in need, rather than whatever others' well-being (Step 6).
@@ -541,7 +541,7 @@ The new antecedent will be smaller still. So in Harvest:
 What this means for the method:
 
 - The fitness change (below) is still worth making. It makes the recorded statistic meaningful, and it matters wherever bases do grow past the cap, as they may in Fruit Market with its 17 labels and about 30 candidate features.
-- **Decision: norms last until the end of the episode.** Holding keeps its current meaning: a behaviour is held from its first use (after day 5, Step 3) until the episode ends or it is clipped. Norms are descriptive, so how long a society *kept doing* something is recorded beside the norm rather than built into whether it is one.
+- **Decision: norms last until the end of the episode.** Holding keeps its current meaning: a behaviour is held from its first use (after day 3, Step 3) until the episode ends or it is clipped. Norms are descriptive, so how long a society *kept doing* something is recorded beside the norm rather than built into whether it is one.
 - **Two new columns record active holding.** A behaviour is **actively held** by an agent at step t if the agent used it within the last W steps, i.e. t − `last_used` < W. W is the `hold_window` setting of the norms config, 14 steps (decided 14 Dec 2026): the steps over which a use keeps at least half its fitness weight (0.95¹³ = 0.51). The two columns are below.
 - In Fruit Market, measure base sizes on the pilot logs before deciding whether clipping matters there.
 
@@ -553,7 +553,7 @@ What this means for the method:
 
 The norm base sums it over holders, as for reward and numerosity. Dividing by `adoption` gives the mean steps actively held per holder.
 
-**Norm column: `days_active`.** The number of steps, from day 6 on, on which at least 90% of living agents (and at least 3) actively held the norm. `_check_emerged_norms` counts active holders beside holders at no extra cost: one comparison per behaviour it already reads. Active holders are a subset of holders, so `days_active` ≤ `days_held`. Their ratio, `active_share = days_active / days_held`, says whether a norm was kept up or only emerged once. With `last_active_day` beside it, the analysis can show which norms were still in use at the end of the episode.
+**Norm column: `days_active`.** The number of steps, from day 4 on, on which at least 90% of living agents (and at least 3) actively held the norm. `_check_emerged_norms` counts active holders beside holders at no extra cost: one comparison per behaviour it already reads. Active holders are a subset of holders, so `days_active` ≤ `days_held`. Their ratio, `active_share = days_active / days_held`, says whether a norm was kept up or only emerged once. With `last_active_day` beside it, the analysis can show which norms were still in use at the end of the episode.
 
 ### Problem with both current formulas
 
@@ -666,7 +666,7 @@ Keep the 90% threshold, but require at least 3 living agents: the current guard 
 ### Code changes in `SocietyModel._check_emerged_norms`
 
 - Change the guard to `if len(self.living_agents) < 3: return`, or better, make the minimum a model parameter (`min_agents_for_norm = 3`) and record it in the run's settings.
-- **Check only after day 5.** Return without checking while `self.day <= norm_burn_in_days`. `norm_burn_in_days` is 5, in the norms config. A behaviour then counts towards adoption only if the agent used it after day 5: `last_used > norm_burn_in_days`. Behaviour bases still record every step from day 1, so reward, numerosity and fitness include the first 5 days.
+- **Check only after day 3.** Return without checking while `self.day <= norm_burn_in_days`. `norm_burn_in_days` is 3, in the norms config. A behaviour then counts towards adoption only if the agent used it after day 3. Behaviour bases still record every step from day 1, so reward, numerosity and fitness include the first 3 days.
 - Count active holders beside holders, and keep `days_active` and `last_active_day` for each emerged norm (Step 2).
 - Read fitness via `agent.norms_module.fitness(norm_value, self.day)` (Step 2).
 - Optionally store `living_agents` on the day the norm was last held beside `adoption`, so the analysis can tell a 4-of-4 norm from a 3-of-3 one.
@@ -681,12 +681,12 @@ Keep the 90% threshold, but require at least 3 living agents: the current guard 
 
 **Norms on the first step.** Every agent starts each Harvest episode in the same state: no berries, health 0.8, every other agent at 8 days. So any action all agents take on step 1 is a norm at once. In `harvest_final`'s tests, 72% of episodes had a norm on step 1, and 7% of all emerged norms first appeared there, typically `IF,no berries,medium health,low days,low days,low days,THEN,move`. These norms describe the start state, not something the society arrived at.
 
-**Decision: check for emergence only after day 5.** On its own, a later check would not remove these norms. A behaviour stays held once used, so every one of the 28,408 sampled norms first held on days 1–5 was still held on day 6. A delayed check alone would only change their `first_day_held` to 6. So the burn-in has two parts:
+**Decision: check for emergence only after day 3** (15 Dec 2026; the measurement here was made for the earlier choice, day 5). On its own, a later check would not remove these norms. A behaviour stays held once used, so every one of the 28,408 sampled norms first held on days 1–5 was still held on day 6. A delayed check alone would only change their `first_day_held` to 6. So the burn-in has two parts:
 
-- no emergence check on days 1–5;
-- only uses after day 5 count towards adoption.
+- no emergence check on days 1–3;
+- only uses after day 3 count towards adoption.
 
-A start-state behaviour then becomes a norm only if the society does it again later, as when agents return to that state. The emergence curves start at day 6, and `norm_window_end` is never earlier than day 6. Fruit Market players also start each episode alike (sated, empty-handed, spawned in the centre), so the same burn-in applies there.
+A start-state behaviour then becomes a norm only if the society does it again later, as when agents return to that state. The emergence curves start at day 4, and `norm_window_end` is never earlier than day 4. Fruit Market players also start each episode alike (sated, empty-handed, spawned in the centre), so the same burn-in applies there.
 
 The norm base itself is not clipped. Once a behaviour emerges, it stays in the norm base for the rest of the episode, even if agents later stop holding it or clip it from their behaviour bases. On each step it is held, its statistics are overwritten with the society's current totals and `days_held` increases by 1, so `first_day_held`, `last_day_held` and `days_held` show how long it lasted. The norm base is reset at the start of each episode.
 
@@ -954,7 +954,7 @@ Each uncertain setting is checked with one alternative, changing one setting at 
 | Fitness decay rate λ | 0.95 | 0.99 | Fitness decides what clipping removes (Step 2). |
 | Bucket boundaries | tertiles | quartiles | Boundaries decide which situations share a string (Step 1B). |
 | Clipping | `n_max_behaviours` = 100 | no clipping (`n_max_behaviours` ≥ 200) | Clipping may remove behaviours, cooperative ones first, before they spread. Skip it in Harvest if the pilot logs confirm that bases stay under 100 ([Step 2](#the-cap-is-never-reached-in-harvest)): it would change nothing. |
-| Holding a behaviour | used at least once after day 5 | used at least twice after day 5 | One-off actions in rare states can become norms. |
+| Holding a behaviour | used at least once after day 3 | used at least twice after day 3 | One-off actions in rare states can become norms. |
 
 Each alternative is a norms config file (see [Running the experiments](#running-the-experiments)), not a code change. The quartiles alternative needs a second antecedent artefact, fitted on the same pilot logs.
 
@@ -986,7 +986,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] Add `fitness(b, day)`; delete `_update_behaviours_age`, `_update_norm_fitness`, `_assess`, `age` and stored `fitness`
 - [x] Set `norm_decay_rate = 0.95` from the norms config; `_clip_behaviour_base` sorts by `fitness(b, day)` and counts what it removes (Phase 2: counted in `behaviours_clipped`; written to `<filepath>_norm_episodes.csv` with Step 3)
 - [x] Holding after `min_uses` uses (default 1), for the sensitivity check (Phase 2: `NormsModule.held`)
-- [ ] Track `steps_held` per behaviour with `hold_window` W = 14 from the norms config (Step 2)
+- [x] Track `steps_held` per behaviour with `hold_window` W = 14 from the norms config (Step 2)
 
 **Agent subclasses (`_antecedent_features`, `_norm_action_label`)**
 
@@ -998,12 +998,12 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 **`society_model.py` and the models**
 
 - [x] Guard `_check_emerged_norms` (`society_model.py:282`) with `min_agents_for_norm = 3` (set beside `societal_norm_emergence_threshold` in both models, recorded in `run.json`) (Phase 3: from the norms config, recorded in `<filepath>_norm_episodes.csv`; `run.json` waits for the norms config's runner plumbing)
-- [ ] Burn-in: no check while `day <= norm_burn_in_days` (5); only behaviours with `last_used > norm_burn_in_days` count towards adoption
-- [ ] Count active holders; record `days_active`, `last_active_day` and summed `steps_held` per emerged norm
+- [x] Burn-in: no check while `day <= norm_burn_in_days` (3); only behaviours used after it count towards adoption (as a count of uses after the burn-in, `counted_uses`, in agents' step numbering: [Norm code finished](#norm-code-finished-15-december-2026))
+- [x] Count active holders; record `days_active`, `last_active_day` and summed `steps_held` per emerged norm
 - [x] Read fitness via `fitness(norm_value, self.day)` (`society_model.py:291–293`)
 - [x] Write `<filepath>_norm_episodes.csv`: `norm_window_end`, `min_agents_for_norm`, behaviours clipped per agent (Phase 3: also `first_norm_step` and `first_cooperative_step`)
-- [ ] Store each norm's consequent and antecedent labels as fields in the norms file
-- [ ] Optional: store living agents on the last day held (`_update_episode_emerged_norm`, `society_model.py:299`)
+- [x] Store each norm's consequent and antecedent labels as fields in the norms file
+- [x] Optional: store living agents on the last day held (`_update_episode_emerged_norm`, `society_model.py:299`)
 
 **`norm_processing.py`**
 
@@ -1018,8 +1018,8 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 - [x] New `environments/fruit_market.py` (fixes the `len(None)` crash for Fruit Market norms files)
 - [x] Put every norm metric in `DESCRIPTIVE_METRICS`; none in `MAIN_METRICS` or `SELECTION_METRICS`; update `TABLES` and `legacy_analysis` accordingly (Phase 5: `legacy_analysis` follows `MAIN_METRICS`, so needs no change)
 - [x] Add the run-level ratio-of-sums cooperative proportion beside `per_seed` (called in `analyse_location`)
-- [x] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from day 6, after the burn-in) (Phase 5: from step 0; the burn-in isn't built)
-- [ ] `mean_active_share` and `mean_steps_held_per_holder` per episode; `active_share` per norm in `norms.csv`
+- [x] Add emergence curves (Kaplan–Meier per run, censored at `norm_window_end`, from day 4, after the burn-in) (drawn from step 0; with the burn-in they are 0 until step 4)
+- [x] `mean_active_share` and `mean_steps_held_per_holder` per episode; `active_share` per norm in `norms.csv`
 - [ ] Fruit Market's descriptive trade metrics (`trades_per_agent`, `trades_with_needy`, `unequal_trades`, `offers_traded`)
 - [x] Extend `norms_by_seed`; add norm classes and `norm_classes.csv`, with Fruit Market's offer classes
 - [x] Add the norm–outcome plots and correlations (Step 7)
@@ -1056,7 +1056,7 @@ The main risks are confounding with episode length, clipping removing behaviours
 | --- | --- | --- |
 | Episode length confound | Bases grow through the episode, so longer episodes accumulate more norms. PriENE and maximin survive longer (M5), so part of their norm count is survival. | Report `norms_per_100_steps` beside counts; interpret count differences together with M5. |
 | One use counts as holding | A behaviour used once by every agent becomes a norm, and stays held for the rest of the episode, because bases are never clipped in Harvest (Step 2). With ε = 0 this is not exploration noise, but rare states still produce one-off actions. | Record `days_active` and `steps_held` beside each norm, so a norm reached once is distinguished from one kept up; sensitivity check on two uses. |
-| Norms from the shared start state | Every agent starts each Harvest episode in the same state, so 72% of episodes have a norm on step 1. These describe the start, not the society. | Burn-in: no emergence check on days 1–5, and only uses after day 5 count (Step 3). |
+| Norms from the shared start state | Every agent starts each Harvest episode in the same state, so 72% of episodes have a norm on step 1. These describe the start, not the society. | Burn-in: no emergence check on days 1–3, and only uses after day 3 count (Step 3). |
 | Cooperative offers in Fruit Market | Offers are untargeted proposals that may never trade, and a trade's sanction lands on a later step's action. | Report offer norms with the share that led to a trade; treat `offer generous` as the transfer, `offer fair` as exchange (Step 6). |
 | Fruit Market run cost | One episode is up to 16,000 agent-steps through the Melting Pot substrate. | Size the pilot by agent-steps; time one network first. |
 | Classification by label text | `is_cooperative` and `is_ignored` search the norm's text; a changed label silently changes the classification. | Store the consequent and antecedent labels as fields; classify by exact match. |
@@ -1252,7 +1252,7 @@ Decided on 14 Dec 2026 (recorded in [Scope and settled decisions](#scope-and-set
 
 - Holding stays "used at least once" (after the burn-in). Norms last until the episode ends. `steps_held` and `days_active` record active holding.
 - The hold window W is 14 steps. Both columns are computed during the test runs, so changing W later would mean re-running them.
-- Emergence is checked only after day 5, and only uses after day 5 count.
+- Emergence is checked only after day 3, and only uses after day 3 count (15 December; it was day 5).
 - `offer generous` and `offer fair` are both cooperative in Fruit Market.
 - Bucket boundaries weight each society × condition equally.
 - Well-being is read in `LearningAgent` from the ethics module's vector.
@@ -2069,7 +2069,7 @@ The files are listed in the script's docstring.
 
 - **The rule tests only the triple with the lowest mean.** It fails for seeds 3 and 5. Three other triples beat the chosen pair for all five seeds, with higher means: the pair with `dead_others` (1.0545), the pair with `distance_to_berry` (1.0549), and `berries`, `distance_to_berry`, `own_vs_mean_other_well_being` (1.0670).
 - **A pure interaction stops the search.** If two features matter only together and neither helps alone, no single feature is accepted, so the search stops at none. The best pair is still reported. A test records this.
-- **Step 6 can't classify norms under this antecedent yet.** `harvest.NEED_FEATURES` lists `min_other_well_being`, `others_low_well_being` and `mean_other_well_being`, and none was chosen, so every cooperative norm would be `unclassified`. Reading `own above min other` as the need class (Step 6) needs a rule in `norm_analysis.NeedClassifier`.
+- **Step 6 can't classify norms under this antecedent yet** (it can since [Norm code finished](#norm-code-finished-15-december-2026)). `harvest.NEED_FEATURES` lists `min_other_well_being`, `others_low_well_being` and `mean_other_well_being`, and none was chosen, so every cooperative norm would be `unclassified`. Reading `own above min other` as the need class (Step 6) needs a rule in `norm_analysis.NeedClassifier`.
 
 **Tests.** `tests/test_antecedent_scoring.py` (new): the comparison labels, the plan's worked example, counts against raw steps, the single feature and the pair, a subset that is better on average but worse for one seed, ties, additions after a triple, and the whole selection on synthetic logs.
 
@@ -2078,3 +2078,68 @@ The files are listed in the script's docstring.
 - **231 subsets, not 377.** Harvest has 11 candidates, not 13.
 - **Notes here, not in `docs/norms_implementation_notes.md`,** which Phase 0 merged into this file.
 - **Boundaries keep the equal weighting per society × condition** decided on 14 December.
+
+### The third feature (15 December 2026)
+
+**Decided 15 Dec 2026, after seeing the pilot results: `distance_to_berry` is added by hand to the pair the search chose.** The paper must say so: the search's rule, fixed beforehand, gives the pair.
+
+- **Why a third.** Three triples beat the pair for every held-out seed, two of them the pair with one more feature. The search never considered them, because it tests only the triple with the lowest mean.
+- **Why distance.** It and `dead_others` are level (mean loss 1.0549 and 1.0545). Distance was chosen because its norms are easier to interpret, not because it scores better. Choosing the lowest mean among the triples that beat the pair for every seed would have given `dead_others`.
+- **What it adds** (share explained, eat / move / throw): 58.7 / 51.9 / 32.3% with the pair, 60.0 / 59.2 / 32.9% with distance. It mostly explains moving, and hardly helps with throwing.
+- **How.** `--add-feature distance_to_berry` runs the same search and then adds the feature, refusing it unless it lowers the loss for every held-out seed. `best_by_size.csv`, `summary.md` and the artefact (`selection.added_by_hand`) all mark it as added by hand. The search itself is unchanged.
+
+```bash
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --add-feature distance_to_berry
+python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --buckets 4 \
+    --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
+```
+
+**Result:** `berries`, `own_vs_min_other_well_being`, `distance_to_berry`.
+
+- Mean loss 1.0549, 45.0% explained, better than the pair for 5 of 5 seeds on all the pilot's episodes and on every stability subset.
+- 32 distinct antecedents. The largest behaviour base is 44, under the cap of 100, so clipping still never happens.
+- Pilot-size checks 1 to 3 pass. Check 4 fails as before (9 of 960 cells have under 30 throws, all in the baseline society).
+- Artefacts (SHA-256), in `runs/harvest/harvest_norms_pilot/analysis/`, pinned in the norms configs:
+  - `antecedent_selection_v2_plus_distance_to_berry/antecedent.json`: `d1ea953c07e9a306c0d646f6e45141f87700a80d9993d1c31d659b07b7de5197`
+  - `antecedent_selection_v2_plus_distance_to_berry_4_buckets/antecedent.json`: `4b3247cd19435174bbcd6845979408222e3bc121c8e0693310e065c7c5436c4e`
+
+**Reading the labels.**
+
+- `low berries` means no berries, and `high berries` one or more: the boundary is 1.
+- Low distance is under 2, medium from 2 to under 3, and high 3 or more.
+- In the trial below, norms with berries nearly always have `distance to berry 0 (no berry path, or at a berry)`: distance separates situations mainly when the agent has no berries.
+
+### Norm code finished (15 December 2026)
+
+**Settings** (`src/norms_config.py`): `norm_burn_in_days` (3: the first norm can emerge on day 4; changed from 5 on 15 December) and `hold_window` (14). Both are defaults, so a config that leaves them out gets the decided values, and `run.json` records them.
+
+**Burn-in**
+
+- `_check_emerged_norms` returns while `day <= norm_burn_in_days`.
+- Each behaviour counts its uses after the burn-in (`counted_uses`), and is held once that reaches `min_uses`. With `min_uses: 2` it is the `two_uses` alternative's "used at least twice after day 3".
+- **Step numbering.** Agents record a use at the model's day before it goes up by 1, so a use on step 4 has `last_used` 3. The plan's `last_used > norm_burn_in_days`, taken literally, would have dropped step 4. The module therefore counts uses with day ≥ `norm_burn_in_days`, and the model reads holding at `day − 1`.
+- `norm_window_end` is never before step 4, even when living agents fall below 3 sooner. It stays 0 for a society that starts below the minimum.
+
+**Active holding**
+
+- `NormsModule.steps_held_at` and `actively_held` follow Step 2's formulas. `steps_held` covers the whole episode, burn-in included; `days_active` starts at step 4.
+- A norm that is never actively held by enough agents at once has `days_active` 0 and `last_active_day` null.
+- A behaviour that is clipped and used again starts its `steps_held` afresh, as its other totals do.
+
+**The norms file.** Each norm also has `consequent`, `antecedent_labels` (in the artefact's order), `days_active`, `last_active_day`, `steps_held` and `living_agents` (alive on the last day it was held). The analysis reads the first two. For files written before, it still reads the name.
+
+**Analysis**
+
+- Per episode: `mean_active_share` and `mean_steps_held_per_holder`, described like the other norm metrics and never tested. Runs from before have neither.
+- `norms.csv`: `active_share`, the mean over the runs a norm emerged in.
+- **Need from the comparison feature.** `own above min other well-being` is need-based (rule `own_above`). It comes after the minimum and the count of others in the lowest bucket in Harvest's order of preference. Two limits, which `summary.md` states:
+  - Need is relative: the neediest other is worse off than the agent, not necessarily badly off. `own same as` includes everyone being badly off together, and counts as not need-based.
+  - The antecedent has no own well-being, so self-costly sharing is never reported.
+
+**Checks**
+
+- Tests: each use, holder and active step of a whole run recounted from the definitions, for `min_uses` 1 and 2; `steps_held` against a direct count on random uses; the first counted step; the fields and the classes.
+- Trial: `maximin` and `baseline`, training seed 1, colours without seasons, the pilot's first 30 episodes with the new artefact. The agent and episode reports equal the pilot's exactly, apart from the two norm counts, so the norm code doesn't change what agents do. (Run while the burn-in was 5 days.)
+- The reference hashes (`tests/reference_data/hashes.json`) were regenerated on the Mac. Beforehand, the only report columns that differed from the saved outputs were norm columns.
+
+**Pinned (15 December 2026):** both artefacts, in `configs/norms/harvest_final.yaml` and `harvest_sensitivity/quartiles.yaml`. The sensitivity runs are still to do. Fruit Market's trade metrics wait with its final runs.

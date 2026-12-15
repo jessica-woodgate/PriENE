@@ -4,6 +4,8 @@ min_agents_for_norm (3) living agents; each episode's norm window ends when livi
 per-episode norms file (<filepath>_norm_episodes.csv); an artefact's antecedent in Harvest reads the living others and the dead others from
 the well-being reading, whatever the others' order; and the optional recipient label's bucket rule for the neediest.
 """
+import json
+
 import pandas as pd
 import pytest
 
@@ -14,7 +16,7 @@ from tests.test_norms_module import ARTEFACT, fruit_market_model, harvest_model,
 NORM = "IF,x,THEN,eat"
 
 
-def hold(agents, antecedent="IF,x", action="eat", day=2):
+def hold(agents, antecedent="IF,x", action="eat", day=6):
     for agent in agents:
         agent.norms_module.reset()
         agent.norms_module.update_behaviour_base(antecedent, action, 1.0, day=day, episode=1)
@@ -93,24 +95,35 @@ def test_the_norm_window_ends_at_the_step_living_agents_fall_below_3(in_tmp_dir)
     for agent in agents[:2]:
         agent.health = 0.05
     model.step()
-    assert model.day == 3 and len(model.living_agents) == 2 and model.norm_window_end == 3
+    #within the burn-in: the window never ends before step 4, the first a norm could emerge on
+    assert model.day == 3 and len(model.living_agents) == 2 and model.norm_window_end == 4
     episode = model.episode
     while model.episode == episode:
         model.step()
         if model.episode == episode:
-            assert model.norm_window_end == 3
+            assert model.norm_window_end == 4
     rows = pd.read_csv("data/results/current_run/norms_norm_episodes.csv")
-    assert rows.loc[0, "episode"] == episode and rows.loc[0, "norm_window_end"] == 3
+    assert rows.loc[0, "episode"] == episode and rows.loc[0, "norm_window_end"] == 4
+
+
+def test_after_the_burn_in_the_window_ends_at_the_step_itself(in_tmp_dir):
+    model = harvest_model(in_tmp_dir)
+    kill(model, learning_agents(model)[:2])
+    model.day = 7
+    model._check_emerged_norms()
+    model.day = 8
+    model._check_emerged_norms()
+    assert model.norm_window_end == 7
 
 
 def test_with_enough_agents_alive_the_norm_window_is_the_whole_episode(in_tmp_dir):
     model = harvest_model(in_tmp_dir)
-    model.max_days = 5
-    for _ in range(10):
+    model.max_days = 7
+    for _ in range(14):
         model.step()
     rows = pd.read_csv("data/results/current_run/norms_norm_episodes.csv")
-    #health 0.8 lasts 8 days, so all 4 agents live through each 5-day episode
-    assert list(rows["episode"]) == [1, 2] and list(rows["norm_window_end"]) == [5, 5]
+    #health 0.8 lasts 8 days, so all 4 agents live through each 7-day episode
+    assert list(rows["episode"]) == [1, 2] and list(rows["norm_window_end"]) == [7, 7]
     assert list(rows["min_agents_for_norm"]) == [3, 3]
 
 
@@ -130,6 +143,100 @@ def test_fruit_markets_norm_window_is_its_episode(in_tmp_dir):
     rows = pd.read_csv("data/results/current_run/fm_norms_norm_episodes.csv")
     assert list(rows["norm_window_end"]) == [8]
     assert list(rows.columns[5:]) == [f"behaviours_clipped_{i}" for i in range(4)]
+
+
+# --- the burn-in and active holding ---
+
+def test_no_norm_emerges_in_the_burn_in_nor_from_its_uses_alone(in_tmp_dir):
+    model = harvest_model(in_tmp_dir)
+    agents = learning_agents(model)
+    #used on step 3 (day 2 as agents act), the last of the burn-in
+    hold(agents, day=2)
+    for day in (3, 4, 5):
+        model.day = day
+        model._check_emerged_norms()
+    assert model.emerged_norms == {}
+    #used again on step 8: a norm from then
+    for agent in agents:
+        agent.norms_module.update_behaviour_base("IF,x", "eat", 1.0, day=7, episode=1)
+    model.day = 8
+    model._check_emerged_norms()
+    assert model.emerged_norms[NORM]["first_day_held"] == 8 and model.emerged_norms[NORM]["numerosity"] == 2 * len(agents)
+
+
+def test_a_use_on_the_first_step_after_the_burn_in_counts(in_tmp_dir):
+    model = harvest_model(in_tmp_dir)
+    hold(learning_agents(model), day=3)
+    model.day = 4
+    model._check_emerged_norms()
+    assert model.emerged_norms[NORM]["first_day_held"] == 4
+
+
+def test_a_norm_still_held_but_no_longer_used_stops_being_active(in_tmp_dir, monkeypatch):
+    monkeypatch.setattr(SocietyModel, "norms_config", NormsConfig(hold_window=3))
+    model = harvest_model(in_tmp_dir)
+    agents = learning_agents(model)
+    hold(agents)
+    #used on step 7, so active on steps 7 to 9 and held on all five
+    for day in range(7, 12):
+        model.day = day
+        model._check_emerged_norms()
+    norm = model.emerged_norms[NORM]
+    assert (norm["days_held"], norm["days_active"], norm["last_day_held"], norm["last_active_day"]) == (5, 3, 11, 9)
+    assert norm["steps_held"] == 3 * len(agents) and norm["living_agents"] == len(agents)
+
+
+@pytest.mark.parametrize("min_uses", [1, 2])
+def test_a_runs_norms_match_a_recount_of_every_use(in_tmp_dir, monkeypatch, min_uses):
+    """The whole run against the definitions, from a record of who used what on which step (from 1) and who was alive after it"""
+    window, burn_in = 2, 3
+    #berries alone, so agents are in the same situation again and again and norms emerge with either min_uses
+    berries = {**ARTEFACT, "features": [f for f in ARTEFACT["features"] if f["name"] == "berries"]}
+    monkeypatch.setattr(SocietyModel, "norms_config", NormsConfig(antecedent=write_artefact(in_tmp_dir, berries), hold_window=window,
+                                                                  min_uses=min_uses))
+    from tests.conftest import _build
+    model = _build("basic", "homogeneous", 12, "utilitarian", True, str(in_tmp_dir / "ckpt") + "/", False, True, "norms", 3, 30, seed=5)
+    uses, recount = {}, {}
+    for agent in learning_agents(model):
+        module = agent.norms_module
+
+        def record(antecedent, action, reward, day, episode, module=module, agent_id=agent.unique_id, original=module.update_behaviour_base):
+            name = ",".join([antecedent, module.get_consequent(action)])
+            uses.setdefault(name, {}).setdefault(agent_id, []).append(day + 1)
+            original(antecedent, action, reward, day, episode)
+        monkeypatch.setattr(module, "update_behaviour_base", record)
+    original_check = model._check_emerged_norms
+
+    def check():
+        original_check()
+        step, living = model.day, {agent.unique_id for agent in model.living_agents}
+        if step <= burn_in or len(living) < 3:
+            return
+        for name, by_agent in uses.items():
+            holders = [a for a in living if sum(s > burn_in for s in by_agent.get(a, [])) >= min_uses]
+            active = [a for a in holders if step - by_agent[a][-1] < window]
+            if len(holders) >= 0.9 * len(living):
+                norm = recount.setdefault(name, {"first_day_held": step, "days_held": 0, "days_active": 0, "last_active_day": None})
+                norm["days_held"] += 1
+                norm.update(last_day_held=step, adoption=len(holders), living_agents=len(living),
+                            steps_held=sum(any(0 <= s - u < window for u in by_agent[a]) for a in holders for s in range(1, step + 1)))
+                if len(active) >= 0.9 * len(living):
+                    norm["days_active"] += 1
+                    norm["last_active_day"] = step
+        assert {name: {key: norm[key] for key in recount[name]} for name, norm in model.emerged_norms.items()} == recount
+    monkeypatch.setattr(model, "_check_emerged_norms", check)
+    for agent in learning_agents(model):
+        #enough health to live the episode out
+        agent.health = 3.0
+    while model.episode == 1:
+        model.step()
+    #not trivially: some norm emerged, and some was held on a step it wasn't actively held
+    assert recount and any(norm["days_active"] < norm["days_held"] for norm in recount.values())
+    with open("data/results/current_run/norms_emerged_norms.json") as file:
+        (episode,) = json.load(file).values()
+    for name, norm in [item for entry in episode for item in entry.items()]:
+        #the fields beside the name say what it says
+        assert ",".join(["IF", *norm["antecedent_labels"], "THEN", norm["consequent"]]) == name
 
 
 # --- the rest of the per-episode norms file ---

@@ -210,6 +210,21 @@ def test_after_a_triple_features_are_added_one_at_a_time_up_to_the_cap():
     assert scoring.search(counts, max_features=3)["chosen"] == ["a", "b", "c"]
 
 
+def test_a_feature_added_by_hand_is_its_own_step_and_the_search_is_unchanged():
+    rng = np.random.default_rng(8)
+    names = ["a", "b", "c", "d", "e"]
+    steps = pd.DataFrame({"group": 0, "seed": rng.integers(1, 5, 40000), **{name: rng.integers(0, 2, 40000) for name in names}})
+    p = 0.05 + steps[names] @ np.array([0.3, 0.24, 0.18, 0.12, 0.0])
+    counts = collapsed(steps.assign(action=np.where(rng.random(len(steps)) < p, "eat", "move")), names)
+    searched = scoring.search(counts, max_features=2)
+    added = scoring.extend(counts, searched, ["d", "a"])
+    #a was chosen already, so it stays where it is; the search's own steps and trials are as they were
+    assert searched["chosen"] == ["a", "b"] and added["chosen"] == ["a", "b", "d"]
+    assert added["steps"][:-1] == searched["steps"] and added["trials"] == searched["trials"]
+    assert added["steps"][-1]["how"] == "added by hand" and added["steps"][-1]["beaten"] == 4
+    assert np.array_equal(added["scores"], scoring.fidelity(counts, ["a", "b", "d"]))
+
+
 # ── the whole selection, on synthetic logs ───────────────────────
 
 OUTPUTS = ["antecedent.json", "best_by_size.csv", "search_trials.csv", "share_explained.csv", "share_explained_by_action.csv",
@@ -277,6 +292,11 @@ def test_the_selection_finds_a_pair_and_scores_dead_throws_as_throws(tmp_path):
         if name != "provenance.json":
             assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes(), name
     assert two["record"] == one["record"]
+    #berries added by hand: already chosen; a feature that isn't a candidate, or doesn't help every seed, is refused, and nothing is written
+    for features, reason in [(["berries"], "can't be added"), (["hunger"], "aren't candidates"), (["health"], "isn't added")]:
+        with pytest.raises(SystemExit, match=reason):
+            sel.run_log_loss(str(tmp_path / "pilot"), str(tmp_path / "refused"), add_features=features, **quiet)
+    assert not (tmp_path / "refused").exists()
     #the refit keeps the comparison, on the refitted boundaries, beside the artefact it refits
     artefact = str(tmp_path / "one" / "antecedent.json")
     refit = sel.refit(str(tmp_path / "pilot"), artefact, 4, log=lambda *a: None)

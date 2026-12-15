@@ -159,6 +159,47 @@ def test_the_need_feature_falls_back_in_order():
     assert na.NeedClassifier({"features": [feature("berries", ["a", "b"])]}, harvest.NEED_FEATURES).need is None
 
 
+COMPARED = {"name": "own_vs_min_other_well_being", "kind": "comparison", "comparison_labels": ["own below", "own same", "own above"],
+            "empty_label": "no others", "vocabulary": ["no others", "own above", "own below", "own same"]}
+
+
+def test_better_off_than_the_neediest_is_need_based():
+    classifier = na.NeedClassifier({"features": [feature("berries", ["low", "high, or more"]), COMPARED]}, harvest.NEED_FEATURES)
+    assert classifier.need_feature == "own_vs_min_other_well_being"
+    classes = {label: classifier.classify(f"IF,low,{label},THEN,throw") for label in COMPARED["vocabulary"]}
+    assert classes == {"own above": "need-based", "own same": "not need-based", "own below": "not need-based", "no others": "not need-based"}
+    #the norms file's labels are read as they are, and another antecedent's are unclassified
+    assert classifier.classify("the name is not read", ["high, or more", "own above"]) == "need-based"
+    assert classifier.classify("IF,low,own above,THEN,throw", ["low", "own above", "another"]) == "unclassified"
+    #the minimum's lowest bucket is the first choice when the antecedent has both
+    both = {"features": [COMPARED, feature("min_other_well_being", ["min low", "min high"])]}
+    assert na.NeedClassifier(both, harvest.NEED_FEATURES).need_feature == "min_other_well_being"
+    levels = pd.DataFrame(columns=["test_condition", "metric", "society", "mean", "t_ci_low", "t_ci_high"])
+    lines = na.summary_lines(levels, pd.DataFrame(), pd.DataFrame(), need_feature=classifier.need_feature)
+    assert any("better off than the neediest" in line for line in lines) and not any("not conditioned" in line for line in lines)
+
+
+def test_active_holding_and_the_norms_fields_reach_the_tables(tmp_path):
+    def held(name, days_held, days_active, steps_held, adoption, **fields):
+        (value,) = norm(name, adoption=adoption).values()
+        return {name: {**value, "days_held": days_held, "first_day_held": 6, "last_day_held": 9, "days_active": days_active,
+                       "steps_held": steps_held, **fields}}
+    fields = {"consequent": "throw", "antecedent_labels": ["own high", "min low", "few, some berries"]}
+    path = write_norms(str(tmp_path), "run", {"1": [held(NEED, 10, 5, 8, 4, **fields), held("IF,x,THEN,eat", 4, 4, 12, 3)],
+                                              "2": [held(NEED, 10, 10, 16, 4, **fields)], "3": []})
+    episodes = harvest.norm_metrics(path).set_index("episode")
+    assert episodes["mean_active_share"].tolist()[:2] == [0.75, 1.0] and episodes["mean_steps_held_per_holder"].tolist()[:2] == [3.0, 4.0]
+    assert np.isnan(episodes.loc[3, "mean_active_share"])
+    content = na.norm_content([{**RUN, "path": path, "cooperative_labels": harvest.COOPERATIVE_NORM_LABELS}],
+                              na.NeedClassifier(ARTEFACT, harvest.NEED_FEATURES))
+    assert content["by_run"].set_index("norm").loc[NEED, "mean_steps_held_per_holder"] == 3.0
+    norms = na.norms_across_seeds(content).set_index("norm")
+    assert norms.loc[NEED, "active_share"] == 0.75 and norms.loc[NEED, "need_class"] == "need-based"
+    #a run from before they were recorded has neither
+    old = harvest.norm_metrics(write_norms(str(tmp_path / "old"), "run", {"1": [norm(NEED)]}))
+    assert old[["mean_active_share", "mean_steps_held_per_holder"]].isna().all(axis=None) and old.loc[0, "cooperative_norms"] == 1
+
+
 def test_norm_content_merges_each_runs_norms_and_counts_absent_runs_as_zero(tmp_path):
     first = write_norms(str(tmp_path / "1"), "run", {"1": [norm(NEED)], "2": [norm(NOT_NEED)], "3": [norm("IF,x,THEN,eat")], "4": [norm(NEED)]})
     second = write_norms(str(tmp_path / "2"), "run", {"1": [norm(NOT_NEED)], "2": []})

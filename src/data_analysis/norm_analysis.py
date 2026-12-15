@@ -27,22 +27,22 @@ import os
 import numpy as np
 import pandas as pd
 
-from src.agent.modules.norms_module import THEN, consequent_of
+from src.agent.modules.norms_module import antecedent_of, consequent_of
 from src.antecedent import count_low_label
-from src.data_analysis.norm_processing import merge_episode_norms
+from src.data_analysis.norm_processing import active_holding, merge_episode_norms
 
 NAN = float("nan")
 EMERGED_NORMS_SUFFIX = "_emerged_norms.json"
 #written beside the emerged norms by runs since Phase 3 (SocietyModel.NORM_EPISODES_SUFFIX)
 NORM_EPISODES_SUFFIX = "_norm_episodes.csv"
 TIMING_COLUMNS = ["first_norm_step", "first_cooperative_step", "norm_window_end"]
-#each episode's norm metrics (episode_norm_metrics), merged into the episode table (episodes.csv)
-EPISODE_NORM_COLUMNS = ["emerged_norms", "cooperative_norms", "any_cooperative", "cooperative_proportion", "mean_reward_per_use",
-                        "mean_adoption"] + TIMING_COLUMNS
+#each episode's norm metrics (episode_norm_metrics), merged into the episode table (episodes.csv): the counts, then the means over norms
+COUNT_COLUMNS = ["emerged_norms", "cooperative_norms", "any_cooperative"]
+MEAN_COLUMNS = ["mean_reward_per_use", "mean_adoption", "mean_active_share", "mean_steps_held_per_holder"]
+EPISODE_NORM_COLUMNS = COUNT_COLUMNS + ["cooperative_proportion"] + MEAN_COLUMNS + TIMING_COLUMNS
 #the norm metrics described per run (per_seed.csv, across_seeds.csv) and in summary.md: every episode metric but the episode's own
 #cooperative proportion, norms_per_100_steps, and the run's cooperative proportion (a ratio of sums, RUN_LEVEL_METRICS)
-NORM_METRICS = ["emerged_norms", "cooperative_norms", "any_cooperative", "cooperative_proportion", "norms_per_100_steps",
-                "mean_reward_per_use", "mean_adoption"] + TIMING_COLUMNS
+NORM_METRICS = COUNT_COLUMNS + ["cooperative_proportion", "norms_per_100_steps"] + MEAN_COLUMNS + TIMING_COLUMNS
 #metrics whose run value is not a mean over episodes: computed per run (run_cooperative_proportion). episodes.csv keeps each episode's
 #cooperative_proportion, but it is never averaged into a run's
 RUN_LEVEL_METRICS = ["cooperative_proportion"]
@@ -64,6 +64,8 @@ NORM_OUTCOME_PAIRS = [("need_based_share", ["inequality", "minimum"], ""),
 EPISODE_OUTCOMES = ["inequality", "minimum"]
 #the feature that says the neediest other is in need; any other need feature conditions sharing on need, but not on the neediest
 NEEDIEST_FEATURE = "min_other_well_being"
+#the feature that compares the agent with the neediest other: need relative to the agent's own well-being (the own_above rule)
+COMPARED_WITH_NEEDIEST = "own_vs_min_other_well_being"
 RUN_KEYS = ["test_condition", "society", "training_seed"]
 
 
@@ -76,6 +78,11 @@ def _ratio(numerator, denominator):
 def is_cooperative(norm_name, labels):
     """Whether a norm is cooperative: its consequent (the label after THEN) is one of labels, compared exactly"""
     return consequent_of(norm_name) in labels
+
+
+def norm_consequent(name, value):
+    """A norm's consequent: the field its norms file stores beside its name, or, in a file written before that, the label after THEN"""
+    return value.get("consequent") or consequent_of(name)
 
 
 def norm_episodes_path(emerged_norms_path):
@@ -92,6 +99,8 @@ def episode_norm_metrics(emerged_norms_path, cooperative_labels):
         cooperative_proportion -- cooperative_norms / emerged_norms; missing in an episode with no norm (never averaged into a run's:
             run_cooperative_proportion)
         mean_reward_per_use -- Σ reward / Σ numerosity over the episode's norms; mean_adoption -- mean holders per norm (missing with none)
+        mean_active_share -- the mean over norms of days_active / days_held: how far norms were kept up, not only reached;
+            mean_steps_held_per_holder -- of steps_held / adoption (missing with none, and for a run written before they were recorded)
         first_norm_step, first_cooperative_step, norm_window_end -- from the run's per-episode norms file (<filepath>_norm_episodes.csv),
             missing for a run written before it existed
     """
@@ -100,16 +109,19 @@ def episode_norm_metrics(emerged_norms_path, cooperative_labels):
     rows = []
     for episode, norm_list in episodes.items():
         entries = [(name, value) for norm in norm_list for name, value in norm.items()]
-        cooperative = sum(1 for name, _ in entries if is_cooperative(name, cooperative_labels))
+        cooperative = sum(1 for name, value in entries if norm_consequent(name, value) in cooperative_labels)
+        active = [active_holding(value) for _, value in entries]
         rows.append({"episode": int(episode), "emerged_norms": len(entries), "cooperative_norms": cooperative,
                      "any_cooperative": int(cooperative > 0), "cooperative_proportion": _ratio(cooperative, len(entries)),
                      "mean_reward_per_use": _ratio(sum(value.get("reward", NAN) for _, value in entries),
                                                    sum(value.get("numerosity", NAN) for _, value in entries)),
-                     "mean_adoption": _ratio(sum(value.get("adoption", NAN) for _, value in entries), len(entries))})
-    counts = ["emerged_norms", "cooperative_norms", "any_cooperative"]
+                     "mean_adoption": _ratio(sum(value.get("adoption", NAN) for _, value in entries), len(entries)),
+                     "mean_active_share": _ratio(sum(share for share, _ in active), len(entries)),
+                     "mean_steps_held_per_holder": _ratio(sum(steps for _, steps in active), len(entries))})
+    means = ["cooperative_proportion"] + MEAN_COLUMNS
     #typed even when empty (a run in which no episode was written), so a merge doesn't turn the metrics into objects
-    table = pd.DataFrame(rows, columns=["episode"] + EPISODE_NORM_COLUMNS[:6]).astype(
-        {"episode": int, **{c: int for c in counts}, **{c: float for c in EPISODE_NORM_COLUMNS[3:6]}})
+    table = pd.DataFrame(rows, columns=["episode"] + COUNT_COLUMNS + means).astype(
+        {"episode": int, **{c: int for c in COUNT_COLUMNS}, **{c: float for c in means}})
     timing_path = norm_episodes_path(emerged_norms_path)
     if os.path.exists(timing_path):
         timing = pd.read_csv(timing_path, usecols=["episode"] + TIMING_COLUMNS).astype({c: float for c in TIMING_COLUMNS})
@@ -239,15 +251,17 @@ def norm_consistency(seed_means):
 # ── Step 6: norm content and the need-based classification ───────
 
 #how a feature's label says "someone is in need": its lowest bucket (a summary of others' well-being, e.g. the minimum); any other than
-#none in the lowest bucket (count_low); above its lowest bucket (a count of players in need, e.g. Fruit Market's hungry_players_nearby)
-NEED_RULES = ("lowest", "any_low", "above_lowest")
+#none in the lowest bucket (count_low); above its lowest bucket (a count of players in need, e.g. Fruit Market's hungry_players_nearby);
+#or, for a comparison of own well-being with others', own above theirs: need relative to the agent, which needn't be the lowest bucket
+NEED_RULES = ("lowest", "any_low", "above_lowest", "own_above")
 
 
 class NeedClassifier:
     """
     Classifies a cooperative norm as conditioned on need or not (Step 6) from its antecedent's labels, read with the chosen antecedent
     (the artefact, antecedent.json, that the runs' norms config named). A norm's antecedent is "IF," then one label per feature, in the
-    artefact's order; labels are matched against each feature's vocabulary (longest first), so a label with a comma in it still parses.
+    artefact's order. The norms file's antecedent_labels field gives the labels; a file written before it has them read from the name,
+    matched against each feature's vocabulary (longest first), so a label with a comma in it still parses.
         need -- the first of the environment's NEED_FEATURES the antecedent chose, with its rule (NEED_RULES); None if it chose none
         own -- the own well-being feature, if chosen: a norm used while the agent's own well-being is in its lowest bucket is self-costly
     A norm whose antecedent doesn't parse (another antecedent, e.g. the legacy one), or with no need feature, is unclassified
@@ -267,7 +281,7 @@ class NeedClassifier:
 
     def labels(self, norm_name):
         """The antecedent's label of each feature, or None if it isn't this antecedent's"""
-        antecedent = norm_name.split(THEN, 1)[0]
+        antecedent = antecedent_of(norm_name)
         if antecedent == "IF" and not self.features:
             return []
         if not antecedent.startswith("IF,"):
@@ -289,11 +303,21 @@ class NeedClassifier:
             return label == spec["labels"][0]
         if rule == "any_low":
             return label != count_low_label(spec, 0)
+        if rule == "own_above":
+            #comparison_labels are own below, same as and above the others'
+            return label == spec["comparison_labels"][2]
         return label in spec["labels"][1:]
 
-    def classify(self, norm_name):
-        """One of CLASSES"""
-        labels = None if self.need is None else self.labels(norm_name)
+    def _recorded(self, labels):
+        """A norms file's antecedent_labels, or None if they aren't this antecedent's"""
+        known = len(labels) == len(self.features) and all(label in spec["vocabulary"] for label, spec in zip(labels, self.features))
+        return labels if known else None
+
+    def classify(self, norm_name, recorded_labels=None):
+        """One of CLASSES. recorded_labels: the norm's antecedent_labels field, if its norms file has it"""
+        if self.need is None:
+            return "unclassified"
+        labels = self.labels(norm_name) if recorded_labels is None else self._recorded(recorded_labels)
         if labels is None:
             return "unclassified"
         need = "need-based" if self._in_need(labels) else "not need-based"
@@ -303,7 +327,7 @@ class NeedClassifier:
 
 BY_RUN_COLUMNS = RUN_KEYS + ["norm", "consequent", "cooperative", "need_class", "episodes_emerged", "episodes_emerged_share",
                              "mean_reward_per_use", "mean_adoption", "mean_fitness_per_holder", "mean_days_held", "mean_first_day_held",
-                             "mean_last_day_held"]
+                             "mean_last_day_held", "mean_active_share", "mean_steps_held_per_holder"]
 
 
 def norm_content(runs, classifier=None):
@@ -327,11 +351,14 @@ def norm_content(runs, classifier=None):
         read.append({**ids, "episodes": len(episodes)})
         labels = run["cooperative_labels"]
         classes = {}
+        #a norm's fields are the same in every episode it emerged in
+        recorded = {name: value for norm_list in episodes.values() for norm in norm_list for name, value in norm.items()}
         for name, statistics in merge_episode_norms(episodes).items():
-            cooperative = None if labels is None else is_cooperative(name, labels)
+            consequent = norm_consequent(name, recorded[name])
+            cooperative = None if labels is None else consequent in labels
             if cooperative and classifier is not None:
-                classes[name] = classifier.classify(name)
-            by_run.append({**ids, "norm": name, "consequent": consequent_of(name), "cooperative": cooperative,
+                classes[name] = classifier.classify(name, recorded[name].get("antecedent_labels"))
+            by_run.append({**ids, "norm": name, "consequent": consequent, "cooperative": cooperative,
                            "need_class": classes.get(name, ""), **statistics})
         if classifier is not None and classifier.need is not None:
             for episode, norm_list in episodes.items():
@@ -347,10 +374,11 @@ def norms_across_seeds(content):
     """
     norms.csv (Step 6): per society, condition and norm, the training seeds it emerged in, and the median over the society's runs in
     the condition of the share of a run's episodes it emerged in (0 for a run it never emerged in), with its consequent, whether it is
-    cooperative and its need class. Sorted by condition, society, seeds (most first), then the norm
+    cooperative and its need class; and active_share, how far it was kept up once it emerged: the mean over the runs it emerged in of
+    their mean_active_share (missing in runs from before it was recorded). Sorted by condition, society, seeds (most first), then the norm
     """
     by_run, runs = content["by_run"], content["runs"]
-    columns = ["society", "test_condition", "norm", "seeds", "median_share", "consequent", "cooperative", "need_class"]
+    columns = ["society", "test_condition", "norm", "seeds", "median_share", "active_share", "consequent", "cooperative", "need_class"]
     if by_run.empty:
         return pd.DataFrame(columns=columns)
     rows = []
@@ -360,8 +388,8 @@ def norms_across_seeds(content):
         shares += [0.0] * (int(run_counts[(condition, society)]) - len(shares))
         first = group.iloc[0]
         rows.append({"society": society, "test_condition": condition, "norm": norm, "seeds": group["training_seed"].nunique(),
-                     "median_share": float(np.median(shares)), "consequent": first["consequent"], "cooperative": first["cooperative"],
-                     "need_class": first["need_class"]})
+                     "median_share": float(np.median(shares)), "active_share": group["mean_active_share"].astype(float).mean(),
+                     "consequent": first["consequent"], "cooperative": first["cooperative"], "need_class": first["need_class"]})
     return pd.DataFrame(rows, columns=columns).sort_values(["test_condition", "society", "seeds", "norm"],
                                                            ascending=[True, True, False, True], ignore_index=True)
 
@@ -539,7 +567,8 @@ def summary_lines(levels, consistency, norms, emergence=None, classes=None, need
         if classes is not None and len(classes):
             rows = classes[(classes["test_condition"] == condition) & (classes["consequent"] == ALL_COOPERATIVE)]
             if len(rows):
-                lines += [f"Cooperative norms conditioned on need ({need_feature} in need; norm_classes.csv):", ""]
+                says = "own above" if need_feature == COMPARED_WITH_NEEDIEST else "in need"
+                lines += [f"Cooperative norms conditioned on need ({need_feature} {says}; norm_classes.csv):", ""]
                 for row in rows.itertuples():
                     lines.append(f"- {row.society}: {row.need_based + row.need_based_self_costly} of {row.norms} distinct cooperative "
                                  f"norms need-based ({row.need_based_self_costly} self-costly); runs' shares mean "
@@ -556,6 +585,11 @@ def summary_lines(levels, consistency, norms, emergence=None, classes=None, need
     if classes is None and need_feature is None:
         lines += ["Cooperative norms were not classified by need: no antecedent artefact was given (--antecedent), or it chose no "
                   "feature that says someone is in need, in which case sharing is not conditioned on others' well-being.", ""]
+    elif need_feature == COMPARED_WITH_NEEDIEST:
+        lines += ["Need-based here means the acting agent was better off than the neediest other (its own well-being in a higher bucket). "
+                  "Need is relative to the agent: the neediest other needn't be in the lowest bucket. \"Not need-based\" means the agent was "
+                  "level with the neediest other or worse off, which includes both being badly off. Self-costly sharing can't be told apart "
+                  "unless the antecedent also has own_well_being.", ""]
     elif need_feature is not None and need_feature != NEEDIEST_FEATURE:
         lines += [f"The antecedent didn't choose {NEEDIEST_FEATURE}, so sharing is not conditioned on the neediest other: need-based here "
                   f"means {need_feature} said someone was in need.", ""]

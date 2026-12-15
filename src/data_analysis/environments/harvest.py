@@ -84,10 +84,11 @@ THROW_METRICS = ["throws_per_agent", "throws_to_worse_off", "throws_to_other_gro
                  "sanctioned_negative", "sanctioned_positive"]
 DESCRIPTIVE_METRICS = THROW_METRICS + norm_analysis.NORM_METRICS
 #the norm analysis's environment pieces (norm_analysis.py): which antecedent features say another agent is in need, in order of
-#preference (the minimum of the living others' well-being in its lowest bucket; else some other in the lowest bucket; else their mean
-#in its lowest bucket: docs/norms_analysis.md, Step 6); each episode's length (the shared table's M5); and the outcomes linked with the
-#norms in Step 7 (inequality, the worst off and the total of days left to live, the agents' well-being)
-NEED_FEATURES = [("min_other_well_being", "lowest"), ("others_low_well_being", "any_low"), ("mean_other_well_being", "lowest")]
+#preference (the minimum of the living others' well-being in its lowest bucket; else some other in the lowest bucket; else the agent's own
+#well-being above that minimum; else their mean in its lowest bucket: docs/norms_analysis.md, Step 6); each episode's length (the shared
+#table's M5); and the outcomes linked with the norms in Step 7 (inequality, the worst off and the total of days left to live, the agents' well-being)
+NEED_FEATURES = [("min_other_well_being", "lowest"), ("others_low_well_being", "any_low"), ("own_vs_min_other_well_being", "own_above"),
+                 ("mean_other_well_being", "lowest")]
 EPISODE_LENGTH = "M5_robustness"
 NORM_OUTCOMES = {"inequality": "M1_inequality_days_left", "minimum": "M2_minimum_days_left", "total": "M4_total_days_left"}
 

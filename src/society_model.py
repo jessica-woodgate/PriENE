@@ -10,7 +10,7 @@ from .checkpoints import recorded_agent_types
 from .output_paths import results_dir
 from .exceptions import FileExistsException
 from .exceptions import MixedSocietyException
-from .agent.modules.norms_module import consequent_of
+from .agent.modules.norms_module import antecedent_of, consequent_of
 from .norms_config import DEFAULT as DEFAULT_NORMS_CONFIG
 from os.path import exists
 
@@ -332,10 +332,15 @@ class SocietyModel(Model):
         A norm needs at least min_agents_for_norm living agents (3 by default; docs/norms_analysis.md, Step 3): with 2, the 90% threshold is
         met by two policies agreeing. The step living agents first fall below it closes the episode's norm window (norm_window_end): agents
         don't come back within an episode, so no later step can have a norm. A society that starts below it never opens the window (0)
+        No norm emerges in the burn-in, the episode's first norm_burn_in_days steps, and only uses after it count towards holding
+        (NormsModule.held); the norm window never ends before the first step a norm could emerge on
+        Agents record a use at the model's day as they act, one less than self.day here, so their holding is read at self.day - 1
         """
         if len(self.living_agents) < self.min_agents_for_norm:
             if self.norm_window_end is None:
-                self.norm_window_end = self.day if self.num_agents >= self.min_agents_for_norm else 0
+                self.norm_window_end = self._norm_window_end(self.day) if self.num_agents >= self.min_agents_for_norm else 0
+            return
+        if self.day <= self.norms_settings().norm_burn_in_days:
             return
         emergence_threshold = len(self.living_agents) * self.societal_norm_emergence_threshold
         society_norms_snapshot = {}
@@ -344,28 +349,46 @@ class SocietyModel(Model):
                 for norm_name, norm_value in agent.norms_module.held_behaviours():
                     #the society's totals at this step: reward, numerosity (times used by individual agents) and fitness summed over agents,
                     #and adoption, the number of agents holding the behaviour. Fitness is read now, at this step (after the model's day has
-                    #been incremented, so this step's uses already carry one factor of λ: docs/norms_analysis.md, Step 2)
-                    totals = society_norms_snapshot.setdefault(norm_name, {"reward": 0, "numerosity": 0, "fitness": 0, "adoption": 0})
+                    #been incremented, so this step's uses already carry one factor of λ: docs/norms_analysis.md, Step 2). steps_held is
+                    #summed over holders too, and active_holders counts those that used it within the last hold_window steps
+                    totals = society_norms_snapshot.setdefault(norm_name, {"reward": 0, "numerosity": 0, "fitness": 0, "adoption": 0,
+                                                                          "steps_held": 0, "active_holders": 0, "antecedent_labels": None})
                     for key in ["reward", "numerosity"]:
                         totals[key] += norm_value[key]
                     totals["fitness"] += agent.norms_module.fitness(norm_value, self.day)
                     totals["adoption"] += 1
+                    totals["steps_held"] += agent.norms_module.steps_held_at(norm_value, self.day - 1)
+                    totals["active_holders"] += agent.norms_module.actively_held(norm_value, self.day - 1)
+                    if totals["antecedent_labels"] is None:
+                        totals["antecedent_labels"] = agent.norms_module.antecedent_labels.get(antecedent_of(norm_name))
         for norm_name, totals in society_norms_snapshot.items():
             if totals["adoption"] >= emergence_threshold:
-                self._update_episode_emerged_norm(norm_name, totals)
+                self._update_episode_emerged_norm(norm_name, totals, totals["active_holders"] >= emergence_threshold)
 
-    def _update_episode_emerged_norm(self, norm_name, norm_value):
+    def _norm_window_end(self, day):
+        """An episode's norm window ending at day, never before the first step a norm could emerge on, the one after the burn-in"""
+        return max(day, self.norms_settings().norm_burn_in_days + 1)
+
+    def _update_episode_emerged_norm(self, norm_name, norm_value, active):
         """
         Overwrite an emerged norm's statistics with the society's current totals (agents' behaviour
         bases already hold running totals for the episode) and track when the norm was held:
-        first and last day above the emergence threshold, and number of days held
+        first and last day above the emergence threshold, and number of days held; and, if enough agents actively hold it now (active),
+        the number of such days and the last one (None: it never was). What the norm says is stored in fields beside its name, its
+        consequent and its antecedent's labels in order, so the analysis never parses the name
         """
-        norm = self.emerged_norms.setdefault(norm_name, {"first_day_held": self.day, "days_held": 0})
-        #adoption: the number of living agents with the norm in their behaviour base on the last day it was held
-        for key in ["reward", "numerosity", "fitness", "adoption"]:
+        norm = self.emerged_norms.setdefault(norm_name, {"consequent": consequent_of(norm_name),
+                                                         "antecedent_labels": norm_value["antecedent_labels"],
+                                                         "first_day_held": self.day, "days_held": 0, "days_active": 0, "last_active_day": None})
+        #adoption: the number of living agents with the norm in their behaviour base on the last day it was held, of living_agents alive
+        for key in ["reward", "numerosity", "fitness", "adoption", "steps_held"]:
             norm[key] = norm_value[key]
+        norm["living_agents"] = len(self.living_agents)
         norm["last_day_held"] = self.day
         norm["days_held"] += 1
+        if active:
+            norm["days_active"] += 1
+            norm["last_active_day"] = self.day
 
     def _norm_episodes_path(self):
         return results_dir()+self.filepath+self.NORM_EPISODES_SUFFIX
@@ -387,7 +410,8 @@ class SocietyModel(Model):
         """
         This episode's row of the per-episode norms file, read before agents reset their behaviour bases:
             norm_window_end -- the step living agents fell below min_agents_for_norm, or the episode's last step if they never did (0 if the
-                society never had that many); the censoring time of the emergence curves (Step 5). Steps count from 1, as first_day_held does
+                society never had that many), and never before the first step after the burn-in; the censoring time of the emergence
+                curves (Step 5). Steps count from 1, as first_day_held does
             min_agents_for_norm -- the minimum this run used
             first_norm_step -- the first step any norm emerged (first_day_held), empty if none did
             first_cooperative_step -- the first step a norm whose consequent is one of COOPERATIVE_NORM_LABELS emerged, empty if none did
@@ -395,7 +419,7 @@ class SocietyModel(Model):
         """
         firsts = [(norm["first_day_held"], consequent_of(name)) for name, norm in self.emerged_norms.items()]
         clipped = {agent.unique_id: agent.norms_module.behaviours_clipped for agent in self.schedule.agents if agent.agent_type != "berry"}
-        return ([self.episode, self.day if self.norm_window_end is None else self.norm_window_end, self.min_agents_for_norm,
+        return ([self.episode, self._norm_window_end(self.day) if self.norm_window_end is None else self.norm_window_end, self.min_agents_for_norm,
                  min((step for step, _ in firsts), default=None),
                  min((step for step, consequent in firsts if consequent in self.COOPERATIVE_NORM_LABELS), default=None)]
                 + [clipped[agent_id] for agent_id in range(self.num_agents)])

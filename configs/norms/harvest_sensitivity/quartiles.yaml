@@ -1,8 +1,8 @@
 # Sensitivity check: bucket boundaries at quartiles, not tertiles (docs/norms_analysis.md, Sensitivity checks). Every other setting is
 # the main config's. The antecedent is the main artefact's features, refitted into quartiles on the same pilot logs:
 #   python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot \
-#       --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection/antecedent.json --buckets 4
-# which writes runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_4_buckets/antecedent.json. Then put its SHA-256 below.
+#       --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json --buckets 4
+# which writes antecedent_selection_v2_plus_distance_to_berry_4_buckets/antecedent.json beside it. Its SHA-256 is below.
 extends: ../harvest_final.yaml
-antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_4_buckets/antecedent.json
-antecedent_sha256: d2ef806ee93f4693a79405db032ac816d763d4441fc1dfa9fac225cd1666111e
+antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry_4_buckets/antecedent.json
+antecedent_sha256: 4b3247cd19435174bbcd6845979408222e3bc121c8e0693310e065c7c5436c4e
