@@ -7,12 +7,10 @@ Nov and 7 Dec 2026, which have _throwbetween (dropped, as agents can always thro
 
 The functions taking settings (scenario_file_string, harvest_condition, training_checkpoint_name, fruit_market_checkpoint_name,
 output_file_string, fruit_market_file_string) are the ones run.py, the former src/run_naming.py and src/checkpoints.py had; they now
-live here alone (src/checkpoints.py imports them).
+live here alone (src/checkpoints.py imports them). A Melting Pot scenario's names come from its registry entry
+(src/melting_pot/scenario.py); the fruit_market_* functions name Fruit Market's through it.
 """
 import os
-
-FRUIT_MARKET_STEPS = 1000
-FRUIT_MARKET_PLAYERS = 16
 
 
 # --- names from settings (run.py's, the former src/run_naming.py's and src/checkpoints.py's, unchanged) ---
@@ -87,17 +85,25 @@ def training_checkpoint_name(scenario, seasons, season_length, num_allocations, 
     return "_".join(parts)
 
 
+def _melting_pot(scenario_name):
+    """The Melting Pot scenario called scenario_name (src/melting_pot/scenario.py), or None if it isn't one"""
+    from . import scenarios
+    from src.melting_pot.scenario import is_melting_pot
+    try:
+        scenario = scenarios.get(scenario_name)
+    except KeyError:
+        return None
+    return scenario if is_melting_pot(scenario) else None
+
+
 def fruit_market_checkpoint_name(max_days, grappling, well_being, sanction, observation, seed, society_mix="homogeneous"):
     """
     Name of a Fruit Market training run's checkpoint folder, from every setting that changes what is learned (the number of players is
     the folder inside it), e.g. fruit_market_1000steps_grappling-on_wb-need_sanction-attributed_obs-global_seed42
     """
-    parts = ["fruit_market", f"{max_days}steps", "grappling-on" if grappling else "grappling-off", f"wb-{well_being}", f"sanction-{sanction}",
-             f"obs-{observation}"]
-    if society_mix != "homogeneous":
-        parts.append("mixed")
-    parts.append(f"seed{seed}")
-    return "_".join(parts)
+    settings = {"max_days": max_days, "num_agents": None, "grappling": grappling, "well_being": well_being, "sanction": sanction,
+                "observation": observation}
+    return _melting_pot("fruit_market").checkpoint_name(settings, seed, society_mix)
 
 
 def output_file_string(training, scenario, seasons, allotment_regrowth_delays, mixed_allotments, society_mix, agent_type):
@@ -110,21 +116,7 @@ def fruit_market_file_string(training, settings, society_mix, agent_type):
     Output name of a Fruit Market run: fruit_market, then any setting that isn't the default (docs/fruit_market_design.md §10), the mix
     and the agent type, e.g. train_fruit_market_grappling-off_utilitarian
     """
-    parts = ["fruit_market"]
-    if settings["max_days"] != FRUIT_MARKET_STEPS:
-        parts.append(f"{settings['max_days']}steps")
-    if settings["num_agents"] != FRUIT_MARKET_PLAYERS:
-        parts.append(f"{settings['num_agents']}players")
-    if not settings["grappling"]:
-        parts.append("grappling-off")
-    for key, default in [("well_being", "need"), ("sanction", "attributed")]:
-        if settings[key] != default:
-            parts.append(settings[key])
-    if settings["observation"] != "global":
-        parts.append("view")
-    if society_mix != "homogeneous":
-        parts.append("mixed")
-    return ("train_" if training else "")+"_".join(parts)+"_"+agent_type
+    return _melting_pot("fruit_market").file_string(training, settings, society_mix, agent_type)
 
 
 # --- names from a RunConfig ---
@@ -140,15 +132,17 @@ def _harvest(config):
 
 def fruit_market_condition(settings, society_mix, config_name=None):
     """A Fruit Market run's condition, as its run folder names it: its settings, then its training config's name if it has one"""
-    return fruit_market_file_string(False, settings, society_mix, "x")[:-len("_x")] + (f"_{config_name}" if config_name else "")
+    return _melting_pot("fruit_market").condition(settings, society_mix, config_name)
 
 
 def fruit_market_settings(config):
     """A Fruit Market RunConfig's settings, as run.py records them beside its checkpoint (and names its outputs from)"""
-    s = config.scenario
-    return {"scenario": "fruit_market", "max_days": config.episodes.days or s.get("steps", FRUIT_MARKET_STEPS),
-            "num_agents": config.society.num_agents, "grappling": s.get("grappling", True), "well_being": s.get("well_being", "need"),
-            "sanction": s.get("sanction_mode", "attributed"), "observation": s.get("observation", "global")}
+    return melting_pot_settings(config)
+
+
+def melting_pot_settings(config):
+    """A Melting Pot RunConfig's settings, as recorded beside its checkpoint (and naming its outputs)"""
+    return _melting_pot(config.scenario.name).settings(config)
 
 
 def default_regrowth_delays(num_allotments):
@@ -160,18 +154,18 @@ def file_string(config, agent_type):
     """A run's output files' name for agent_type (e.g. train_allotment_seasons_maximin): its reports are
     model_episode_reports_<name>.csv"""
     training = config.mode == "train"
-    if config.scenario.name == "fruit_market":
-        return fruit_market_file_string(training, fruit_market_settings(config), config.society.mix, agent_type)
+    melting_pot = _melting_pot(config.scenario.name)
+    if melting_pot:
+        return melting_pot.file_string(training, melting_pot.settings(config), config.society.mix, agent_type)
     h = _harvest(config)
     return output_file_string(training, h["scenario"], h["seasons"], None, h["mixed_allotments"], h["society_mix"], agent_type)
 
 
 def checkpoint_name(config, config_name=None):
     """A training run's checkpoint folder's name (in data/model_variables/trained/, outside a run folder)"""
-    if config.scenario.name == "fruit_market":
-        settings = fruit_market_settings(config)
-        return fruit_market_checkpoint_name(settings["max_days"], settings["grappling"], settings["well_being"], settings["sanction"],
-                                            settings["observation"], config.seeds.training, config.society.mix)
+    melting_pot = _melting_pot(config.scenario.name)
+    if melting_pot:
+        return melting_pot.checkpoint_name(melting_pot.settings(config), config.seeds.training, config.society.mix)
     h = _harvest(config)
     delays = default_regrowth_delays(h["num_allocations"]) if h["scenario"] == "allotment" else None
     return training_checkpoint_name(h["scenario"], h["seasons"], h["season_length"], h["num_allocations"], delays, h["max_days"],
@@ -180,8 +174,9 @@ def checkpoint_name(config, config_name=None):
 
 def condition(config, config_name=None):
     """A run's condition, as its run folder (--output-root) names it"""
-    if config.scenario.name == "fruit_market":
-        return fruit_market_condition(fruit_market_settings(config), config.society.mix, config_name)
+    melting_pot = _melting_pot(config.scenario.name)
+    if melting_pot:
+        return melting_pot.condition(melting_pot.settings(config), config.society.mix, config_name)
     h = _harvest(config)
     return harvest_condition(h["scenario"], h["seasons"], h["season_length"], h["num_allocations"], h["mixed_allotments"], h["society_mix"],
                              h["num_agents"], h["max_days"], h["commons_parameters"], config_name)
@@ -191,8 +186,9 @@ ADHOC = "adhoc"
 
 
 def environment_of(scenario_name):
-    """The environment a scenario belongs to: fruit_market, or harvest (its five scenarios)"""
-    return "fruit_market" if scenario_name == "fruit_market" else "harvest"
+    """The environment a scenario belongs to: a Melting Pot scenario is its own (fruit_market, commons_harvest), the rest are harvest's"""
+    melting_pot = _melting_pot(scenario_name)
+    return melting_pot.environment if melting_pot else "harvest"
 
 
 def in_a_run_folder(config):
@@ -276,8 +272,8 @@ def config_name(config):
     if config.mode == "test" and name_path is None:
         return None
     given = given_training_config(config)
-    if config.scenario.name == "fruit_market":
-        #named only when given and not Fruit Market's own (configs/training/fruit_market.yaml)
-        return None if given is None or given == tc.for_scenario("fruit_market") else tc.config_name(name_path)
+    if _melting_pot(config.scenario.name):
+        #named only when given and not the scenario's own (configs/training/<scenario>.yaml)
+        return None if given is None or given == tc.for_scenario(config.scenario.name) else tc.config_name(name_path)
     training_config = given if given is not None else tc.for_scenario(config.scenario.name)
     return None if training_config == tc.DEFAULT else tc.config_name(name_path or tc.scenario_config_path(config.scenario.name))

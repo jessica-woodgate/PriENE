@@ -1,0 +1,12 @@
+# Commons Harvest's learning-parameter sweep (docs/learning_sweep.md): the shared method, with the Commons Harvest plug-in
+# (src/sweep/environments/commons_harvest.py) giving the training settings (baseline agents only; no sanction is swept), the ranges and
+# the budget. First run the environment check and measure the random policy's reward (docs/commons_harvest_design.md §9):
+#   python -m src.commons_harvest.check_environment
+#   python run.py sweep --commons-harvest --measure-random
+#   python run.py sweep --commons-harvest --dry-run
+#   python run.py sweep --commons-harvest --workers 8
+environment: commons_harvest
+name: learning
+search: {method: latin_hypercube, configurations: 16, sampling_seed: 0}
+seeds: [201, 202, 203]
+validation_base_seed: 3000

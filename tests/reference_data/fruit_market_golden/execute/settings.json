@@ -1,0 +1,11 @@
+{
+    "scenario": "fruit_market",
+    "max_days": 3,
+    "num_agents": 2,
+    "grappling": false,
+    "well_being": "need",
+    "sanction": "attributed",
+    "observation": "global",
+    "seed": 42,
+    "society_mix": "homogeneous"
+}

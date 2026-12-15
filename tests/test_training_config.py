@@ -193,3 +193,9 @@ def test_a_relative_training_config_path_is_the_repositorys_wherever_the_run_sta
     assert tc.load(relative) == expected
     config = RunConfig(mode="train", scenario=ScenarioConfig("basic", {"seasons": False}), training=TrainingConfigRef(path=relative))
     assert naming.given_training_config(config) == expected
+
+
+def test_every_scenario_registry_field_is_a_scenario_parameter_a_training_config_cannot_change():
+    from src.run_interface import scenarios
+    fields = {f.name for scenario in scenarios.SCENARIOS.values() for f in scenario.fields}
+    assert fields <= tc.SCENARIO_PARAMETERS, sorted(fields - tc.SCENARIO_PARAMETERS)

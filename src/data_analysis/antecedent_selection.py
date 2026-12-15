@@ -53,7 +53,8 @@ from src import antecedent as ant
 from src.step_log import FILE_PREFIX, FILE_SUFFIX
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCHEMAS = {"harvest": "src.harvest.antecedent_schema", "fruit_market": "src.fruit_market.antecedent_schema"}
+SCHEMAS = {"harvest": "src.harvest.antecedent_schema", "fruit_market": "src.fruit_market.antecedent_schema",
+           "commons_harvest": "src.commons_harvest.antecedent_schema"}
 MIN_GAIN = 0.01
 MAX_FEATURES = 6
 STABILITY_EPISODES = (50, 100, 200)
@@ -81,9 +82,10 @@ def log_environment(path):
     record = os.path.join(os.path.dirname(os.path.dirname(path)), "run.json")
     if not os.path.exists(record):
         return None
+    from src.melting_pot import environment_of
     with open(record) as file:
         scenario = json.load(file).get("configuration", {}).get("scenario")
-    return "fruit_market" if scenario == "fruit_market" else "harvest"
+    return environment_of(scenario)
 
 
 def environment_schema(environment, num_agents, observation_size):

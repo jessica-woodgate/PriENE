@@ -26,8 +26,9 @@ PRINCIPLES = ["baseline", "utilitarian", "maximin", "egalitarian"]
 AGGREGATIONS = ["average", "majoritarian", "optimist", "veto"]
 AGENT_TYPES = PRINCIPLES + AGGREGATIONS
 HARVEST_SCENARIO_TYPES = ["basic", "colours", "capabilities", "allotment", "commons"]
-#fruit_market is Melting Pot's Fruit Market (src/fruit_market), an optional extra: it needs Melting Pot installed (requirements-fruit-market.txt)
-SCENARIO_TYPES = HARVEST_SCENARIO_TYPES + ["fruit_market"]
+#fruit_market and commons_harvest are Melting Pot's Fruit Market and Commons Harvest (src/fruit_market, src/commons_harvest), an optional
+#extra: they need Melting Pot installed (requirements-meltingpot.txt)
+SCENARIO_TYPES = HARVEST_SCENARIO_TYPES + ["fruit_market", "commons_harvest"]
 FRUIT_MARKET_PLAYER_OPTIONS = ["2", "4", "8", "16"]
 #the substrate's own episode length and number of players
 FRUIT_MARKET_STEPS = 1000
@@ -386,11 +387,12 @@ final.add_argument("--only", nargs="+", default=None, help="Only these runs (ids
 final.add_argument("--phase", choices=["train", "test", "all"], default="all", help="Training, testing (once training is verified), or both")
 #the learning-parameter sweep (src/sweep/engine/cli.py, docs/learning_sweep.md); --list, --status, --allow-dirty and the job script options
 #(--time, --account, --partition, --setup) are shared with the experiments
-sweep = parser.add_argument_group("sweep", "python run.py sweep (--harvest | --fruit-market): the learning-parameter sweep")
+sweep = parser.add_argument_group("sweep", "python run.py sweep (--harvest | --fruit-market | --commons-harvest): the learning-parameter sweep")
 sweep.add_argument("--harvest", action="store_true", help="Sweep harvest's learning parameters")
 sweep.add_argument("--fruit-market", action="store_true", help="Sweep Fruit Market's learning parameters")
+sweep.add_argument("--commons-harvest", action="store_true", help="Sweep Commons Harvest's learning parameters")
 sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
-sweep.add_argument("--step", choices=["A1", "A2", "A3"], default=None, help="Run only this step (A3: Fruit Market's confirmation)")
+sweep.add_argument("--step", choices=["A1", "A2", "A3"], default=None, help="Run only this step (A3: Fruit Market's and Commons Harvest's confirmation)")
 sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
 sweep.add_argument("--dry-run", action="store_true", help="Only say what would run (train and test: the summary and the resolved YAML)")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
@@ -445,7 +447,7 @@ described.add_argument("--random-actions", choices=["uniform", "by_type"], defau
                        help="Test: how a random action is drawn: any allowed action, or an action type and then an action of it")
 described.add_argument("--observe-sanctions", choices=["y", "n"], default=None,
                        help="Test: record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)")
-described.add_argument("--agent-report", choices=["y", "n"], default=None, help="Fruit Market test: write the agent report (default y)")
+described.add_argument("--agent-report", choices=["y", "n"], default=None, help="Fruit Market or Commons Harvest test: write the agent report (default y)")
 #the norms analysis's pilot (docs/norms_analysis.md, Step 1)
 described.add_argument("--log-steps", choices=["y", "n"], default=None,
                        help="Test: write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)")
@@ -472,13 +474,15 @@ answers.add_argument("--norms", choices=["y", "n"], help="Write norms to file (t
 answers.add_argument("--norms-module", choices=NORMS_MODULE_TYPES)
 answers.add_argument("--render", choices=["y", "n"])
 answers.add_argument("--continue", dest="continue_run", choices=["y", "n"], help="Continue a stopped training run")
-answers.add_argument("--test-episodes", type=int, help=f"Episodes in a test run (default {MAX_EPISODES}; Fruit Market {FRUIT_MARKET_TEST_EPISODES})")
-answers.add_argument("--steps", type=int, help="Fruit Market: steps in each episode")
-answers.add_argument("--players", type=int, help="Fruit Market: players")
+answers.add_argument("--test-episodes", type=int, help=f"Episodes in a test run (default {MAX_EPISODES}; Fruit Market and Commons Harvest {FRUIT_MARKET_TEST_EPISODES})")
+answers.add_argument("--steps", type=int, help="Fruit Market, Commons Harvest: steps in each episode")
+answers.add_argument("--players", type=int, help="Fruit Market, Commons Harvest: players")
 answers.add_argument("--grappling", choices=["y", "n"], help="Fruit Market")
-answers.add_argument("--well-being", help="Fruit Market")
-answers.add_argument("--sanction-mode", help="Fruit Market")
-answers.add_argument("--observation", help="Fruit Market")
+answers.add_argument("--well-being", help="Fruit Market, Commons Harvest")
+answers.add_argument("--sanction-mode", help="Fruit Market, Commons Harvest")
+answers.add_argument("--observation", help="Fruit Market, Commons Harvest")
+answers.add_argument("--substrate", help="Commons Harvest: open, closed or partnership")
+answers.add_argument("--zapping", choices=["y", "n"], help="Commons Harvest")
 answers.add_argument("--graph-run", help="graphs: the run to make graphs for")
 for removed_option in REMOVED_OPTIONS:
     parser.add_argument(removed_option, action=RemovedOption, nargs="*", help=argparse.SUPPRESS)
@@ -544,16 +548,17 @@ def given_flags(argv):
         action.default = argparse.SUPPRESS
     return set(vars(quiet.parse_known_args(argv)[0]))
 
-def described_run(mode):
+def described_run(mode, answered=None):
     """
     A run described by one RunConfig (src/run_interface/resolve.py, interactive.py): resolved from the flags given, the --config file, the preset and the
-    defaults, asking for what is missing only on a terminal without --yes; every problem listed at once; the summary; then run
+    defaults, asking for what is missing only on a terminal without --yes; every problem listed at once; the summary; then run.
+    answered: fields already answered at a prompt (the scenario, from the prompt flow)
     """
     import sys
     from src.run_interface import interactive, resolve as rs
     #the flags actually given (a flag given with argparse's default value is still given, and wins over --config's file)
     given = given_flags(sys.argv[1:])
-    flags = {}
+    flags = dict(answered or {})
     for name in rs.every_field():
         dest = {"agent_types": "agent_type"}.get(name, name)
         value = getattr(args, dest, None)
@@ -611,6 +616,10 @@ if args.option == "test" or args.option == "train":
     if scenario == "fruit_market":
         #Fruit Market has its own options (see run_fruit_market); none of the harvest scenarios' are asked
         run_fruit_market(training, args.seed, args.log)
+        raise SystemExit(0)
+    if scenario == "commons_harvest":
+        #Commons Harvest has no prompts of its own here: the scenario registry's (src/run_interface/interactive.py) ask for its conditions
+        described_run(mode, {"scenario": scenario})
         raise SystemExit(0)
     season_effect ="the commons regrows 1.5 times as fast" if scenario == "commons" else "one more berry per agent in each group"
     season_bad = "half as fast" if scenario == "commons" else "one fewer"

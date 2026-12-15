@@ -103,7 +103,7 @@ def train_command(spec, adapter, run_id, agent_type, seed, sanction, sanction_on
 
 
 def rollout_command(spec, adapter, run_id, checkpoint, agent_type, seed, epsilon, random_actions="uniform"):
-    report = ["--agent-report", "n"] if spec.environment == "fruit_market" else []
+    report = ["--agent-report", "n"] if spec.environment in environments.MELTING_POT else []
     return ("{python}", "{repo}/run.py", "test", "--run-folder", "{calibration}/" + run_id, *_common(spec), "--agent-type", agent_type,
             "--seed", str(seed), "--test-seed", str(spec.test_seed), "--checkpoint", checkpoint, "--test-episodes", str(spec.episodes),
             "--norms", "n", "--test-epsilon", f"{float(epsilon):g}", "--random-actions", random_actions, "--observe-sanctions", "y", *report)

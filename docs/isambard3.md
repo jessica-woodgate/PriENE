@@ -51,9 +51,10 @@ Every command is run from the repository's folder on Isambard 3, with the enviro
    - TensorFlow 2.16.2 leaked memory on every eager op, so training runs grew about 1 MB an episode and ran out of memory after about
      4,000 episodes. `tests/test_tensorflow_memory.py` fails if the installed TensorFlow does.
 
-4. **For Fruit Market,** add Melting Pot, with `prenv` active (as step 3 leaves it; in a new shell, `conda activate prenv` first):
+4. **For the Melting Pot scenarios (Fruit Market, Commons Harvest),** add Melting Pot, with `prenv` active (as step 3 leaves it; in a
+   new shell, `conda activate prenv` first):
 
-       pip install --no-deps -r requirements-fruit-market.txt
+       pip install --no-deps -r requirements-meltingpot.txt
 
    - Always use `--no-deps`: Melting Pot also declares `pygame-ce` and an unpinned TensorFlow, which would change the environment.
    - `dmlab2d` 1.0.2's aarch64 wheels need glibc 2.35 or later. Isambard 3 has 2.38 (`ldd --version`, checked 7 Dec 2026). If a later

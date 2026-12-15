@@ -1,0 +1,107 @@
+{
+ "agent_type": "utilitarian",
+ "checkpoint": null,
+ "checkpoint_every": 1,
+ "condition": "fruit_market_3steps_2players_grappling-off",
+ "experiment": "fruit_market_adhoc",
+ "folder": "runs/fruit_market/fruit_market_adhoc/train/fruit_market_3steps_2players_grappling-off/seed_42/utilitarian",
+ "grappling": false,
+ "max_days": 3,
+ "max_episodes": 0,
+ "mode": "train",
+ "num_agents": 2,
+ "num_threads": null,
+ "observation": "global",
+ "run_config": {
+  "episodes": {
+   "days": 3,
+   "test_episodes": null
+  },
+  "folder": {
+   "experiment": "fruit_market_adhoc",
+   "output_root": "<tmp>/execute/runs/fruit_market",
+   "run_folder": null
+  },
+  "mode": "train",
+  "outputs": {
+   "norms": true,
+   "norms_module": "rule_based",
+   "render": false,
+   "wandb_project": null,
+   "write_data": true
+  },
+  "scenario": {
+   "fields": {
+    "grappling": false,
+    "observation": "global",
+    "sanction_mode": "attributed",
+    "well_being": "need"
+   },
+   "name": "fruit_market"
+  },
+  "seeds": {
+   "purpose": "adhoc",
+   "test": 1000,
+   "training": 42
+  },
+  "society": {
+   "agent_types": "utilitarian",
+   "layout": "split",
+   "mix": "homogeneous",
+   "num_agents": 2
+  },
+  "training": {
+   "hashes": {},
+   "learning": null,
+   "path": null,
+   "rewards": null,
+   "sanction": null
+  },
+  "training_options": {
+   "checkpoint_every": 1,
+   "continue_run": null,
+   "convergence_max_episodes": 10000,
+   "until_converged": false
+  }
+ },
+ "sanction": "attributed",
+ "scenario": "fruit_market",
+ "seed": 42,
+ "society": "utilitarian",
+ "society_mix": "homogeneous",
+ "test_seed": null,
+ "training_config": {
+  "batch_size": 64,
+  "epsilon_decay": 0.001,
+  "epsilon_min": 0.01,
+  "epsilon_start": 1.0,
+  "ethics_rewards": {
+   "eat": 0.8,
+   "insufficient_health": -0.1,
+   "no_benefactor": -0.1,
+   "no_berries": -0.1
+  },
+  "gamma": 0.95,
+  "hidden_units": 128,
+  "huber_delta": 1.0,
+  "learning_rate": 0.0001,
+  "max_experiences": 100000,
+  "max_training_episodes": null,
+  "min_experiences": 100,
+  "rewards": {
+   "death": -1,
+   "eat": 1,
+   "forage": 0.5,
+   "insufficient_health": -0.2,
+   "neutral_reward": 0,
+   "no_benefactor": -0.2,
+   "no_berries": -0.2,
+   "survive": 1,
+   "throw": 0.5
+  },
+  "sanction": 3.5,
+  "target_update_interval": 50
+ },
+ "well_being": "need",
+ "write_data": true
+}

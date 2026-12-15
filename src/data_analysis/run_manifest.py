@@ -25,7 +25,8 @@ COLUMNS = ["file", "file_type", "agent_id", "mode", "scenario", "condition", "so
            "learning", "last_episode", "run_folder"]
 #what each file is, by its name
 FILE_TYPES = [("model_episode_reports_", "model_episode_report"), ("fm_model_episode_reports_", "model_episode_report"),
-              ("agent_reports_", "agent_report"), ("fm_agent_reports_", "agent_report"), ("agent_norms_", "agent_norms"),
+              ("ch_model_episode_reports_", "model_episode_report"), ("agent_reports_", "agent_report"),
+              ("fm_agent_reports_", "agent_report"), ("ch_agent_reports_", "agent_report"), ("agent_norms_", "agent_norms"),
               ("q_model_variables.keras", "q_network"), ("target_model_variables.keras", "target_network"),
               ("optimiser.npz", "optimiser_state"), ("replay_buffer.npz", "replay_buffer"), ("training_state.json", "training_state"),
               ("progress.json", "checkpoint_progress"), ("settings.json", "checkpoint_settings"), ("agent_types.json", "agent_types"),
@@ -52,11 +53,12 @@ def read_json(path):
 
 
 def reward_config_name(record):
-    """The training config file a run was given (--training-config), or the scenario's own (harvest, or fruit_market) if none"""
+    """The training config file a run was given (--training-config), or the scenario's own (harvest, or a Melting Pot scenario's) if none"""
+    from src.melting_pot import environment_of
     command = record.get("command", [])
     if "--training-config" in command:
         return os.path.splitext(os.path.basename(command[command.index("--training-config") + 1]))[0]
-    return "fruit_market" if record["configuration"].get("scenario") == "fruit_market" else "harvest"
+    return environment_of(record["configuration"].get("scenario"))
 
 
 def training_record(record, records_by_folder):

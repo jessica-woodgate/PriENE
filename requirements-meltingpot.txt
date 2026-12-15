@@ -1,6 +1,7 @@
-# What Fruit Market needs on top of environment.yml: Melting Pot and the packages its substrate code imports, every one pinned. Install
-# into the activated prenv with
-#   pip install --no-deps -r requirements-fruit-market.txt
+# What the Melting Pot scenarios (fruit_market, commons_harvest) need on top of environment.yml: Melting Pot and the packages its
+# substrate code imports, every one pinned. Both scenarios need exactly these (until 14 Dec 2026 this file was
+# requirements-fruit-market.txt). Install into the activated prenv with
+#   pip install --no-deps -r requirements-meltingpot.txt
 # --no-deps: Melting Pot also declares opencv-python, pygame-ce (which would overwrite pygame) and an unpinned tensorflow, none of which
 # its substrate needs; everything else these packages need (absl-py, numpy, scipy, pyyaml, ml-dtypes, opt-einsum, wrapt,
 # typing-extensions, ...) comes with environment.yml. A separate file, not part of environment.yml, because conda can't install one

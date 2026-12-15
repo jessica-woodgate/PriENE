@@ -28,6 +28,9 @@ class StandInBackend:
         self.players = [PlayerState(i, role, positions[i], 0, tuple(inventories[i]), 0.0, 1.0, 1.0, (0, 0)) for i, role in enumerate(self.roles)]
         return FruitMarketState(list(self.players), self.trees.copy(), [], [0.0] * n)
 
+    def close(self):
+        pass
+
     def step(self, actions):
         self.actions.append(list(actions))
         rewards = [0.0] * len(self.players)

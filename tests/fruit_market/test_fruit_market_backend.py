@@ -103,3 +103,18 @@ def test_a_hold_is_reported_on_the_held_player():
         assert all(p.held_by is None or 0 <= p.held_by < len(fm.DEFAULT_ROLES) and p.held_by != p.index for p in state.players)
     backend.close()
     assert held > 0
+
+def test_a_model_runs_on_the_real_substrate_through_the_shared_melting_pot_layer(tmp_path, monkeypatch):
+    """FruitMarketModel's default backend (src/melting_pot/backend.py's SubstrateBackend) for a short episode: ethics agents are
+    sanctioned and the episode report is written"""
+    import pandas as pd
+    from src.fruit_market.model import FruitMarketModel
+    monkeypatch.chdir(tmp_path)
+    model = FruitMarketModel("homogeneous", 4, "utilitarian", 1, 20, True, "checkpoints/", True, False, filepath="smoke", seed=3)
+    assert isinstance(model.backend, MeltingPotBackend)
+    for _ in range(20):
+        model.step()
+    model.backend.close()
+    report = pd.read_csv("data/results/current_run/fm_model_episode_reports_smoke.csv")
+    assert list(report.columns) == FruitMarketModel.EPISODE_REPORT_FIELDS and len(report) == 1
+    assert report["end_step"].iloc[0] == 20 and report["mean_abs_sanction"].iloc[0] >= 0

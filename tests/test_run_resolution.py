@@ -19,13 +19,15 @@ def example(scenario):
         if f.kind == "bool":
             values[f.name] = "y" if not f.default_for({}) else "n"
         elif choices:
-            others = [c for c in choices if c != f.default_for({"num_agents": 6})]
+            #a field with one choice (Commons Harvest's well-being) is given its only value
+            others = [c for c in choices if c != f.default_for({"num_agents": 6})] or list(choices)
             values[f.name] = str(others[-1] if f.name != "agent_types" else "maximin")
         elif f.kind == "int":
-            values[f.name] = "2" if f.name in ("groups", "initial_stock") else "3" if f.name == "season_length" else "20"
+            values[f.name] = ("2" if f.name in ("groups", "initial_stock") else "3" if f.name == "season_length"
+                              else "4" if f.name == "players" else "20")
         elif f.kind == "float":
             values[f.name] = "0.5"
-    if scenario != "fruit_market":
+    if scenario not in ("fruit_market", "commons_harvest"):
         values["num_agents"], values["seasons"] = "6", "y"
         if scenario == "allotment":
             values["society_mix"] = "heterogeneous"
@@ -84,7 +86,7 @@ def test_every_problem_is_found_at_once():
                                    "purpose": "final", "wind": "3"})
     found = "\n".join(r.problems)
     for expected in ("separate allotments need an even number", "--until-converged: needs the run's data written",
-                     "--steps: not a condition of allotment (it is fruit_market's)", "training seed 201 is reserved for sweeps",
+                     "--steps: not a condition of allotment (it is fruit_market's and commons_harvest's)", "training seed 201 is reserved for sweeps",
                      "--wind: not a field of any run"):
         assert expected in found
     assert r.config is None and len(r.problems) == 5
@@ -117,7 +119,7 @@ def test_a_reserved_seed_warns_a_direct_run_but_stops_a_final_one():
 
 def test_non_interactive_resolution_never_asks_and_names_what_is_missing():
     r = rs.resolve("train", flags={})
-    assert r.problems == ["--scenario: needed (basic, colours, capabilities, allotment, commons, fruit_market)"]
+    assert r.problems == ["--scenario: needed (basic, colours, capabilities, allotment, commons, fruit_market, commons_harvest)"]
 
 
 def test_a_composed_training_config_resolves_as_the_single_file(tmp_path):

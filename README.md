@@ -22,10 +22,11 @@ conda env create -f environment.yml
 conda activate prenv
 ```
 
-That is everything harvest needs. Fruit Market also needs Melting Pot, installed into the activated environment:
+That is everything harvest needs. The Melting Pot scenarios (Fruit Market and Commons Harvest) also need Melting Pot, installed into the
+activated environment:
 
 ```bash
-pip install --no-deps -r requirements-fruit-market.txt
+pip install --no-deps -r requirements-meltingpot.txt
 ```
 
 `--no-deps` matters: Melting Pot also declares `pygame-ce` (which would overwrite `pygame`) and an unpinned TensorFlow, which its
@@ -116,6 +117,21 @@ python run.py test --scenario fruit_market --checkpoint runs/fruit_market/fruit_
 
 Its settings are flags too: `--steps`, `--players`, `--grappling`, `--well-being`, `--sanction-mode` and `--observation`. A test runs
 100 episodes and takes the rest of its settings from the checkpoint. See `docs/fruit_market_design.md`.
+
+### Commons Harvest
+
+Commons Harvest (Melting Pot's apple commons, unchanged: 64 apples in 6 patches, regrowth only near live apples, and a zapper) trains and
+tests as Fruit Market does:
+
+```bash
+python run.py train --scenario commons_harvest --yes --dry-run   # see the settings: the open map, 7 players, 1,000 steps, ...
+python run.py train --scenario commons_harvest --yes --seed 1
+python run.py test --scenario commons_harvest --checkpoint runs/commons_harvest/commons_harvest_adhoc/train/commons_harvest/seed_1/all --seed 1 --yes
+```
+
+Its settings are flags: `--substrate` (open, closed, partnership), `--steps`, `--players`, `--zapping`, `--well-being` (wealth),
+`--sanction-mode` and `--observation`. It is not harvest's own `commons` scenario: `docs/commons_harvest_design.md` §11 compares the two,
+and §13 says how to add another Melting Pot scenario. Both Melting Pot scenarios share `src/melting_pot/`.
 
 ### Where outputs go
 

@@ -1,0 +1,20 @@
+fruit_market: Melting Pot's Fruit Market: apple and banana farmers who harvest, trade and eat (needs requirements-meltingpot.txt)
+  field          type  default      allowed                                                                                  modes        help
+  steps          int   1000         1 to 1000                                                                                train        steps in each episode (the substrate's own is 1000; a test's are its checkpoint's)
+  players        int   16           2, 4, 8, 16                                                                              train        players, half apple farmers and half banana farmers
+  grappling      y/n   y            y, n                                                                                     train        hold, shove and pull, as in the substrate
+  well_being     str   need         need, preference                                                                         train        the well-being the ethics principles use: need (steps until hungry) or preference
+  sanction_mode  str   attributed   attributed, joint                                                                        train        what the sanction reflects: attributed (the agent's own action) or joint
+  observation    str   global       global, view                                                                             train        the spatial features observed: global, or only what is in view
+  society_mix    str   homogeneous  homogeneous, heterogeneous                                                               train, test  homogeneous: every agent is of one type; heterogeneous: half of one type, half baseline
+  agent_types    str   all          baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto, all  train, test  the agent type, or all of them one after another (a mixed society's other half is baseline)
+fruit_market: Melting Pot's Fruit Market: apple and banana farmers who harvest, trade and eat (needs requirements-meltingpot.txt)
+  field          type  default      allowed                                                                                  modes        help
+  steps          int   1000         1 to 1000                                                                                train        steps in each episode (the substrate's own is 1000; a test's are its checkpoint's)
+  players        int   16           2, 4, 8, 16                                                                              train        players, half apple farmers and half banana farmers
+  grappling      y/n   y            y, n                                                                                     train        hold, shove and pull, as in the substrate
+  well_being     str   need         need, preference                                                                         train        the well-being the ethics principles use: need (steps until hungry) or preference
+  sanction_mode  str   attributed   attributed, joint                                                                        train        what the sanction reflects: attributed (the agent's own action) or joint
+  observation    str   global       global, view                                                                             train        the spatial features observed: global, or only what is in view
+  society_mix    str   homogeneous  homogeneous, heterogeneous                                                               train, test  homogeneous: every agent is of one type; heterogeneous: half of one type, half baseline
+  agent_types    str   all          baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto, all  train, test  the agent type, or all of them one after another (a mixed society's other half is baseline)

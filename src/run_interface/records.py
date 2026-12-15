@@ -4,6 +4,7 @@ A RunConfig from an existing run's record (its run.json, src/run_record.py), as 
 """
 from .config import (CheckpointRef, EpisodeConfig, FolderConfig, OutputConfig, RunConfig, ScenarioConfig, SeedConfig, SocietyConfig,
                      TrainingConfigRef, TrainingOptions)
+from . import naming
 
 
 def _flag(command, name):
@@ -15,9 +16,9 @@ def from_record(record):
     c = record["configuration"]
     command = record.get("command") or []
     scenario = c["scenario"]
-    if scenario == "fruit_market":
-        fields = {"steps": c["max_days"], "players": c["num_agents"], "grappling": c["grappling"], "well_being": c["well_being"],
-                  "sanction_mode": c["sanction"], "observation": c["observation"]}
+    melting_pot = naming._melting_pot(scenario)
+    if melting_pot:
+        fields = melting_pot.fields_from_settings(c)
         days = c["max_days"]
     else:
         fields = {"seasons": bool(c.get("seasons"))}

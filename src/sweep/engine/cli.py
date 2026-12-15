@@ -24,7 +24,7 @@ from . import SweepError, pipeline
 from . import spec as sweep_spec
 from ..environments import ENVIRONMENTS
 
-FLAGS = {"harvest": "harvest", "fruit_market": "fruit_market"}
+FLAGS = {"harvest": "harvest", "fruit_market": "fruit_market", "commons_harvest": "commons_harvest"}
 
 
 def environment_name(args):

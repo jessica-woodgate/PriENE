@@ -1,0 +1,18 @@
+# Training parameters for the commons_harvest scenario: Fruit Market's (the harvest scenarios' learning values), with a provisional
+# ethics sanction of one apple's reward (docs/commons_harvest_design.md §3), until the sanction calibration
+# (configs/calibration/commons_harvest.yaml) gives one. run.py uses this file unless --training-config gives another; the parameter sweep
+# (configs/sweeps/commons_harvest_learning.yaml) writes its own per run. See src/training_config.py for what each parameter does.
+learning_rate: 0.0001
+gamma: 0.95
+batch_size: 64
+hidden_units: 128
+huber_delta: 1.0
+min_experiences: 100
+max_experiences: 100000
+target_update_interval: 50
+epsilon_start: 1.0
+epsilon_min: 0.01
+epsilon_decay: 0.001
+# null: train until epsilon reaches epsilon_min (about 4600 episodes)
+max_training_episodes: null
+sanction: 1.0

@@ -1,0 +1,129 @@
+{
+ "config": {
+  "checkpoint": {
+   "value": "<tmp>/checkpoint_root"
+  },
+  "episodes": {
+   "days": 120,
+   "test_episodes": 100
+  },
+  "folder": {
+   "experiment": "default",
+   "output_root": null,
+   "run_folder": null
+  },
+  "mode": "test",
+  "outputs": {
+   "norms": true,
+   "norms_module": "rule_based",
+   "render": false,
+   "wandb_project": null,
+   "write_data": true
+  },
+  "scenario": {
+   "fields": {
+    "grappling": false,
+    "observation": "view",
+    "sanction_mode": "joint",
+    "well_being": "preference"
+   },
+   "name": "fruit_market"
+  },
+  "seeds": {
+   "purpose": "adhoc",
+   "test": 1000,
+   "training": 9
+  },
+  "society": {
+   "agent_types": "all",
+   "layout": "split",
+   "mix": "homogeneous",
+   "num_agents": 4
+  },
+  "training": {
+   "hashes": {},
+   "learning": null,
+   "path": null,
+   "rewards": null,
+   "sanction": null
+  },
+  "training_options": {
+   "checkpoint_every": 1,
+   "continue_run": null,
+   "convergence_max_episodes": 10000,
+   "until_converged": false
+  }
+ },
+ "problems": [],
+ "sources": {
+  "agent_report": "default",
+  "agent_types": "default",
+  "checkpoint": "flag",
+  "experiment": "default",
+  "grappling": "checkpoint",
+  "learning": "default",
+  "log": "default",
+  "log_steps": "default",
+  "norms": "default",
+  "norms_config": "default",
+  "norms_module": "default",
+  "num_threads": "default",
+  "observation": "checkpoint",
+  "observe_sanctions": "default",
+  "output_root": "default",
+  "players": "checkpoint",
+  "purpose": "default",
+  "random_actions": "default",
+  "render": "default",
+  "rewards": "default",
+  "run_folder": "default",
+  "sanction": "default",
+  "sanction_mode": "checkpoint",
+  "scenario": "flag",
+  "seed": "flag",
+  "society_mix": "default",
+  "steps": "checkpoint",
+  "test_episodes": "default",
+  "test_epsilon": "default",
+  "test_seed": "default",
+  "training_config": "default",
+  "well_being": "checkpoint",
+  "write_data": "default"
+ },
+ "values": {
+  "_checkpoint_path": "<tmp>/checkpoint_root/4_agents/",
+  "agent_report": true,
+  "agent_types": "all",
+  "checkpoint": "<tmp>/checkpoint_root",
+  "experiment": "default",
+  "grappling": false,
+  "learning": null,
+  "log": null,
+  "log_steps": false,
+  "norms": true,
+  "norms_config": null,
+  "norms_module": "rule_based",
+  "num_threads": null,
+  "observation": "view",
+  "observe_sanctions": false,
+  "output_root": null,
+  "players": 4,
+  "purpose": "adhoc",
+  "random_actions": "uniform",
+  "render": false,
+  "rewards": null,
+  "run_folder": null,
+  "sanction": null,
+  "sanction_mode": "joint",
+  "scenario": "fruit_market",
+  "seed": 9,
+  "society_mix": "homogeneous",
+  "steps": 120,
+  "test_episodes": 100,
+  "test_epsilon": 0.0,
+  "test_seed": 1000,
+  "training_config": null,
+  "well_being": "preference",
+  "write_data": true
+ }
+}

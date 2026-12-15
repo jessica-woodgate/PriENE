@@ -17,17 +17,15 @@ episodes are alike across configurations, not identical.
 Degenerate: one action over 80% of actions (the approved Fruit Market threshold); grappling (hold, shove, pull) over 50%.
 Early stopping: the last 20 episodes' substrate reward below the random policy's, or a NaN loss.
 """
-import json
 import os
 import pandas as pd
-from src.run_record import find_report
-from src.sweep.environments.base import Environment
+from src.sweep.environments.melting_pot import MeltingPotEnvironment
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "fruit_market.json")
 ENVIRONMENT_CHECK = os.path.join("runs", "fruit_market", "fruit_market_environment_check", "environment_check.csv")
 
 
-class FruitMarket(Environment):
+class FruitMarket(MeltingPotEnvironment):
     name = "fruit_market"
     flag = "--fruit-market"
     training_settings = {"scenario": "fruit_market", "steps": 1000, "players": 16, "grappling": True, "well_being": "need",
@@ -56,61 +54,25 @@ class FruitMarket(Environment):
     thresholds = {"max_action_share": 0.8}
     degenerate_limits = {"max_grapple_share": 0.5}
     early_stopping = {"after_floor": 500, "window": 20}
-
-    def measure_random_policy(self):
-        """The random policy's substrate reward per agent per episode, from the environment check's random policy (docs/learning_sweep.md §C.2)"""
-        import datetime
-        from ... import training_config as tc
-        check = pd.read_csv(os.path.join(tc.REPO, ENVIRONMENT_CHECK))
-        random = check[check["policy"] == "random"]
-        record = {"random_policy_mean_reward": float(random["mean_env_reward"].mean()), "episodes": int(len(random)),
-                  "source": ENVIRONMENT_CHECK, "measured": datetime.datetime.now().isoformat(timespec="seconds"),
-                  "how": "the environment check's scripted random policy (src/fruit_market/scripted.py), 16 players, 1,000 steps: mean over "
-                         "its episodes of mean_env_reward (src/sweep/environments/fruit_market.py measure_random_policy)"}
-        os.makedirs(os.path.dirname(self.data_file), exist_ok=True)
-        with open(self.data_file, "w") as file:
-            json.dump(record, file, indent=2)
-        return record
-
-    def failure_of(self, report, check):
-        """The last window episodes' substrate reward below the random policy's"""
-        window = self.early_stopping["window"]
-        random_reward = self.random_policy_reward()
-        reward = report.tail(window)["mean_env_reward"].mean()
-        if random_reward is not None and reward < random_reward:
-            return (f"mean substrate reward {reward:.2f} over the {window} episodes up to {check} is below the random policy's "
-                    f"{random_reward:.2f}")
-        return None
+    #the random policy's reward (docs/learning_sweep.md §C.2), and the degenerate group
+    environment_check = ENVIRONMENT_CHECK
+    random_policy_how = ("the environment check's scripted random policy (src/fruit_market/scripted.py), 16 players, 1,000 steps: mean over "
+                         "its episodes of mean_env_reward (src/sweep/environments/fruit_market.py measure_random_policy)")
+    group_share = ("grapple_share", "grapples")
 
     def episode_table(self, validate_folder):
-        path = find_report(validate_folder, "fm_model_episode_reports_")
-        if path is None:
+        report = self.episode_report(validate_folder)
+        if report is None:
             return None
-        report = pd.read_csv(path)
         players = self._players(validate_folder)
         return pd.DataFrame({"episode": report["episode"], "env_reward": report["mean_env_reward"],
                              "not_hungry": 1 - report["steps_hungry"] / (players * report["end_step"]),
                              "fruit_eaten": report["total_fruit_eaten"], "trades": report["total_trades"],
                              "grapple_share": report["grapple_share"], "stamina": report["mean_stamina"]})
 
-    def _players(self, validate_folder):
-        from ...run_record import read_run_record
-        record = read_run_record(validate_folder) or {}
-        return int((record.get("configuration") or {}).get("num_agents") or self.training_settings["players"])
-
     def measures(self, validate_folder):
-        agents_path = find_report(validate_folder, "fm_agent_reports_")
-        episodes_path = find_report(validate_folder, "fm_model_episode_reports_")
-        measures = {}
-        if agents_path is not None:
-            actions = pd.read_csv(agents_path, usecols=["action"])["action"]
-            measures["max_action_share"] = float(actions.value_counts(normalize=True).max()) if len(actions) else 0.0
-        if episodes_path is not None:
-            report = pd.read_csv(episodes_path)
+        measures = self.action_measures(validate_folder)
+        report = self.episode_report(validate_folder)
+        if report is not None:
             measures.update({"grapple_share": float(report["grapple_share"].mean()), "trades": float(report["total_trades"].sum())})
         return measures
-
-    def degenerate(self, measures):
-        if measures.get("grapple_share", 0) > self.degenerate_limits["max_grapple_share"]:
-            return ["grapples"]
-        return []

@@ -15,7 +15,7 @@ from src.agent.modules.ethics_module import EthicsModule
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SETUPS = tuple(EthicsModule.PRINCIPLES + EthicsModule.AGGREGATIONS)
-ENVIRONMENTS = ("harvest", "fruit_market")
+ENVIRONMENTS = ("harvest", "fruit_market", "commons_harvest")
 RANDOM_ACTIONS = ("by_type", "uniform")
 
 

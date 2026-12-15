@@ -1,0 +1,57 @@
+{
+ "checkpoint": {
+  "value": "/x/y/"
+ },
+ "episodes": {
+  "days": 300,
+  "test_episodes": 50
+ },
+ "folder": {
+  "experiment": "default",
+  "output_root": null,
+  "run_folder": null
+ },
+ "mode": "test",
+ "outputs": {
+  "norms": true,
+  "norms_module": "rule_based",
+  "render": false,
+  "wandb_project": null,
+  "write_data": true
+ },
+ "scenario": {
+  "fields": {
+   "grappling": false,
+   "observation": "view",
+   "players": 4,
+   "sanction_mode": "joint",
+   "steps": 300,
+   "well_being": "need"
+  },
+  "name": "fruit_market"
+ },
+ "seeds": {
+  "purpose": "adhoc",
+  "test": 4000,
+  "training": 3
+ },
+ "society": {
+  "agent_types": "all",
+  "layout": "split",
+  "mix": "homogeneous",
+  "num_agents": 4
+ },
+ "training": {
+  "hashes": {},
+  "learning": null,
+  "path": "configs/training/fruit_market.yaml",
+  "rewards": null,
+  "sanction": null
+ },
+ "training_options": {
+  "checkpoint_every": 1,
+  "continue_run": null,
+  "convergence_max_episodes": 10000,
+  "until_converged": false
+ }
+}

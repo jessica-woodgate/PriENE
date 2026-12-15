@@ -62,7 +62,7 @@ from src.run_interface.scenarios.fields import Field
 
 
 def test_every_scenario_is_registered_with_run_pys_values():
-    assert list(scenarios.SCENARIOS) == ["basic", "colours", "capabilities", "allotment", "commons", "fruit_market"]
+    assert list(scenarios.SCENARIOS) == ["basic", "colours", "capabilities", "allotment", "commons", "fruit_market", "commons_harvest"]
     basic = scenarios.get("basic").defaults("train")
     #run.py's defaults (PAPER_DEFAULTS): no seasons, 200 days, homogeneous, every agent type, 4 agents
     assert basic == {"seasons": False, "days": 200, "society_mix": "homogeneous", "agent_types": "all", "num_agents": 4}
@@ -101,7 +101,7 @@ def test_derived_values_are_run_pys():
     ("commons", {"num_agents": 4, "carrying_capacity": 61}, "train", ["--carrying-capacity 61 must be at most 60"]),
     ("commons", {"num_agents": 4, "carrying_capacity": 10, "initial_stock": 11}, "train", ["--initial-stock 11 must be at most 10"]),
     ("commons", {"growth_rate": 0.0}, "train", ["--growth-rate 0.0 must be more than 0"]),
-    ("basic", {"steps": 100}, "train", ["--steps: not a condition of basic (it is fruit_market's)"]),
+    ("basic", {"steps": 100}, "train", ["--steps: not a condition of basic (it is fruit_market's and commons_harvest's)"]),
     ("basic", {"days": 100}, "test", ["--days: not a condition of basic test runs (only train)"]),
     ("basic", {"society_mix": "heterogeneous", "agent_types": "baseline"}, "train", ["baseline isn't run alone"]),
     ("basic", {"seasons": True, "season_length": 300, "days": 200}, "train", ["longer than an episode"]),

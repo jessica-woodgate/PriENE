@@ -1,6 +1,7 @@
 """
 The scenario registry: every scenario, by name. A new scenario is a new Scenario subclass (base.py), in its
-environment's package (src/harvest/run_scenarios.py, src/fruit_market/run_scenario.py), registered in _scenarios; a new condition is one
+environment's package (src/harvest/run_scenarios.py, src/fruit_market/run_scenario.py, src/commons_harvest/run_scenario.py; a Melting Pot
+scenario subclasses src/melting_pot/scenario.py's MeltingPotScenario), registered in _scenarios; a new condition is one
 Field in its scenario's fields. The scenarios are loaded when first asked for, as their modules import this package's base.
 """
 import functools
@@ -10,9 +11,11 @@ HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
 
 @functools.cache
 def _scenarios():
+    from src.commons_harvest.run_scenario import CommonsHarvest
     from src.fruit_market.run_scenario import FruitMarket
     from src.harvest.run_scenarios import Allotment, Basic, Capabilities, Colours, Commons
-    return {scenario.name: scenario for scenario in [Basic(), Colours(), Capabilities(), Allotment(), Commons(), FruitMarket()]}
+    return {scenario.name: scenario for scenario in [Basic(), Colours(), Capabilities(), Allotment(), Commons(), FruitMarket(),
+                                                     CommonsHarvest()]}
 
 
 def __getattr__(name):
@@ -35,8 +38,8 @@ def problems(name, values, mode):
     found = []
     for given in values:
         if given not in own:
-            owners = [other.name for other in _scenarios().values() if given in {f.name for f in other.fields}]
-            found.append(f"--{given.replace('_', '-')}: not a condition of {name}" + (f" (it is {', '.join(owners)}'s)" if owners else "")
+            owners = [f"{other.name}'s" for other in _scenarios().values() if given in {f.name for f in other.fields}]
+            found.append(f"--{given.replace('_', '-')}: not a condition of {name}" + (f" (it is {' and '.join(owners)})" if owners else "")
                          + f"; see python run.py describe {name}")
     return found + scenario.problems({k: v for k, v in values.items() if k in own}, mode)
 

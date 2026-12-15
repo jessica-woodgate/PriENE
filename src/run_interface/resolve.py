@@ -24,7 +24,6 @@ from .scenarios.fields import Field
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCES = ("flag", "file", "answer", "preset", "checkpoint", "default")
 TEST_EPISODES = 1000
-FRUIT_MARKET_TEST_EPISODES = 100
 #run.py's PAPER_DEFAULTS: the paper's settings, as pressing enter at each prompt gives them
 PRESETS = {"paper": {"train": {"scenario": "basic", "seasons": False, "days": 200, "society_mix": "homogeneous", "agent_types": "all",
                                "num_agents": 4, "groups": 2, "layout": "split", "write_data": True},
@@ -33,8 +32,17 @@ PRESETS = {"paper": {"train": {"scenario": "basic", "seasons": False, "days": 20
                               "norms_module": "rule_based", "render": False}}}
 
 
+def _melting_pot(values):
+    """The Melting Pot scenario values are for (src/melting_pot/scenario.py), or None"""
+    from src.melting_pot.scenario import is_melting_pot
+    name = values.get("scenario")
+    scenario = scenarios.SCENARIOS.get(name) if name else None
+    return scenario if is_melting_pot(scenario) else None
+
+
 def _test_episodes(values):
-    return FRUIT_MARKET_TEST_EPISODES if values.get("scenario") == "fruit_market" else TEST_EPISODES
+    melting_pot = _melting_pot(values)
+    return melting_pot.TEST_EPISODES if melting_pot else TEST_EPISODES
 
 
 #the run's own fields (every scenario's), in the order they are asked: the scenario's fields follow scenario
@@ -83,8 +91,8 @@ RUN_FIELDS = [
           help="how a random action is drawn: any allowed action, or an action type and then an action of it"),
     Field("observe_sanctions", "bool", False, modes=("test",), part="test_options",
           help="record the unit sanction every ethics setup would give at every agent-step (reports/sanction_observations_*.npz)"),
-    Field("agent_report", "bool", True, modes=("test",), part="test_options", applies=lambda v: v.get("scenario") == "fruit_market",
-          help="Fruit Market: write the agent report (fm_agent_reports_*.csv)"),
+    Field("agent_report", "bool", True, modes=("test",), part="test_options", applies=lambda v: _melting_pot(v) is not None,
+          help="Melting Pot scenarios: write the agent report (fm_agent_reports_*.csv, ch_agent_reports_*.csv)"),
     #the norms analysis's pilot (docs/norms_analysis.md, Step 1)
     Field("log_steps", "bool", False, modes=("test",), part="test_options",
           help="write every living agent's observation, well-being and action label at every step (reports/step_log_*.csv.gz)"),
@@ -223,8 +231,8 @@ def resolve(mode, flags=None, file_values=None, preset=None, ask=None):
         for name in sorted((given & known) - own - RUN_FIELD_NAMES):
             if name not in flags and file_values.get(name) == every_field()[name].default_for(values):
                 continue
-            owners = [s.name for s in scenarios.SCENARIOS.values() if name in {f.name for f in s.fields}]
-            r.problems.append(f"--{name.replace('_', '-')}: not a condition of {scenario.name}" + (f" (it is {', '.join(owners)}'s)" if owners else ""))
+            owners = [f"{s.name}'s" for s in scenarios.SCENARIOS.values() if name in {f.name for f in s.fields}]
+            r.problems.append(f"--{name.replace('_', '-')}: not a condition of {scenario.name}" + (f" (it is {' and '.join(owners)})" if owners else ""))
         for name in sorted(given & (own | RUN_FIELD_NAMES)):
             f = every_field()[name] if name in RUN_FIELD_NAMES else scenario.field(name)
             if r.sources.get(name) == "checkpoint":
@@ -305,8 +313,10 @@ def _checkpoint_agents(r, scenario, flags, file_values, root):
 
 
 def _from_checkpoint(r, scenario, flags, file_values, values, preset_checkpoint=None):
-    """A test run's settings from its checkpoint (days, number of agents, Fruit Market's settings, its training config), unless given"""
+    """A test run's settings from its checkpoint (days, number of agents, a Melting Pot scenario's settings, its training config), unless
+    given"""
     from src.checkpoints import checkpoint_in_run_folder, checkpoint_max_days, recorded_settings, resolve_checkpoint
+    from src.melting_pot.scenario import is_melting_pot
     value = flags.get("checkpoint", file_values.get("checkpoint", preset_checkpoint))
     if value is None:
         return
@@ -326,13 +336,13 @@ def _from_checkpoint(r, scenario, flags, file_values, values, preset_checkpoint=
     settings = recorded_settings(os.path.join(root, f"{agents}_agents", "")) if agents else {}
     values["_checkpoint_path"] = os.path.join(root, f"{agents}_agents", "")
     values["_checkpoint_settings"] = settings
-    if scenario.name == "fruit_market" and settings:
-        for name, key in (("steps", "max_days"), ("players", "num_agents"), ("grappling", "grappling"), ("well_being", "well_being"),
-                          ("sanction_mode", "sanction"), ("observation", "observation")):
-            values[name], r.sources[name] = settings[key], "checkpoint"
+    melting_pot = scenario if is_melting_pot(scenario) else None
+    if melting_pot and settings:
+        for name, value in melting_pot.fields_from_settings(settings).items():
+            values[name], r.sources[name] = value, "checkpoint"
     elif "max_days" in settings:
         values["days"], r.sources["days"] = settings["max_days"], "checkpoint"
-    elif scenario.name != "fruit_market":
+    elif not melting_pot:
         #a checkpoint without recorded settings (the paper's archived 200_days, 50_days): its days are in its name
         days = checkpoint_max_days(value, root)
         if days is not None:

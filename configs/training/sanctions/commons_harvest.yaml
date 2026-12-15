@@ -1,0 +1,4 @@
+# Commons Harvest's ethics sanction: configs/training/commons_harvest.yaml's (1.0, one apple's reward; provisional until the sanction
+# calibration). Baseline agents don't receive it. Commons Harvest's rewards are the substrate's own, so it has no rewards part. A sanction
+# part (src/training_config.py: compose).
+sanction: 1.0

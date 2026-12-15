@@ -16,11 +16,12 @@ CONFIG_DIR = os.path.join(REPO, "configs", "training")
 HARVEST_SCENARIOS = ["basic", "colours", "capabilities", "allotment", "commons"]
 
 #parameters of a scenario itself, which a training config must never change (they are chosen at run.py's prompts, or fixed by the
-#substrate): asking for one is an error that says so
+#substrate): asking for one is an error that says so. Every scenario registry field is one (tests/test_training_config.py checks)
 SCENARIO_PARAMETERS = {"scenario", "num_agents", "num_players", "players", "max_days", "steps", "episode_length", "grappling", "well_being",
                        "sanction_mode", "observation", "observation_mode", "roles", "map", "hunger", "hunger_delay", "stamina",
                        "regrowth", "regrowth_time", "trade_radius", "taste", "seasons", "season_length", "num_allocations",
-                       "allotment_regrowth_delays", "carrying_capacity", "growth_rate", "initial_stock", "society_mix", "seed"}
+                       "allotment_regrowth_delays", "carrying_capacity", "growth_rate", "initial_stock", "society_mix", "seed",
+                       "agent_types", "days", "groups", "layout", "substrate", "zapping"}
 
 class TrainingConfigError(ValueError):
     pass

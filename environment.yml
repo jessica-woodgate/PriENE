@@ -2,7 +2,8 @@
 #   conda env create -f environment.yml
 # conda-forge has every conda package below for linux-64, linux-aarch64, osx-64 and osx-arm64 (checked for linux-aarch64, Python 3.11, on
 # 7 Dec 2026); pip installs the packages that are pip-only in practice (mesa, tensorflow, keras, ...).
-# Fruit Market also needs Melting Pot, installed afterwards from requirements-fruit-market.txt (that file says how, and why separately).
+# The Melting Pot scenarios (Fruit Market, Commons Harvest) also need Melting Pot, installed afterwards from requirements-meltingpot.txt
+# (that file says how, and why separately).
 name: prenv
 channels:
   - conda-forge

@@ -26,7 +26,12 @@ MAX_EPISODES = 10000
 #and one takes about a minute on Isambard 3. It needs 2 x 100 + 4 x 20 = 280 episodes at the floor before it can converge
 CRITERIA = {"harvest": {"metrics": METRICS, "window": WINDOW, "check_every": CHECK_EVERY, "consecutive": CONSECUTIVE, "threshold": THRESHOLD},
             "fruit_market": {"metrics": ["mean_env_reward", "steps_hungry"], "window": 100, "check_every": 20, "consecutive": 5,
-                             "threshold": THRESHOLD}}
+                             "threshold": THRESHOLD},
+            #Commons Harvest's (14 Dec 2026): its substrate reward and mean stock (the sweep's primary metrics), as Fruit Market's
+            "commons_harvest": {"metrics": ["mean_env_reward", "mean_stock"], "window": 100, "check_every": 20, "consecutive": 5,
+                                "threshold": THRESHOLD}}
+#each environment's model episode reports' prefix (harvest's have none)
+REPORT_PREFIXES = ["", "fm_", "ch_"]
 
 
 def window_statistics(report, end, window=WINDOW, metrics=METRICS):
@@ -129,8 +134,8 @@ def training_finished(run_folder):
     """
     for results in [os.path.join(run_folder, "reports"), os.path.join(run_folder, "data", "results", "current_run"),
                     os.path.join(run_folder, "data", "results")]:
-        #harvest's model_episode_reports_<name>.csv, or Fruit Market's fm_model_episode_reports_<name>.csv
-        reports = [report for prefix in ["", "fm_"] for report in glob.glob(os.path.join(results, prefix + "model_episode_reports_*.csv"))]
+        #harvest's model_episode_reports_<name>.csv, or a Melting Pot scenario's (fm_, ch_)
+        reports = [report for prefix in REPORT_PREFIXES for report in glob.glob(os.path.join(results, prefix + "model_episode_reports_*.csv"))]
         if reports:
             names = [os.path.basename(report).split("model_episode_reports_", 1)[1][:-len(".csv")] for report in reports]
             return all(finished(os.path.join(results, CONVERGENCE_PREFIX + name + ".json")) for name in names)

@@ -1,0 +1,99 @@
+{
+ "checkpoint_name": "fruit_market_1000steps_grappling-on_wb-need_sanction-attributed_obs-global_seed42",
+ "condition": "fruit_market_fruit_market_learning",
+ "config": {
+  "episodes": {
+   "days": 1000,
+   "test_episodes": null
+  },
+  "folder": {
+   "experiment": "default",
+   "output_root": null,
+   "run_folder": null
+  },
+  "mode": "train",
+  "outputs": {
+   "norms": true,
+   "norms_module": "rule_based",
+   "render": false,
+   "wandb_project": null,
+   "write_data": true
+  },
+  "scenario": {
+   "fields": {
+    "grappling": true,
+    "observation": "global",
+    "sanction_mode": "attributed",
+    "well_being": "need"
+   },
+   "name": "fruit_market"
+  },
+  "seeds": {
+   "purpose": "adhoc",
+   "test": 1000,
+   "training": 42
+  },
+  "society": {
+   "agent_types": "all",
+   "layout": "split",
+   "mix": "homogeneous",
+   "num_agents": 16
+  },
+  "training": {
+   "hashes": {
+    "configs/training/fruit_market_learning.yaml": "2f20f36bba95679d1327ae84cc8b8cb25ec9298226beef928309813835e2865b"
+   },
+   "learning": "configs/training/fruit_market_learning.yaml",
+   "path": null,
+   "rewards": null,
+   "sanction": "2.5"
+  },
+  "training_options": {
+   "checkpoint_every": 1,
+   "continue_run": null,
+   "convergence_max_episodes": 10000,
+   "until_converged": false
+  }
+ },
+ "config_name": "fruit_market_learning",
+ "environment": "fruit_market",
+ "file_string": "train_fruit_market_utilitarian",
+ "run_folder": "runs/fruit_market/fruit_market_adhoc/train/fruit_market_fruit_market_learning/seed_42/utilitarian",
+ "settings": {
+  "grappling": true,
+  "max_days": 1000,
+  "num_agents": 16,
+  "observation": "global",
+  "sanction": "attributed",
+  "scenario": "fruit_market",
+  "well_being": "need"
+ },
+ "sources": {
+  "agent_types": "default",
+  "checkpoint_every": "default",
+  "continue_run": "default",
+  "experiment": "default",
+  "grappling": "default",
+  "learning": "flag",
+  "log": "default",
+  "num_threads": "default",
+  "observation": "default",
+  "output_root": "default",
+  "players": "default",
+  "purpose": "default",
+  "rewards": "default",
+  "run_folder": "default",
+  "sanction": "flag",
+  "sanction_mode": "default",
+  "scenario": "flag",
+  "seed": "default",
+  "society_mix": "default",
+  "steps": "default",
+  "training_config": "default",
+  "until_converged": "default",
+  "well_being": "default",
+  "write_data": "default"
+ },
+ "test_episodes": 100,
+ "warnings": []
+}

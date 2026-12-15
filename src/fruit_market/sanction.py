@@ -4,10 +4,11 @@ The two well-being vectors an ethics agent's sanction compares (docs/fruit_marke
     attributed -- before: every player advanced one step with nobody acting (passive); after: the same, except the agent's own entry and its
         trade partner's (if it traded this step), which take their actual values. They differ only by what the agent's action did.
     joint -- before: every player's actual value before the step; after: every player's actual value after it.
+(The vectors' rules are every Melting Pot scenario's: src/melting_pot/sanction.py.)
 """
 from .well_being import society_well_being, passive_hunger
-
-SANCTION_MODES = ["attributed", "joint"]
+from ..melting_pot import sanction as shared
+from ..melting_pot.sanction import SANCTION_MODES  # noqa: F401
 
 def _vector(mode, records):
     hungers, inventories, roles, last_eaten = zip(*records)
@@ -41,14 +42,11 @@ def before_vector(sanction_mode, well_being_mode, before):
     The step's "before" well-being vector, which every player's sanction compares against: attributed, every player advanced one step with
     nobody acting (passive); joint, every player's actual value before the step
     """
-    return _vector(well_being_mode, before if sanction_mode == "joint" else passive(before))
+    return shared.before_vector(sanction_mode, lambda records: _vector(well_being_mode, records), passive, before)
 
 def attributed_pair(before_vector, after_vector, agent, partner=None):
     """
     The after vector of agent's attributed pair (its before is before_vector): before_vector with the agent's and its trade partner's
     entries from after_vector
     """
-    attributed_after = before_vector.copy()
-    for index in [agent] + ([] if partner is None else [partner]):
-        attributed_after[index] = after_vector[index]
-    return attributed_after
+    return shared.attributed_pair(before_vector, after_vector, agent, () if partner is None else (partner,))

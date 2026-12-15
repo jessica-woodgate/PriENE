@@ -28,9 +28,9 @@ import glob
 import os
 
 from src.data_analysis import norm_analysis
-from src.data_analysis.environments import fruit_market, harvest
+from src.data_analysis.environments import commons_harvest, fruit_market, harvest
 
-ENVIRONMENTS = [harvest, fruit_market]
+ENVIRONMENTS = [harvest, fruit_market, commons_harvest]
 #every environment's episode reports, one row per episode (harvest's, and Fruit Market's fm_); a training run's are named
 #..._train_..., and are its learning curve
 EPISODE_REPORTS = [environment.EPISODE_REPORTS for environment in ENVIRONMENTS]

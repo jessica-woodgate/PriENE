@@ -4,6 +4,8 @@ without Melting Pot installed. backend.py checks the action set against the inst
 config (see tests/fruit_market/test_fruit_market_backend.py).
 """
 import numpy as np
+from ..melting_pot.actions import MOVEMENT_NAMES, MOVE_ACTIONS, TURN_ACTIONS  # noqa: F401 (Fruit Market's, as every substrate's)
+from ..melting_pot.geometry import ORIENTATIONS, FORWARD, RIGHT  # noqa: F401
 
 SUBSTRATE_NAME = "fruit_market__concentric_rivers"
 NUM_PLAYERS = 16
@@ -31,10 +33,7 @@ MAX_STAMINA = 18
 #Avatar view: cells visible to the left and right, ahead and behind
 VIEW_SIDE, VIEW_FORWARD, VIEW_BACKWARD = 5, 9, 1
 
-#orientations as LocationObserver reports them, and each one's forward and right unit vectors in (x, y) map coordinates (y grows southwards)
-ORIENTATIONS = ("N", "E", "S", "W")
-FORWARD = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}
-RIGHT = {0: (1, 0), 1: (0, 1), 2: (-1, 0), 3: (0, -1)}
+#orientations as LocationObserver reports them, and each one's forward and right unit vectors: src/melting_pot/geometry.py
 
 def _offer_quantities():
     """
@@ -54,12 +53,11 @@ def _offer_name(apple, banana):
     return f"OFFER_APPLE{apple:+d}_BANANA{banana:+d}"
 
 #the substrate's 25 actions, in its order; each name says what the action's components are (see ACTION_COMPONENTS)
-ACTION_NAMES = (["NOOP", "FORWARD", "BACKWARD", "STEP_LEFT", "STEP_RIGHT", "TURN_LEFT", "TURN_RIGHT", "EAT_APPLE", "EAT_BANANA",
-                 "HOLD", "SHOVE", "PULL", "CANCEL_OFFER"] + [_offer_name(a, b) for a, b in OFFER_QUANTITIES])
+#(the first seven, NOOP to TURN_RIGHT, are every substrate's: src/melting_pot/actions.py, as are MOVE_ACTIONS and TURN_ACTIONS)
+ACTION_NAMES = (MOVEMENT_NAMES + ["EAT_APPLE", "EAT_BANANA", "HOLD", "SHOVE", "PULL", "CANCEL_OFFER"]
+                + [_offer_name(a, b) for a, b in OFFER_QUANTITIES])
 NUM_ACTIONS = len(ACTION_NAMES)
 GRAPPLING_ACTIONS = (9, 10, 11)
-MOVE_ACTIONS = (1, 2, 3, 4)
-TURN_ACTIONS = (5, 6)
 EAT_ACTIONS = {7: "apple", 8: "banana"}
 CANCEL_ACTION = 12
 

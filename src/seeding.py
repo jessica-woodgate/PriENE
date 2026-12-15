@@ -26,7 +26,7 @@ A test run uses the test seed as its run seed, so every trained society faces th
 import numpy as np
 
 ENVIRONMENT_STREAMS = {"placement": 1, "respawn": 2, "seasons": 3, "membership": 4, "activation": 5, "commons_regrowth": 6,
-                       "fruit_market_substrate": 7}
+                       "fruit_market_substrate": 7, "commons_harvest_substrate": 8}
 RUN_STREAMS = {"resources": 101, "mixed_society": 102}
 AGENT_STREAMS = {"weights": 201, "exploration": 202, "replay": 203}
 

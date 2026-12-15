@@ -128,7 +128,7 @@ def test_a_fruit_market_test_refuses_a_training_config_other_than_its_checkpoint
     sanction = os.path.join(tc.CONFIG_DIR, "sanctions", "fruit_market.yaml")
     for ref in [TrainingConfigRef(path=str(other)), TrainingConfigRef(learning=str(learning), sanction=sanction)]:
         with pytest.raises(SystemExit, match="isn't the training config"):
-            execute.execute_fruit_market(dataclasses.replace(resolved, training=ref))
+            execute.execute_melting_pot(dataclasses.replace(resolved, training=ref))
 
 
 @pytest.mark.parametrize("flag", [["--learning", "configs/training/harvest.yaml"], ["--sanction", "0.4"], ["--purpose", "adhoc"]])

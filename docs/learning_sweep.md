@@ -7,7 +7,9 @@ Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The us
 > and harvest's earlier steps A1–S (`harvest.py`, `harvest_summary.py`) were removed, with their results. The plug-ins are in
 > `src/sweep/environments/` (`harvest.py`, `fruit_market.py`, their data files in `data/`; until 7 Dec 2026 they were in
 > `src/harvest/sweep/` and `src/fruit_market/sweep/`), a sweep writes into
-> `runs/<environment>/<environment>_sweep_<name>/` (docs/data_layout.md), and Fruit Market's flag is `--fruit-market`. Harvest's
+> `runs/<environment>/<environment>_sweep_<name>/` (docs/data_layout.md), and Fruit Market's flag is `--fruit-market`. Commons Harvest
+> (14 Dec 2026) has its own plug-in, `commons_harvest.py`, flag `--commons-harvest`; both Melting Pot plug-ins share
+> `src/sweep/environments/melting_pot.py` (docs/commons_harvest_design.md §9). Harvest's
 > random-policy reward can no longer be measured (it used the removed scripted-policy check); its measured value stays in
 > `src/sweep/environments/data/harvest.json`. Names below are as they were when this was written.
 
@@ -1006,7 +1008,7 @@ All decided (13 Nov 2026):
 1. Run the environment check (§C.2), and set `early_stopping.min_reward` in both sweep files to the random policy's mean substrate reward per agent per episode.
 2. After A1: write `fruit_market_A2.yaml` (a list search around the winner, §C.3.1), then `fruit_market_A3.yaml`.
 3. After A3: save the chosen config as `configs/training/fruit_market_step_a.yaml`, and set it as `base_config` in `fruit_market_B.yaml`.
-4. On the other computer: install as in `requirements-fruit-market.txt`, then run each step with `--workers` set to what that machine can take.
+4. On the other computer: install as in `requirements-meltingpot.txt` (until 14 Dec 2026 `requirements-fruit-market.txt`), then run each step with `--workers` set to what that machine can take.
 
 ## 15. Appendix D: Harvest's earlier sweep design (28 Nov 2026)
 

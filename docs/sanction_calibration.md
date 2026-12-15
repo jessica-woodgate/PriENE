@@ -36,7 +36,8 @@ u_self and an others part u_others (§2.3). Sanctions are two-sided throughout.
 
 ## Step by step: from the sweep's learning parameters to societies trained with a calibrated sanction
 
-The commands are for harvest; Fruit Market's are the same with its own files, once its spec exists (§9). On Isambard 3 every stage
+The commands are for harvest; Fruit Market's are the same with its own files, once its spec exists (§9). Commons Harvest's spec is
+`configs/calibration/commons_harvest.yaml`, provisional until its sweep picks a training config (docs/commons_harvest_design.md §10). On Isambard 3 every stage
 runs as Slurm jobs instead (docs/isambard3.md §3).
 
 **What you need first.** The learning-parameter sweep has finished and written its chosen parameters, marked final, to

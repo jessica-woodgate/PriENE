@@ -3,9 +3,13 @@ Scalar observations for Fruit Market agents (docs/fruit_market_design.md §4), c
 egocentric, (forward, right) as the player faces, because the substrate's movement is egocentric.
 """
 import numpy as np
-from .substrate import (FORWARD, RIGHT, RIVER, MAP_WIDTH, MAP_HEIGHT, MAX_DISTANCE, RIPE_CODE, TRADE_RADIUS, MAX_OFFER_QUANTITY,
+from .substrate import (RIVER, MAP_WIDTH, MAP_HEIGHT, MAX_DISTANCE, RIPE_CODE, TRADE_RADIUS, MAX_OFFER_QUANTITY,
                         VIEW_SIDE, VIEW_FORWARD, VIEW_BACKWARD, FRUITS, MOST_TASTY_REWARD)
 from .well_being import STEPS_PER_FRUIT
+from ..melting_pot import geometry
+from ..melting_pot.geometry import egocentric, manhattan, nearest  # noqa: F401 (imported from here by scripted.py and tests)
+
+VIEW = (VIEW_SIDE, VIEW_FORWARD, VIEW_BACKWARD)
 
 OBSERVATION_MODES = ["global", "view"]
 FRUIT_SCALE = 10
@@ -24,39 +28,15 @@ FEATURE_INDEX = {name: i for i, name in enumerate(FEATURE_NAMES)}
 def observation_size(num_players):
     return len(FEATURE_NAMES) + num_players - 1
 
-def egocentric(offset, orientation):
-    """
-    (forward, right) components of a map offset (dx, dy) for a player facing orientation
-    """
-    fx, fy = FORWARD[orientation]
-    rx, ry = RIGHT[orientation]
-    return offset[0] * fx + offset[1] * fy, offset[0] * rx + offset[1] * ry
-
-def manhattan(a, b):
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
 def within_radius(a, b, radius=TRADE_RADIUS):
-    return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= radius ** 2
+    return geometry.within_radius(a, b, radius)
 
 def in_view(player, cell):
-    forward, right = egocentric((cell[0] - player.position[0], cell[1] - player.position[1]), player.orientation)
-    return -VIEW_BACKWARD <= forward <= VIEW_FORWARD and -VIEW_SIDE <= right <= VIEW_SIDE
+    return geometry.in_view(player.position, player.orientation, cell, VIEW)
 
 def ripe_trees(trees, fruit):
     ys, xs = np.nonzero(trees == RIPE_CODE[fruit])
     return list(zip(xs.tolist(), ys.tolist()))
-
-def nearest(position, cells):
-    """
-    The nearest of cells to position by path length (Manhattan; other players are ignored and rivers can be walked through), first in
-    cells on ties; None if there are none
-    """
-    best = None
-    for cell in cells:
-        distance = manhattan(position, cell)
-        if best is None or distance < best[0]:
-            best = (distance, cell)
-    return best
 
 def is_valid(offer):
     return any(q > 0 for q in offer) and any(q < 0 for q in offer)
@@ -89,16 +69,8 @@ def partners(state, index):
     return [p for p in others if could_fill(me.inventory, p.offer)]
 
 def _target_features(player, cells, view_limited):
-    if view_limited:
-        cells = [cell for cell in cells if in_view(player, cell)]
-    found = nearest(player.position, cells)
-    if found is None:
-        return [1.0, 0.0, 0.0]
-    distance, cell = found
-    if distance == 0:
-        return [0.0, 0.0, 0.0]
-    forward, right = egocentric((cell[0] - player.position[0], cell[1] - player.position[1]), player.orientation)
-    return [distance / MAX_DISTANCE, forward / distance, right / distance]
+    #(rivers can be walked through, so path length is Manhattan distance)
+    return geometry.target_features(player.position, player.orientation, cells, MAX_DISTANCE, VIEW if view_limited else None)
 
 def _cell_is_river(cell):
     x, y = cell
@@ -128,7 +100,7 @@ def observation(state, index, others_well_being, view_limited=False, well_being_
     targets = own_targets(state, index)
     facing = [0.0] * 4
     facing[p.orientation] = 1.0
-    ahead = (p.position[0] + FORWARD[p.orientation][0], p.position[1] + FORWARD[p.orientation][1])
+    ahead = (p.position[0] + geometry.FORWARD[p.orientation][0], p.position[1] + geometry.FORWARD[p.orientation][1])
     compatible_nearby = sum(1 for q in state.players if q.index != index and within_radius(p.position, q.position) and compatible(p.offer, q.offer))
     features = ([min(p.hunger, 1.0), min(p.hungry_steps / HUNGRY_TIME_SCALE, 1.0), p.stamina,
                  min(p.inventory[own] / FRUIT_SCALE, 1.0), min(p.inventory[other] / FRUIT_SCALE, 1.0),
