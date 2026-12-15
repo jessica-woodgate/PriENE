@@ -177,6 +177,20 @@ def training_path(experiment):
     return os.path.relpath(experiment["training_folder"], experiment["folder"])
 
 
+def scenario_flags(test, num_agents):
+    """
+    final_runs' flags for a test condition, without --layout. A norms test runs homogeneous societies only, and with --yes run.py refuses
+    a condition that doesn't apply: --layout is only a mixed society's (src/harvest/run_scenarios.py). final_runs' commands give it
+    because they run without --yes, where run.py ignores it; harvest_final's frozen manifest keeps those commands, so final_runs is
+    left as it is
+    """
+    flags = final_runs._scenario_flags(test, num_agents)
+    if "--layout" in flags:
+        i = flags.index("--layout")
+        del flags[i:i + 2]
+    return flags
+
+
 def plan(experiment):
     """Every run: its id (its folder, relative to the experiment folder), mode, society, seed, condition and command"""
     training = "{experiment}/" + training_path(experiment)
@@ -194,7 +208,7 @@ def plan(experiment):
                            "{experiment}/" + run_id, "--experiment", experiment["name"], "--num-threads", str(experiment["num_threads"]),
                            "--training-config", f"{training}/{final_runs.FROZEN_CONFIG}", "--seed", str(seed), "--test-seed",
                            str(experiment["test_seed"]), "--test-episodes", str(experiment["test_episodes"]), "--checkpoint",
-                           f"{training}/{trained}", *final_runs._scenario_flags(test, experiment["num_agents"]), "--society-mix",
+                           f"{training}/{trained}", *scenario_flags(test, experiment["num_agents"]), "--society-mix",
                            "homogeneous", "--agent-type", society, "--write-data", "y", *norms, "--render", "n", "--log-steps",
                            "y" if final_runs._yes(experiment["log_steps"]) else "n"]
                 runs.append({"id": run_id, "mode": "test", "society": society, "seed": seed, "condition": condition, "command": command,

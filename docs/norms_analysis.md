@@ -2013,6 +2013,12 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 
 - No runs (pilot, final or sensitivity), as the brief says.
 
+**Fixed 15 Dec 2026: allotment runs in norms tests.** The first pilot launch, frozen at `c83b1a30`, completed 240 runs, but all 80 allotment runs failed before running: `--layout: not a condition of allotment test runs`.
+- **Cause.** `norms_test.plan` reused `final_runs._scenario_flags`, which gives every allotment run `--layout split`. Norms tests launch with `--yes`, and there `run.py` refuses a condition that doesn't apply; `--layout` applies only to mixed societies. `harvest_final`'s commands have no `--yes`, so `run.py` ignored the flag.
+- **Fix.** `norms_test.scenario_flags` is `final_runs`' flags without `--layout`. `final_runs` is unchanged, since `harvest_final`'s frozen manifest holds its commands.
+- **Test.** `tests/test_norms_test.py` resolves every condition of the shipped pilot and final files as `run.py` does, and fails on a condition that doesn't apply. It fails on the old flags.
+- **The pilot.** The fix changes the planned allotment commands and the commit, so the frozen pilot refuses to launch again. It is frozen afresh in a new folder, and all 320 runs are rerun at one commit.
+
 **Added after review (14 Dec 2026): the reproduction check** (`src/data_analysis/norms_reproduction.py`)
 
 - **What it compares.** Each complete run of a norms experiment against the reference experiment's run of the same id (`test/<condition>/<society>/train_seed_<s>`). The reference is by default the training experiment its manifest names, `harvest_final`. Two reports are compared, as the text the files hold:

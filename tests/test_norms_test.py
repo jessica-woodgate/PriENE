@@ -147,3 +147,23 @@ def test_the_shipped_pilot_file_tests_every_network_in_every_final_condition():
     assert pilot["tests"] == final["tests"]
     assert (pilot["purpose"], pilot["test_seed"], pilot["test_episodes"], pilot["log_steps"]) == ("norms_pilot", 6000, 200, "y")
     assert pilot["training_experiment"] == "runs/harvest/harvest_final"
+
+
+def test_every_planned_condition_is_one_run_py_accepts_for_a_homogeneous_society(tmp_path):
+    """
+    The runs are launched with --yes, where run.py refuses a condition that doesn't apply. The pilot's 80 allotment runs failed on
+    final_runs' --layout split, a mixed society's condition (15 Dec 2026): every condition of the shipped files must now resolve
+    """
+    from src.run_interface import resolve as rs
+    checkpoint = tmp_path / "trained"
+    (checkpoint / "4_agents").mkdir(parents=True)
+    (checkpoint / "4_agents" / "settings.json").write_text(json.dumps({"max_days": 200}))
+    for name in ["harvest_norms_pilot", "harvest_norms_final"]:
+        with open(os.path.join(REPO, "configs", "experiments", f"{name}.yaml")) as file:
+            tests = yaml.safe_load(file)["tests"]
+        for test in tests:
+            flags = nt.scenario_flags(test, 4)
+            assert "--layout" not in flags
+            given = {flag[2:].replace("-", "_"): value for flag, value in zip(flags[::2], flags[1::2])}
+            r = rs.resolve("test", flags={**given, "checkpoint": str(checkpoint), "society_mix": "homogeneous", "agent_types": "maximin"})
+            assert not [p for p in r.problems if "not a condition" in p], (test, r.problems)
