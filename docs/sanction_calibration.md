@@ -83,7 +83,7 @@ runs as Slurm jobs instead (docs/isambard3.md §3).
    spec's `rules` (default `[A, B]`) names the rules stage 3 trains with; with `rules: [A]`, stage 3 trains Rule A's societies only
    and needs only stage 1 and its compute, so stage 2 can be skipped (both specs since 15 Dec 2026, §10.2). A spec's
    `fixed_sanctions` (default none) adds every setup trained at each hand-set f beside the rules' societies, as `{setup}_fixed<f>`
-   (harvest: 1; Fruit Market: 1, 4 and 8). The rules are compared by §6.3's criterion (`criterion.py`, not built yet). Then choose the rule, and the scope (`shared`: one f for
+   (harvest: 1 and 2; Fruit Market: 1, 4 and 8). The rules are compared by §6.3's criterion (`criterion.py`, not built yet). Then choose the rule, and the scope (`shared`: one f for
    every setup; `per_setup`: each setup its own).
 
 7. **Commit the artefact** (`calibration/harvest.json`).
@@ -871,8 +871,9 @@ therefore not made; the rule is chosen as A, and the scope stays shared (average
 
 **Hand-set sanctions beside Rule A (15 Dec 2026).** Stage 3 also trains every setup at hand-set values of f (the specs'
 `fixed_sanctions`), so Rule A's societies can be compared with societies at chosen f: harvest at f = 1 (harvest_final's hand-chosen
-sanction, and about the per-setup f_A of four setups, §10.1), Fruit Market at f = 1, 4 and 8. Harvest's stage 3 is 14 societies
-(7 setups × {A, f = 1}), 70 training runs; Fruit Market's 28 societies (7 × {A, 1, 4, 8}), 140 training runs.
+sanction, and about the per-setup f_A of four setups, §10.1) and f = 2 (added 16 Dec 2026), Fruit Market at f = 1, 4 and 8. Harvest's
+stage 3 is 21 societies (7 setups × {A, f = 1, f = 2}), 105 training runs; Fruit Market's 28 societies (7 × {A, 1, 4, 8}), 140
+training runs.
 
 **Code since stage 1.** Stage 3 runs at a later commit than stage 1's adad32e7. The reference outputs at that later commit differ only in
 the norms outputs (`*_emerged_norms.json`, `num_norms`, `num_emerged_norms`, the new `*_norm_episodes.csv`: norms analysis phases 2–3,

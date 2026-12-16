@@ -195,7 +195,7 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
    f. The rules are then compared by the criterion in the plan's §6.3 (`criterion.py`, not built yet). The spec's `rules` names the
    rules stage 3 trains with. Harvest's and Fruit Market's are `[A]` since 15 Dec 2026 (`docs/sanction_calibration.md` §10.2): stage 3
    trains Rule A's societies only and needs stage 1's compute, not stage 2. The spec's `fixed_sanctions` adds every setup at hand-set
-   values of f beside them (harvest `[1]`, 14 jobs; Fruit Market `[1, 4, 8]`, 28 jobs).
+   values of f beside them (harvest `[1, 2]`, 21 jobs; Fruit Market `[1, 4, 8]`, 28 jobs).
 
 7. **Commit the artefact,** `calibration/<environment>.json`.
 

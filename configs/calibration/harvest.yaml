@@ -11,7 +11,7 @@ random_actions: by_type                      # the random society Rule B uses; t
 candidates: [1, 3, 10]                       # f_c, plus the sanction-only society
 reference_setup: average                     # the shared scope's setup
 rules: [A]                                   # stage 3 trains with Rule A only: Rule B's gap was within noise (sanction_calibration.md §10.2)
-fixed_sanctions: [1]                         # and every setup at a hand-set f = 1 beside it (as harvest_final), as {setup}_fixed1
+fixed_sanctions: [1, 2]                      # and every setup at hand-set f = 1 (as harvest_final) and 2 beside it, as {setup}_fixed1 etc.
 lambda: 1.0
 bootstrap: {resamples: 10000, seed: 5001}
 denominator_epsilon: 1.0e-9                  # only so Rule B's division is defined (a smaller gap is flagged)
