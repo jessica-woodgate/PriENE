@@ -17,6 +17,12 @@ tests/reference_data/outputs/
 !/runs/*/*_sweep_*/A*/
 /runs/*/*_sweep_*/A*/*
 !/runs/*/*_sweep_*/A*/summary.md
+#and for the final experiment's analysis (runs/harvest/harvest_final/analysis/analysis_2/), kept in git whole
+!/runs/harvest/harvest_final/
+/runs/harvest/harvest_final/*
+!/runs/harvest/harvest_final/analysis/
+/runs/harvest/harvest_final/analysis/*
+!/runs/harvest/harvest_final/analysis/analysis_2/
 #the archived reward ablation's allotment tests with throwing between allotments: agent reports and emerged norms kept locally (too large
 #to push); their episode reports are kept
 /archive_data/harvest/2026-11-17/results/200_days/reward_ablation_lower_forage_R1_rounding_fix/allotment/agent_reports_allotment_throwbetween_*.csv

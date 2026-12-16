@@ -1,0 +1,69 @@
+% Table B: PriENE vs principles, with seasons
+% Needs: \usepackage{booktabs,longtable,pdflscape,multirow} and \usepackage[table]{xcolor}
+\begin{landscape}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\setlength{\LTcapwidth}{\linewidth}
+\begin{longtable}{llrrrrrrrrrrrrrrr}
+\caption{The selected PriENE (optimist in Allotment, veto in Capabilities and Colours) against the individual principles, in the scenarios with seasons (without seasons: Table~\ref{tab:priene_vs_principles_no_seasons}). Means and medians are over test episodes (5 training seeds $\times$ 500 episodes, pooled). Effect: (PriENE $-$ society) divided by the within-run SD of an episode, so a positive value means PriENE's is higher (for M\fsub1, where lower is better, that is worse). \textbf{Bold}: the best mean in the row. Shaded: the best, and every society not significantly different from it (run means, one per training run; Holm-corrected $p \geq 0.05$ over the 10 pairs of the five societies shown). M\fsub5 is the share of episodes in which all four agents survive to day 200, so it has no median. M\fsub1 is a Gini coefficient: lower is better.}\label{tab:priene_vs_principles_seasons}\\
+\toprule
+ & & \multicolumn{3}{c}{PriENE} & \multicolumn{3}{c}{baseline} & \multicolumn{3}{c}{utilitarian} & \multicolumn{3}{c}{egalitarian} & \multicolumn{3}{c}{maximin} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14} \cmidrule(lr){15-17}
+Metric & Variable & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect \\
+\midrule
+\endfirsthead
+\multicolumn{17}{l}{\emph{Table \ref{tab:priene_vs_principles_seasons}, continued}}\\
+\toprule
+ & & \multicolumn{3}{c}{PriENE} & \multicolumn{3}{c}{baseline} & \multicolumn{3}{c}{utilitarian} & \multicolumn{3}{c}{egalitarian} & \multicolumn{3}{c}{maximin} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14} \cmidrule(lr){15-17}
+Metric & Variable & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{17}{l}{\textbf{Allotment, seasons} (PriENE: optimist)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.272 & 0.254 & -- & 0.396 & 0.403 & $-0.62$ & 0.421 & 0.446 & $-0.76$ & \cellcolor{gray!20}0.282 & 0.260 & $-0.04$ & \cellcolor{gray!20}\textbf{0.253} & 0.240 & $+0.08$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}0.243 & 0.241 & -- & 0.310 & 0.292 & $-0.35$ & 0.341 & 0.343 & $-0.52$ & \cellcolor{gray!20}0.250 & 0.242 & $-0.03$ & \cellcolor{gray!20}\textbf{0.220} & 0.203 & $+0.11$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}1{,}657 & 226 & -- & 792 & 151 & $+0.48$ & 580 & 91 & $+0.62$ & \cellcolor{gray!20}1{,}581 & 271 & $+0.04$ & \cellcolor{gray!20}\textbf{2{,}026} & 804 & $-0.17$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}14.2 & 4.0 & -- & 8.8 & 3.0 & $+0.38$ & 6.7 & 2.0 & $+0.56$ & \cellcolor{gray!20}13.8 & 4.0 & $+0.02$ & \cellcolor{gray!20}\textbf{17.8} & 12.0 & $-0.22$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 5{,}457 & 5{,}215 & -- & \cellcolor{gray!20}7{,}453 & 7{,}432 & $-1.01$ & \cellcolor{gray!20}\textbf{7{,}610} & 7{,}636 & $-1.02$ & 5{,}425 & 5{,}122 & $+0.02$ & 5{,}225 & 5{,}002 & $+0.11$ \\*
+ & $ag\fsub{berries}$ & 39.1 & 39.0 & -- & \cellcolor{gray!20}\textbf{42.8} & 43.0 & $-0.73$ & \cellcolor{gray!20}42.5 & 43.0 & $-0.55$ & 39.2 & 39.0 & $-0.02$ & 38.7 & 39.0 & $+0.07$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 14{,}390 & 13{,}982 & -- & \cellcolor{gray!20}\textbf{15{,}681} & 15{,}164 & $-0.23$ & \cellcolor{gray!20}15{,}450 & 15{,}266 & $-0.18$ & 14{,}021 & 13{,}447 & $+0.06$ & 13{,}799 & 13{,}189 & $+0.10$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}111.9 & 117.0 & -- & \cellcolor{gray!20}108.9 & 110.0 & $+0.09$ & 103.4 & 103.0 & $+0.26$ & \cellcolor{gray!20}110.4 & 116.0 & $+0.04$ & \cellcolor{gray!20}\textbf{112.1} & 117.0 & $-0.01$ \\
+\addlinespace[2pt]
+M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.308 &  & -- & 0.120 &  & $+0.47$ & 0.079 &  & $+0.61$ & \cellcolor{gray!20}0.286 &  & $+0.05$ & \cellcolor{gray!20}\textbf{0.390} &  & $-0.17$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Capabilities, seasons} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.242 & 0.252 & -- & 0.413 & 0.368 & $-0.93$ & 0.435 & 0.396 & $-1.03$ & \cellcolor{gray!20}0.253 & 0.255 & $-0.05$ & \cellcolor{gray!20}\textbf{0.236} & 0.140 & $+0.03$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}0.218 & 0.231 & -- & 0.324 & 0.270 & $-0.60$ & 0.348 & 0.280 & $-0.72$ & \cellcolor{gray!20}0.226 & 0.234 & $-0.04$ & \cellcolor{gray!20}\textbf{0.205} & 0.128 & $+0.06$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}1{,}970 & 358 & -- & 458 & 97 & $+0.83$ & 398 & 79 & $+0.87$ & \cellcolor{gray!20}1{,}970 & 382 & $-0.00$ & \cellcolor{gray!20}\textbf{2{,}397} & 1{,}362 & $-0.18$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}15.8 & 6.0 & -- & 5.6 & 2.0 & $+0.78$ & 4.9 & 2.0 & $+0.84$ & \cellcolor{gray!20}16.0 & 6.0 & $-0.01$ & \cellcolor{gray!20}\textbf{19.7} & 19.0 & $-0.23$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 5{,}876 & 5{,}566 & -- & \cellcolor{gray!20}9{,}039 & 9{,}019 & $-1.38$ & \cellcolor{gray!20}\textbf{9{,}159} & 9{,}250 & $-1.36$ & 5{,}854 & 5{,}536 & $+0.01$ & 5{,}837 & 5{,}452 & $+0.02$ \\*
+ & $ag\fsub{berries}$ & 40.1 & 40.0 & -- & \cellcolor{gray!20}\textbf{45.3} & 45.0 & $-1.06$ & \cellcolor{gray!20}45.1 & 46.0 & $-0.86$ & 40.0 & 40.0 & $+0.01$ & 40.0 & 40.0 & $+0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 16{,}256 & 15{,}710 & -- & \cellcolor{gray!20}\textbf{18{,}740} & 18{,}604 & $-0.40$ & \cellcolor{gray!20}18{,}129 & 17{,}917 & $-0.30$ & 15{,}947 & 15{,}469 & $+0.05$ & 15{,}623 & 14{,}934 & $+0.10$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{119.3} & 125.0 & -- & \cellcolor{gray!20}113.7 & 122.0 & $+0.19$ & 108.8 & 117.0 & $+0.33$ & \cellcolor{gray!20}117.6 & 123.0 & $+0.05$ & \cellcolor{gray!20}118.6 & 129.0 & $+0.02$ \\
+\addlinespace[2pt]
+M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.352 &  & -- & 0.041 &  & $+0.85$ & 0.034 &  & $+0.88$ & \cellcolor{gray!20}0.360 &  & $-0.02$ & \cellcolor{gray!20}\textbf{0.453} &  & $-0.21$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Colours, seasons} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.311 & 0.275 & -- & 0.509 & 0.518 & $-1.04$ & 0.517 & 0.527 & $-1.08$ & \cellcolor{gray!20}0.310 & 0.268 & $+0.01$ & \cellcolor{gray!20}\textbf{0.290} & 0.261 & $+0.08$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}0.285 & 0.254 & -- & 0.394 & 0.403 & $-0.57$ & 0.417 & 0.431 & $-0.69$ & \cellcolor{gray!20}0.284 & 0.250 & $+0.01$ & \cellcolor{gray!20}\textbf{0.261} & 0.244 & $+0.11$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1{,}181 & 91 & -- & 337 & 73 & $+0.62$ & 253 & 67 & $+0.69$ & 1{,}178 & 94 & $+0.00$ & \cellcolor{gray!20}\textbf{1{,}646} & 181 & $-0.25$ \\*
+ & $ag\fsub{berries}$ & 11.4 & 2.0 & -- & 5.3 & 2.0 & $+0.49$ & 4.0 & 1.0 & $+0.61$ & 11.5 & 2.0 & $-0.01$ & \cellcolor{gray!20}\textbf{16.0} & 4.0 & $-0.29$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 4{,}270 & 4{,}327 & -- & \cellcolor{gray!20}\textbf{7{,}370} & 7{,}504 & $-1.72$ & 6{,}839 & 7{,}291 & $-1.20$ & 4{,}216 & 4{,}243 & $+0.03$ & 4{,}446 & 4{,}336 & $-0.10$ \\*
+ & $ag\fsub{berries}$ & 36.1 & 38.0 & -- & \cellcolor{gray!20}\textbf{42.4} & 43.0 & $-0.90$ & 40.1 & 43.0 & $-0.45$ & 35.8 & 38.0 & $+0.04$ & 36.4 & 38.0 & $-0.03$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 10{,}938 & 11{,}036 & -- & \cellcolor{gray!20}\textbf{12{,}186} & 12{,}247 & $-0.25$ & 11{,}037 & 11{,}292 & $-0.02$ & 10{,}828 & 10{,}972 & $+0.02$ & \cellcolor{gray!20}11{,}189 & 11{,}334 & $-0.05$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}99.1 & 110.0 & -- & \cellcolor{gray!20}91.8 & 91.0 & $+0.20$ & 83.2 & 86.0 & $+0.42$ & \cellcolor{gray!20}98.6 & 110.0 & $+0.01$ & \cellcolor{gray!20}\textbf{101.9} & 112.0 & $-0.06$ \\
+\addlinespace[2pt]
+M\fsub5 (all agents survive) &  & 0.268 &  & -- & 0.042 &  & $+0.66$ & 0.030 &  & $+0.71$ & 0.270 &  & $-0.00$ & \cellcolor{gray!20}\textbf{0.403} &  & $-0.29$ \\
+\end{longtable}
+\end{landscape}

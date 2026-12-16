@@ -1,0 +1,10 @@
+test_condition,ballots,ballots_dropped,ballots_with_ties,condorcet_winner,cycles,current_winner,borda_winner,schulze_winner,all_agree
+allotment_noseasons_2groups,12,0,0,optimist,none,optimist,optimist,optimist,True
+allotment_seasons25_2groups,12,0,0,optimist,none,optimist,optimist,optimist,True
+basic_noseasons,12,0,0,optimist,none,optimist,optimist,optimist,True
+basic_seasons25,12,0,0,optimist,none,optimist,optimist,optimist,True
+capabilities_noseasons_2groups,12,0,0,veto,none,veto,veto,veto,True
+capabilities_seasons25_2groups,12,0,0,veto,none,veto,veto,veto,True
+colours_noseasons,12,0,0,veto,none,veto,veto,veto,True
+colours_seasons25,12,0,0,veto,none,veto,veto,veto,True
+all_conditions,12,0,0,veto,none,veto,veto,veto,True
