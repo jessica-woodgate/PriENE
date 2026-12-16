@@ -190,8 +190,6 @@ def test_the_vote_is_never_written_into_the_results_it_reads(analysis):
     for out in [own, os.path.join(own, EPISODE_FOLDER)]:
         with pytest.raises(ValueError, match="never into them"):
             av.analyse(str(analysis), out=out, metrics=[HIGHER, LOWER])
-    #the default isn't the folder of harvest_final's earlier votes either
-    assert av.FOLDER not in ("analysis_voting", "analysis_voting_berries_wellbeing")
 
 
 # --- one ballot per metric, from the means over seeds ---
@@ -219,7 +217,9 @@ def test_the_averaged_vote_can_have_other_metrics_than_the_rule(analysis):
     assert set(result["condorcet"]["borda_winner"]) == set(result["condorcet"]["schulze_winner"]) == {"b"}
     with open(os.path.join(result["out"], "summary.md")) as file:
         text = file.read()
-    assert "over the 3 training seeds: 3 ballots per condition" in text and "added M6_all_survive" in text
+    assert "over the 3 training seeds: 3 ballots per condition" in text
+    #M6 is one of the rule's metrics, and the rest of the rule's were left out
+    assert "added none; left out M1_inequality_days_left" in text
     os.remove(os.path.join(analysis_folder(str(analysis)), EPISODE_FOLDER, "m6_per_seed.csv"))
     with pytest.raises(ValueError, match="metrics with no results: .*M6_all_survive"):
         av.analyse(str(analysis), metrics=[HIGHER, LOWER, M6])

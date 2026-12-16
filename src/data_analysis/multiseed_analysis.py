@@ -83,8 +83,8 @@ def run_tables(run):
 # ── each episode's metrics: PriENE and the tests ────────────────
 
 def metric_groups(environment):
-    """{the prefix of their files: metrics}: the main metrics, the extra variables' (if there are any) and M6, which have no part in
-    choosing PriENE"""
+    """{the prefix of their files: metrics}: the main metrics, the extra variables' (if there are any) and M6. Which of them choose PriENE is
+    the environment's SELECTION_METRICS"""
     groups = {"": environment.MAIN_METRICS, "health_": environment.EXTRA_METRICS, "m6_": [M6]}
     return {prefix: metrics for prefix, metrics in groups.items() if metrics}
 

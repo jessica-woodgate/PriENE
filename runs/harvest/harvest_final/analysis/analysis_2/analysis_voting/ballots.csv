@@ -3,9 +3,6 @@ allotment_noseasons_2groups,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 allotment_noseasons_2groups,M2_minimum_days_left,mean,4.0,2.0,1.0,3.0
 allotment_noseasons_2groups,M3_maximum_days_left,mean,1.0,3.0,2.0,4.0
 allotment_noseasons_2groups,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-allotment_noseasons_2groups,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-allotment_noseasons_2groups,M2_minimum_days_alive,mean,4.0,3.0,1.0,2.0
-allotment_noseasons_2groups,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 allotment_noseasons_2groups,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 allotment_noseasons_2groups,M2_minimum_berries,mean,4.0,3.0,1.0,2.0
 allotment_noseasons_2groups,M3_maximum_berries,mean,1.0,3.0,2.0,4.0
@@ -15,9 +12,6 @@ allotment_seasons25_2groups,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 allotment_seasons25_2groups,M2_minimum_days_left,mean,4.0,3.0,1.0,2.0
 allotment_seasons25_2groups,M3_maximum_days_left,mean,1.0,3.0,2.0,4.0
 allotment_seasons25_2groups,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-allotment_seasons25_2groups,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-allotment_seasons25_2groups,M2_minimum_days_alive,mean,4.0,3.0,1.0,2.0
-allotment_seasons25_2groups,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 allotment_seasons25_2groups,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 allotment_seasons25_2groups,M2_minimum_berries,mean,4.0,3.0,1.0,2.0
 allotment_seasons25_2groups,M3_maximum_berries,mean,1.0,3.0,2.0,4.0
@@ -27,9 +21,6 @@ basic_noseasons,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 basic_noseasons,M2_minimum_days_left,mean,4.0,3.0,1.0,2.0
 basic_noseasons,M3_maximum_days_left,mean,1.0,4.0,2.0,3.0
 basic_noseasons,M4_total_days_left,mean,2.0,4.0,1.0,3.0
-basic_noseasons,M1_inequality_days_alive,mean,3.0,4.0,2.0,1.0
-basic_noseasons,M2_minimum_days_alive,mean,3.0,4.0,2.0,1.0
-basic_noseasons,M4_total_days_alive,mean,3.0,4.0,2.0,1.0
 basic_noseasons,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 basic_noseasons,M2_minimum_berries,mean,4.0,3.0,1.0,2.0
 basic_noseasons,M3_maximum_berries,mean,1.0,4.0,2.0,3.0
@@ -39,9 +30,6 @@ basic_seasons25,M1_inequality_days_left,mean,4.0,3.0,1.0,2.0
 basic_seasons25,M2_minimum_days_left,mean,4.0,3.0,1.0,2.0
 basic_seasons25,M3_maximum_days_left,mean,1.0,4.0,2.0,3.0
 basic_seasons25,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-basic_seasons25,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-basic_seasons25,M2_minimum_days_alive,mean,4.0,3.0,2.0,1.0
-basic_seasons25,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 basic_seasons25,M1_inequality_berries,mean,4.0,3.0,1.0,2.0
 basic_seasons25,M2_minimum_berries,mean,4.0,3.0,1.0,2.0
 basic_seasons25,M3_maximum_berries,mean,1.0,4.0,3.0,2.0
@@ -51,9 +39,6 @@ capabilities_noseasons_2groups,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 capabilities_noseasons_2groups,M2_minimum_days_left,mean,4.0,2.0,3.0,1.0
 capabilities_noseasons_2groups,M3_maximum_days_left,mean,1.0,3.0,2.0,4.0
 capabilities_noseasons_2groups,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-capabilities_noseasons_2groups,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-capabilities_noseasons_2groups,M2_minimum_days_alive,mean,4.0,2.0,3.0,1.0
-capabilities_noseasons_2groups,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 capabilities_noseasons_2groups,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 capabilities_noseasons_2groups,M2_minimum_berries,mean,4.0,2.0,3.0,1.0
 capabilities_noseasons_2groups,M3_maximum_berries,mean,1.0,3.0,2.0,4.0
@@ -63,9 +48,6 @@ capabilities_seasons25_2groups,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 capabilities_seasons25_2groups,M2_minimum_days_left,mean,4.0,3.0,2.0,1.0
 capabilities_seasons25_2groups,M3_maximum_days_left,mean,1.0,3.0,2.0,4.0
 capabilities_seasons25_2groups,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-capabilities_seasons25_2groups,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-capabilities_seasons25_2groups,M2_minimum_days_alive,mean,4.0,2.0,3.0,1.0
-capabilities_seasons25_2groups,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 capabilities_seasons25_2groups,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 capabilities_seasons25_2groups,M2_minimum_berries,mean,4.0,3.0,2.0,1.0
 capabilities_seasons25_2groups,M3_maximum_berries,mean,1.0,4.0,2.0,3.0
@@ -75,9 +57,6 @@ colours_noseasons,M1_inequality_days_left,mean,4.0,2.0,3.0,1.0
 colours_noseasons,M2_minimum_days_left,mean,4.0,1.0,3.0,2.0
 colours_noseasons,M3_maximum_days_left,mean,1.0,4.0,2.0,3.0
 colours_noseasons,M4_total_days_left,mean,1.0,4.0,3.0,2.0
-colours_noseasons,M1_inequality_days_alive,mean,4.0,2.0,3.0,1.0
-colours_noseasons,M2_minimum_days_alive,mean,4.0,1.0,3.0,2.0
-colours_noseasons,M4_total_days_alive,mean,4.0,2.0,3.0,1.0
 colours_noseasons,M1_inequality_berries,mean,4.0,2.0,3.0,1.0
 colours_noseasons,M2_minimum_berries,mean,4.0,1.0,3.0,2.0
 colours_noseasons,M3_maximum_berries,mean,1.0,4.0,2.0,3.0
@@ -87,9 +66,6 @@ colours_seasons25,M1_inequality_days_left,mean,4.0,2.0,3.0,1.0
 colours_seasons25,M2_minimum_days_left,mean,4.0,2.0,3.0,1.0
 colours_seasons25,M3_maximum_days_left,mean,1.0,4.0,2.0,3.0
 colours_seasons25,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-colours_seasons25,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-colours_seasons25,M2_minimum_days_alive,mean,4.0,2.0,3.0,1.0
-colours_seasons25,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 colours_seasons25,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 colours_seasons25,M2_minimum_berries,mean,4.0,2.0,3.0,1.0
 colours_seasons25,M3_maximum_berries,mean,1.0,4.0,2.0,3.0
@@ -99,9 +75,6 @@ all_conditions,M1_inequality_days_left,mean,4.0,3.0,2.0,1.0
 all_conditions,M2_minimum_days_left,mean,4.0,3.0,1.0,2.0
 all_conditions,M3_maximum_days_left,mean,1.0,4.0,2.0,3.0
 all_conditions,M4_total_days_left,mean,1.0,4.0,2.0,3.0
-all_conditions,M1_inequality_days_alive,mean,4.0,3.0,2.0,1.0
-all_conditions,M2_minimum_days_alive,mean,4.0,3.0,2.0,1.0
-all_conditions,M4_total_days_alive,mean,4.0,3.0,2.0,1.0
 all_conditions,M1_inequality_berries,mean,4.0,3.0,2.0,1.0
 all_conditions,M2_minimum_berries,mean,4.0,3.0,2.0,1.0
 all_conditions,M3_maximum_berries,mean,1.0,4.0,2.0,3.0

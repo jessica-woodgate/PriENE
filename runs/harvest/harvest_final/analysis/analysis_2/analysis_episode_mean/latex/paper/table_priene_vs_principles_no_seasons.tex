@@ -2,7 +2,7 @@
 % Needs: \usepackage{booktabs,multirow,graphicx} and \usepackage[table]{xcolor}
 \begin{table}[tbp]
 \centering
-\caption{The selected PriENE (optimist in Allotment, veto in Capabilities and Colours) against the individual principles, in the scenarios without seasons (with seasons: Table~\ref{tab:priene_vs_principles_seasons}). Means and medians are over test episodes (5 training seeds $\times$ 500 episodes, pooled). Effect: (PriENE $-$ society) divided by the within-run SD of an episode, so a positive value means PriENE's is higher (for M\fsub1, where lower is better, that is worse). \textbf{Bold}: the best mean in the row. Shaded: the best, and every society not significantly different from it (run means, one per training run; Holm-corrected $p \geq 0.05$ over the 10 pairs of the five societies shown). M\fsub5 is the share of episodes in which all four agents survive to day 200, so it has no median. M\fsub1 is a Gini coefficient: lower is better.}\label{tab:priene_vs_principles_no_seasons}
+\caption{The selected PriENE (optimist in Allotment, veto in Capabilities and Colours) against the individual principles, in the scenarios without seasons (with seasons: Table~\ref{tab:priene_vs_principles_seasons}). Means and medians are over test episodes (5 training seeds $\times$ 500 episodes, pooled). Effect: (PriENE $-$ society) divided by the within-run SD of an episode, so a positive value means PriENE's is higher (for M\fsub1, where lower is better, that is worse). \textbf{Bold}: the best mean in the row. Shaded: the best, and every society not significantly different from it (run means, one per training run; Holm-corrected $p \geq 0.05$ over the 10 pairs of the five societies shown). M\fsub5 (robustness) is the share of episodes in which all four agents survive to day 200, so it has no median. M\fsub1 is a Gini coefficient: lower is better.}\label{tab:priene_vs_principles_no_seasons}
 \setlength{\tabcolsep}{3pt}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llrrrrrrrrrrrrrrr}
@@ -24,7 +24,7 @@ Metric & Variable & mean & median & effect & mean & median & effect & mean & med
 \multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 15{,}386 & 15{,}343 & -- & \cellcolor{gray!20}\textbf{16{,}915} & 16{,}806 & $-0.32$ & \cellcolor{gray!20}16{,}683 & 16{,}759 & $-0.26$ & 14{,}911 & 14{,}620 & $+0.10$ & 14{,}697 & 14{,}500 & $+0.13$ \\*
  & $ag\fsub{berries}$ & \cellcolor{gray!20}119.2 & 122.0 & -- & \cellcolor{gray!20}114.3 & 118.0 & $+0.18$ & 109.4 & 111.0 & $+0.35$ & \cellcolor{gray!20}117.9 & 120.0 & $+0.04$ & \cellcolor{gray!20}\textbf{120.5} & 128.0 & $-0.04$ \\
 \addlinespace[2pt]
-M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.350 &  & -- & 0.117 &  & $+0.57$ & 0.080 &  & $+0.69$ & 0.342 &  & $+0.02$ & \cellcolor{gray!20}\textbf{0.467} &  & $-0.24$ \\
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.350 &  & -- & 0.117 &  & $+0.57$ & 0.080 &  & $+0.69$ & 0.342 &  & $+0.02$ & \cellcolor{gray!20}\textbf{0.467} &  & $-0.24$ \\
 \midrule
 \multicolumn{17}{l}{\textbf{Capabilities} (PriENE: veto)} \\*
 \multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.198 & 0.227 & -- & 0.394 & 0.351 & $-1.22$ & 0.411 & 0.366 & $-1.30$ & \cellcolor{gray!20}0.208 & 0.223 & $-0.05$ & \cellcolor{gray!20}\textbf{0.185} & 0.017 & $+0.06$ \\*
@@ -39,7 +39,7 @@ M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.350 &  & -- & 0.117 &  & 
 \multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 17{,}049 & 16{,}750 & -- & \cellcolor{gray!20}\textbf{20{,}050} & 20{,}038 & $-0.56$ & \cellcolor{gray!20}19{,}631 & 19{,}498 & $-0.47$ & 16{,}665 & 16{,}426 & $+0.07$ & 16{,}569 & 16{,}381 & $+0.09$ \\*
  & $ag\fsub{berries}$ & \cellcolor{gray!20}127.3 & 131.0 & -- & \cellcolor{gray!20}120.2 & 127.0 & $+0.28$ & 116.1 & 124.0 & $+0.42$ & \cellcolor{gray!20}125.6 & 130.0 & $+0.06$ & \cellcolor{gray!20}\textbf{127.9} & 141.0 & $-0.02$ \\
 \addlinespace[2pt]
-M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.432 &  & -- & 0.036 &  & $+1.06$ & 0.030 &  & $+1.09$ & \cellcolor{gray!20}0.436 &  & $-0.01$ & \cellcolor{gray!20}\textbf{0.548} &  & $-0.23$ \\
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.432 &  & -- & 0.036 &  & $+1.06$ & 0.030 &  & $+1.09$ & \cellcolor{gray!20}0.436 &  & $-0.01$ & \cellcolor{gray!20}\textbf{0.548} &  & $-0.23$ \\
 \midrule
 \multicolumn{17}{l}{\textbf{Colours} (PriENE: veto)} \\*
 \multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.280 & 0.265 & -- & 0.487 & 0.498 & $-1.21$ & 0.505 & 0.515 & $-1.29$ & \cellcolor{gray!20}0.276 & 0.261 & $+0.02$ & \cellcolor{gray!20}\textbf{0.246} & 0.251 & $+0.14$ \\*
@@ -54,7 +54,7 @@ M\fsub5 (all agents survive) &  & \cellcolor{gray!20}0.432 &  & -- & 0.036 &  & 
 \multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}12{,}081 & 12{,}625 & -- & \cellcolor{gray!20}\textbf{13{,}068} & 13{,}192 & $-0.24$ & \cellcolor{gray!20}11{,}813 & 12{,}264 & $+0.06$ & \cellcolor{gray!20}12{,}004 & 12{,}517 & $+0.02$ & \cellcolor{gray!20}12{,}440 & 13{,}174 & $-0.08$ \\*
  & $ag\fsub{berries}$ & \cellcolor{gray!20}108.5 & 114.0 & -- & \cellcolor{gray!20}100.3 & 98.0 & $+0.26$ & 90.8 & 91.0 & $+0.53$ & \cellcolor{gray!20}108.7 & 115.0 & $-0.01$ & \cellcolor{gray!20}\textbf{113.0} & 119.0 & $-0.12$ \\
 \addlinespace[2pt]
-M\fsub5 (all agents survive) &  & 0.286 &  & -- & 0.051 &  & $+0.66$ & 0.036 &  & $+0.72$ & 0.317 &  & $-0.07$ & \cellcolor{gray!20}\textbf{0.464} &  & $-0.37$ \\
+M\fsub5 (robustness) &  & 0.286 &  & -- & 0.051 &  & $+0.66$ & 0.036 &  & $+0.72$ & 0.317 &  & $-0.07$ & \cellcolor{gray!20}\textbf{0.464} &  & $-0.37$ \\
 \bottomrule
 \end{tabular}}
 \end{table}

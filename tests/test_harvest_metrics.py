@@ -16,6 +16,7 @@ import pytest
 from src.data_analysis import environments
 from src.data_analysis.environments import harvest
 from src.data_analysis.environments.harvest import METRICS
+from src.data_analysis.shared.step_metrics import M6
 from src.inequality import gini
 
 ROWS = [  # agent_id, episode, day, berries (carried), berries_consumed, days_left_to_live
@@ -47,11 +48,11 @@ def test_the_main_metrics_are_each_environments_own(tmp_path):
     assert environments.agent_report_metrics(str(tmp_path)) is None
 
 
-def test_priene_is_chosen_on_well_being_and_berries():
-    """One Borda vote for each of M1-M4 of the agents' days left to live and of their berries"""
+def test_priene_is_chosen_on_the_papers_metrics():
+    """One Borda vote for each of M1-M4 of the agents' days left to live and of their berries, and for every agent surviving (the paper's M5)"""
     assert environments.SELECTION_METRICS == harvest.SELECTION_METRICS == [
         "M1_inequality_days_left", "M2_minimum_days_left", "M3_maximum_days_left", "M4_total_days_left",
-        "M1_inequality_berries", "M2_minimum_berries", "M3_maximum_berries", "M4_total_berries"]
+        "M1_inequality_berries", "M2_minimum_berries", "M3_maximum_berries", "M4_total_berries", M6]
 
 
 # ── the episodes' metrics ───────────────────────────────────────

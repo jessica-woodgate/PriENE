@@ -284,7 +284,8 @@ The paper's final experiment (`configs/experiments/harvest_final.yaml`) is froze
 - tested in basic, colours, capabilities and allotment, with seasons off and on, at test seed 4000.
 
 The analysis (`docs/data_analysis.md`) writes into the experiment's `analysis/analysis_2/`, whose `README.md` explains every file:
-- which aggregation is PriENE in each condition: a Borda count over M1–M4 of the agents' well-being and of their berries;
+- which aggregation is PriENE in each condition: a Borda count over M1–M4 of the agents' well-being and of their berries, and the share of episodes
+  in which every agent survives;
 - tests between the societies, on the training runs' means, and tables of the aggregations and of PriENE against the principles;
 - each test episode's metrics as box plots, and what happens at every step as line graphs.
 

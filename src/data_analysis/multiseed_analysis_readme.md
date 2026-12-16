@@ -12,13 +12,19 @@ berries held.
 
 **The metrics.** M1 inequality (Gini, lower is better), M2 minimum, M3 maximum and M4 total, across the agents. M5 and M6 are about
 survival. M6 is the share of episodes in which all {agents} agents are alive on day {days}; an agent that dies on day {days} counts as alive, as at every
-other step. M6 was added after the results had been seen, and has no part in choosing PriENE.
+other step. M6 was added after the results had been seen.
+
+**The paper's names.** The paper's M5 (robustness) is M6 here (`M6_all_survive`). M5 here (`M5_robustness`, the episode's length) isn't reported in the
+paper. M1-M4 are the same. Everything in `{episode_folder}/latex/paper/` uses the paper's names; its csvs keep the names used here in `metric`, with
+the paper's in `paper_metric`.
 
 **PriENE.** In each condition, the aggregation ({candidates}) with the most Borda points. Each of {votes} metrics has one vote: it ranks the
 aggregations by their mean over the training seeds, and gives the first {most} points and the last 0 (ties share points). The voters:
-{voters}. A tie for first place is broken by ranking the tied aggregations among themselves, then by their total standardised advantage
+{voters}.
+These are the paper's M1-M5. M6 votes although it was added after the results had been seen: the vote was made consistent with the paper
+(`docs/data_analysis.md`, *Deviations*). The episode's length, days alive and health don't vote. A tie for first place is broken by ranking the tied aggregations among themselves, then by their total standardised advantage
 (`{episode_folder}/selection.csv`, `tie_break`). Chosen: {priene}. Over all the conditions together (each metric averaged over them
-first): {overall}.
+first): {overall}. `analysis_voting/` (`aggregation_voting.py`) counts the same ballots by other methods, as a check.
 
 ## `{episode_folder}/`: each episode's metrics
 
@@ -43,9 +49,21 @@ The results behind them, for the main metrics (days left, berries, days alive an
 |---|---|
 | `episodes.csv` | every test episode's metrics |
 | `per_seed.csv` | each training run's mean over its episodes: the observations every test uses |
-| `contrasts.csv` | every aggregation against every other society; `priene` marks the chosen aggregation's rows, which are also in `priene_contrasts.csv` |
+| `contrasts.csv` | every aggregation against every other society; `priene` marks the chosen aggregation's rows, which are also in `priene_contrasts.csv`. `better` is "tie" if the difference is below 1e-12 |
 | `aggregation_contrasts.csv` | the aggregations against each other |
-| `across_conditions.csv` | all the conditions together: whether the societies differ, and whether how they differ depends on the condition |
+| `across_conditions.csv` | all {conditions} conditions together: whether the societies differ, and whether how they differ depends on the condition |
+
+**Two variance analyses.** `across_conditions.csv` is over all {conditions} conditions. The paper's, `latex/paper/table_anova.tex` and `.csv`, is the same
+analysis over the six scenarios the paper reports (allotment, capabilities and colours, without and with seasons; no basic), so their values differ.
+
+**The Holm corrections.** Every p value is corrected within one condition and metric, over:
+
+| Where | The comparisons corrected together |
+|---|---|
+| `contrasts.csv`, `priene_contrasts.csv`, Table B, and the paper's `table_priene_vs_principles_significance` | every aggregation with every principle, PriENE having been chosen from the same runs |
+| `aggregation_contrasts.csv`, Table A, and the paper's aggregation tables | the pairs of aggregations |
+| the paper's PriENE-against-principles tables and box plots: the shading of the best and those not significantly different from it | the 10 pairs of the five societies shown |
+| `best_societies.csv`, the box plots' marks here | every pair of societies |
 
 **The box plots' marks**, here and in `{step_metric_folder}/`. {marks}
 It isn't the tables' test: the tables compare with PriENE, and correct over fewer pairs. So a `*`

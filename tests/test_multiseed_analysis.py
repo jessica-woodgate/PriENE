@@ -16,7 +16,7 @@ from src.data_analysis.environments import harvest
 from src.data_analysis.shared.plotting import BEST, DIFFERENT, NOT_DIFFERENT, best_societies
 from src.data_analysis.shared.provenance import file_sha256
 from src.data_analysis.shared.societies import AGGREGATIONS, PRIENE, PRINCIPLES
-from src.data_analysis.shared.statistics import ALL_CONDITIONS, run_level_contrasts
+from src.data_analysis.shared.statistics import ALL_CONDITIONS, across_conditions, run_level_contrasts
 from src.data_analysis.shared.tables import comparison, table_html
 from tests.test_loading import write_run
 
@@ -123,15 +123,15 @@ def test_each_episodes_metrics_and_run_means_are_the_reports(whole):
     assert (table(results, "m6_per_seed")["mean"] == 0.5).all()
 
 
-def test_priene_is_the_aggregation_with_the_most_borda_points_on_well_being_and_berries(whole):
+def test_priene_is_the_aggregation_with_the_most_borda_points_on_the_papers_metrics(whole):
     _, results = whole
     selection = table(results, "selection")
     assert set(selection["test_condition"]) == {"basic_noseasons", ALL_CONDITIONS}
     assert [c for c in selection if c.startswith("rank_")] == [f"rank_{m}" for m in sorted(harvest.SELECTION_METRICS)]
     rows = selection[selection["test_condition"] == "basic_noseasons"].set_index("aggregation")
     assert rows.index[rows["selected"]].tolist() == ["veto"] and rows["borda_points"].idxmax() == "veto"
-    #8 metrics x (3 + 2 + 1 + 0) points
-    assert rows["borda_points"].sum() == 48
+    #9 metrics x (3 + 2 + 1 + 0) points
+    assert rows["borda_points"].sum() == 54
     contrasts, priene = table(results, "contrasts"), table(results, "priene_contrasts")
     family = contrasts[(contrasts["test_condition"] == "basic_noseasons") & (contrasts["metric"] == "M4_total_berries")]
     assert len(family) == 4 * 4 and set(family[family["priene"]]["society_a"]) == {"veto"} == set(priene["society_a"])
@@ -182,7 +182,8 @@ def test_the_papers_files_are_written_and_the_analysis_left_as_it_was(paper):
     assert {os.path.dirname(path) for path in written} == {out}
     stems = [f"table_{t}{s}.tex" for t in ["aggregations", "priene_vs_principles"] for s in ["", "_no_seasons", "_seasons", "_significance"]]
     for name in stems + [f"fig_boxplot_m{i}.tex" for i in range(1, 6)] + ["fig_boxplot_figures.tex", "table_borda.tex", "table_condorcet.tex",
-                                                                          "voting_results.csv", "paper_provenance.json"]:
+                                                                          "table_anova.tex", "table_anova.csv", "voting_results.csv",
+                                                                          "paper_provenance.json"]:
         assert os.path.join(out, name) in written, name
 
 
@@ -190,15 +191,15 @@ def test_the_papers_vote_is_the_one_that_chose_priene(paper):
     results, _, votes, out = paper
     points = table(results, "selection").set_index(["test_condition", "aggregation"])["borda_points"]
     for row in votes.to_dict("records"):
-        assert row["ballots"] == 8 and row["chosen"] == results["priene"][row["test_condition"]] == "veto"
+        assert row["ballots"] == 9 and row["chosen"] == results["priene"][row["test_condition"]] == "veto"
         assert all(row[f"borda_{a}"] == pytest.approx(points[(row["test_condition"], a)]) for a in AGGREGATIONS)
     with open(os.path.join(out, "table_borda.tex")) as file:
         text = file.read()
-    assert r"Each of 8 metrics is one ballot" in text and text.count(r"\textbf{veto (") == 9
+    assert r"Each of 9 metrics is one ballot" in text and r"M\fsub5 (robustness)" in text and text.count(r"\textbf{veto (") == 9
 
 
-def test_the_papers_p_values_are_corrected_over_the_societies_shown(paper):
-    """The aggregations' 6 pairs are the analysis's own family, so their p are its; PriENE and the principles' are over their 10 pairs"""
+def test_the_papers_p_values_are_the_analysiss(paper):
+    """The aggregations' 6 pairs, and PriENE's 4 of the 16 comparisons of every aggregation with every principle"""
     results, _, _, out = paper
     shown = pd.read_csv(os.path.join(out, "table_aggregations_significance.csv"))
     both = table(results, "aggregation_contrasts")
@@ -207,6 +208,34 @@ def test_the_papers_p_values_are_corrected_over_the_societies_shown(paper):
     assert len(merged) == 6 * 6 * 8 and merged["p_holm_x"].to_numpy() == pytest.approx(merged["p_holm_y"].to_numpy())
     principles = pd.read_csv(os.path.join(out, "table_priene_vs_principles_significance.csv"))
     assert set(principles["a"]) == {PRIENE} and len(principles) == 6 * 9 * 4
+    against = pd.concat([table(results, "priene_contrasts"), table(results, "m6_priene_contrasts")]).rename(columns={"society_b": "b"})
+    merged = principles.merge(against, on=["test_condition", "metric", "b"])
+    assert len(merged) == len(principles) and merged["p_holm_x"].to_numpy() == pytest.approx(merged["p_holm_y"].to_numpy(), nan_ok=True)
+    with open(os.path.join(out, "table_priene_vs_principles_significance.tex")) as file:
+        assert "the Holm correction is over the 16 comparisons of each of the four aggregation mechanisms" in file.read()
+
+
+def test_the_papers_variance_analysis_is_over_its_six_scenarios(paper):
+    """across_conditions' analysis without basic, with the uncorrected df, so not across_conditions.csv's (8 conditions)"""
+    results, _, _, out = paper
+    anova = pd.read_csv(os.path.join(out, "table_anova.csv")).set_index(["metric", "effect"])
+    assert len(anova) == 9 * 4
+    #8 societies, 3 seeds, 6 scenarios; 4 aggregations
+    dfs = {effect: tuple(anova.loc[("M4_total_berries", effect), ["df_effect", "df_error"]]) for effect, _ in paper_outputs.ANOVA_EFFECTS}
+    assert dfs == {"society": (7, 14), "condition": (5, 80), "society:condition": (35, 80), "aggregation:condition": (15, 40)}
+    run_means = table(results, "per_seed")
+    six = across_conditions(run_means[~run_means["test_condition"].str.startswith("basic")], AGGREGATIONS).set_index(["metric", "effect"])
+    assert anova.loc["M4_total_berries"][["F", "p"]].to_numpy() == pytest.approx(six.loc["M4_total_berries"].loc[anova.loc["M4_total_berries"].index, ["F", "p"]].to_numpy())
+
+
+def test_the_paper_calls_every_agent_surviving_m5_and_leaves_out_the_episodes_length(paper):
+    _, _, _, out = paper
+    for path in files(out):
+        if path.endswith((".tex", ".csv")):
+            with open(path) as file:
+                text = file.read()
+            assert "M5_robustness" not in text and text.count("M6_all_survive,") == text.count("M6_all_survive,M5 (robustness),"), path
+            assert path.endswith(".csv") or not ("M6" in text or r"\fsub6" in text), path
 
 
 def test_the_papers_tables_need_its_scenarios(whole):

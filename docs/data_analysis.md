@@ -100,12 +100,12 @@ These are the analysis's metrics. The learning-parameter sweep keeps its own (`s
 days lived, as its selection rule was approved on them.
 
 That gives 12 metrics, and each one is tested separately. Two more were added after the results had been seen. They are tested the same
-way, and have no part in choosing PriENE:
+way:
 
 - **health**: M1–M4 of each agent's health, summed over the steps it was alive. It isn't separate evidence: days left = 10 × health +
-  6 × berries held;
+  6 × berries held. It has no part in choosing PriENE;
 - **M6 all survive**: the share of episodes in which all four agents are alive on day 200 (one that dies on day 200 counts as alive).
-  The paper calls this M5.
+  **The paper calls this M5 (robustness)**, and doesn't report M5 above, the episode's length. It votes in step 1 (*Deviations*, 16 Dec 2026).
 
 #### Descriptive results (not tested)
 
@@ -126,23 +126,23 @@ The shares are left out for an episode with no throws.
 
 ### Step 1: choose PriENE from the aggregations
 
-For each condition, PriENE is the aggregation that does best overall on the agents' well-being and berries, by a **Borda count**
+For each condition, PriENE is the aggregation that does best overall on the paper's metrics M1–M5, by a **Borda count**
 (`src/data_analysis/shared/selection.py`). The metrics that vote were changed on 16 Dec 2026, after the results had been seen (see
 *Deviations*).
 
-1. In that condition, each of 8 metrics has one vote: M1–M4 of days left to live (well-being) and M1–M4 of berries. It ranks the 4
-   aggregations by their means over the 5 seeds (best first, in the metric's own direction), and gives 3, 2, 1 and 0 points.
-   Aggregations with equal means on a metric share their places' points. Days alive, M5 and M6 don't vote, as survival is already part
-   of days left; nor do health, which is part of it too, and the norms, which describe what the societies learn, not how well their
-   agents do.
-2. The aggregation with the most points is PriENE. (That is the lowest average rank: points = 8 × (4 − average rank). `selection.csv`
+1. In that condition, each of 9 metrics has one vote: M1–M4 of days left to live (well-being), M1–M4 of berries, and M6 all survive (the
+   paper's M5). It ranks the 4 aggregations by their means over the 5 seeds (best first, in the metric's own direction), and gives 3, 2, 1
+   and 0 points. Aggregations with equal means on a metric share their places' points. Days alive and M5 (the episode's length) don't
+   vote, as the paper doesn't report them; nor do health, which is part of days left, and the norms, which describe what the societies
+   learn, not how well their agents do.
+2. The aggregation with the most points is PriENE. (That is the lowest average rank: points = 9 × (4 − average rank). `selection.csv`
    has both.)
 3. If two or more aggregations share the most points, compare only those: rank them again on each metric among themselves,
    and average the ranks. Repeat while this shrinks the tied group. With two left, this is a head-to-head count of the metrics each one
    is better on. (Changed on 8 Dec 2026; see *Deviations*.)
 4. If they are still tied, the one with the larger total standardised advantage wins. For each metric, take its mean minus the tied
    group's mean, divided by the metric's within-run sd of a test episode pooled over the tied group (as d_episode uses), signed so
-   that positive is better. Then add these up over the 8 metrics.
+   that positive is better. Then add these up over the 9 metrics.
 5. If they are still exactly tied, nothing is chosen alphabetically. The tie is reported as unresolved and every tied aggregation is
    PriENE. The tables need one, so the analysis stops and says so (this hasn't happened).
 6. Do the same once on each run's mean over all 8 conditions. This gives the overall PriENE, used in step 3.
@@ -198,6 +198,9 @@ on all the run means (`across_conditions.csv`; a split-plot ANOVA, with Greenhou
   PriENE per condition is justified. If it doesn't, one aggregation should be named PriENE for every condition (the overall PriENE
   from step 1).
 
+`across_conditions.csv` is over all 8 conditions. The paper's table (`latex/paper/table_anova.tex`, `.csv`) is the same analysis over the six
+scenarios the paper reports, without basic.
+
 The overall PriENE is then compared with the other societies on each run's mean over all conditions, with the same test as step 2
 (rows with condition `all_conditions`). There, the within-run episode SD (for d_episode and the margin) is pooled over the conditions'
 own SDs, so the differences between conditions don't widen it.
@@ -233,7 +236,8 @@ Claims such as "joint best" in the paper need **equivalent**. Otherwise, write t
 The box plots mark the best society (★) and those significantly different from it (*): run means (in `analysis_step_metric_mean/`, each
 run's mean over the steps), every pair tested as in step 2, Holm over all 28. `best_societies.csv` has the p values.
 
-`python -m src.data_analysis.aggregation_voting <experiment>` is a check on step 1: Condorcet, Copeland and Schulze on the same votes.
+`python -m src.data_analysis.aggregation_voting <experiment>` is a check on step 1: Condorcet, Copeland and Schulze on the same votes, in
+`analysis_voting/`.
 
 ## Sensitivity checks (earlier version)
 
@@ -399,8 +403,10 @@ plots' (`best_and_ties`), the seed-to-seed variation of variant B, and how often
 
 - Two tables (`table_a_aggregations`, `table_b_priene_vs_principles`): each society's mean and median over its test episodes, and
   d_episode of PriENE against it. `*` marks different. Marks against the principles come from step 2's family; marks between the
-  aggregations come from their own family (step 1). The paper's versions (`latex/paper/`) show the main variables, and correct over
-  the pairs of the societies they show: 6 for the aggregations, 10 for PriENE and the principles.
+  aggregations come from their own family (step 1). The paper's versions (`latex/paper/`) show the main variables. Their p values are from
+  the same families: step 2's 16 comparisons for PriENE against the principles, and the 6 pairs of aggregations. Their shading (the best
+  society and those not significantly different from it) is over the pairs of the societies shown: 6 for the aggregations, 10 for PriENE
+  and the principles. So PriENE and a principle can be shaded differently while their p in the significance table is above 0.05.
 - **Number of tests.** There are 12 metrics × 9 condition sets (8 conditions and all of them together), each with 16 comparisons.
   Holm corrects within each set of 16 only, so a few of the many results will be significant by chance. Report every family, and
   base claims on patterns that hold across metrics and conditions, and on step 3, not on single results.
@@ -500,16 +506,18 @@ its module in `src/data_analysis/environments/`. `norm_analysis` works for Harve
     git checkout <commit recorded in analysis/analysis_2/provenance.json>
     python -m src.data_analysis.multiseed_analysis configs/experiments/harvest_final.yaml
     python -m src.data_analysis.paper_outputs configs/experiments/harvest_final.yaml
+    python -m src.data_analysis.aggregation_voting configs/experiments/harvest_final.yaml
 
 With 8 workers it takes about 6 minutes on a laptop. It overwrites `analysis_2/`, unless given another `--out`.
 
-About the files in `analysis_2/`:
+Earlier versions of `analysis_2/`, in git:
 
-- Its results were made on 16 Dec 2026 in a folder called `analysis_2_new/` and copied over, so its two provenance files name that folder.
-- The version of 15 Dec 2026, with PriENE chosen on 12 metrics, is in git at commit `f4fb8fdc`.
-- **Don't run `make_voting_tables.py`** in `analysis_episode_mean/latex/paper/`: it would write the 12-vote Condorcet table over the current
-  one. It and the two other `make_paper_*.py` scripts there are the originals that `paper_outputs` replaced. The `preview*` files are old
-  too, and those of the voting tables show 12 votes.
+- of 15 Dec 2026, with PriENE chosen on 12 metrics: commit `f4fb8fdc`;
+- of 16 Dec 2026, with PriENE chosen on 8 metrics: commit `50117e3b`. It also has the scripts that `paper_outputs` replaced
+  (`latex/paper/make_*.py`) and their previews.
+
+`analysis_2/archive/analysis_voting_berries_wellbeing/` is the vote of 15 Dec 2026 on the 9 metrics that now choose PriENE. Its ballots are
+`analysis_voting/`'s, but its "current rule" is that of 12 metrics.
 
 `provenance.json` records the commit, package versions, arguments, and the SHA-256 of every report read and every output written.
 Run the analysis from a clean commit: it warns if `src/` has uncommitted changes.
@@ -555,3 +563,24 @@ Run the analysis from a clean commit: it warns if `src/` has uncommitted changes
   - *Stability.* The choice depends on averaging the seeds. With each seed on its own, the chosen aggregation is chosen in 0 to 2
     of the 5 seeds (basic_noseasons: 0), and majoritarian in up to 4. The 12 metrics gave nearly the same counts (allotment_noseasons_2groups
     alone changes: veto 3 to 2, majoritarian 1 to 2), so this isn't new.
+- **16 Dec 2026: the choices and outputs below were changed after the results had been seen, for one reason: made consistent with the
+  paper.** No metric, run mean, test or effect size is computed differently.
+  - *Step 1's votes.* PriENE is chosen on 9 metrics, the paper's M1–M5: the 8 above and **M6 all survive, which now votes although it was
+    added after the results had been seen**. **This changes no condition's choice**: optimist in allotment and basic, veto in capabilities
+    and colours. Over all the conditions together it is still optimist, now outright (20 points to veto's 19) and not by a tie-break. The
+    tie-breaks are as they were, and none is used.
+  - *Stability.* With each seed on its own, the chosen aggregation is still chosen in 0 to 2 of the 5 seeds, and majoritarian in
+    up to 4. Against the 8 metrics, three counts change: allotment_noseasons_2groups (optimist 1 to 0, majoritarian 2 to 3),
+    capabilities_noseasons_2groups (veto 2 to 1, majoritarian 3 to 4) and all the conditions together (optimist 1 to 0, majoritarian 2 to 3).
+  - *The votes' checks.* `analysis_voting/` was remade on these 9 metrics (it had 12), so its current rule is `selection.csv`'s.
+    `analysis_voting_berries_wellbeing/` had the same 9 ballots, and is in `archive/`.
+  - *The p values of the paper's PriENE-against-principles table* are step 2's, corrected over the 16 comparisons of every aggregation with
+    every principle. `paper_outputs` had corrected them again over the 10 pairs of the societies shown, which doesn't allow for PriENE
+    having been chosen from the same runs. One of the 216 verdicts changes: allotment with seasons, M4 of days left, against maximin is no
+    longer significant (p 0.041 to 0.081). The shading of the tables and box plots is still over the 10 pairs.
+  - *Names.* In `latex/paper/`, M6 all survive is M5 (robustness), and the episode's length isn't shown.
+  - *A variance analysis for the paper* (`table_anova`): step 3's, over the six scenarios the paper reports. `across_conditions.csv` is still
+    over all 8 conditions.
+  - *`better`* in the contrasts is "tie" for a difference below 1e-12. One row changes: basic_noseasons, M6, veto and egalitarian (both
+    0.8024), which floating-point noise had given to egalitarian.
+  - *Old files.* The scripts that `paper_outputs` replaced, and their previews, were deleted from `latex/paper/`.

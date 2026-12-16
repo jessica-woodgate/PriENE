@@ -15,8 +15,7 @@ counting the same ballots:
         Copeland score (pairwise wins minus losses) is a cross-check
 
 Reads multiseed_analysis's results (<experiment folder>/analysis/analysis_2/analysis_episode_mean/: per_seed.csv, health_per_seed.csv and
-m6_per_seed.csv, and selection.csv, the rule's choice). Writes into analysis_2/analysis_voting_check/ (not analysis_voting/, where
-harvest_final has an earlier vote on other metrics):
+m6_per_seed.csv, and selection.csv, the rule's choice). Writes into analysis_2/analysis_voting/:
     ranking.csv -- per condition, a row per aggregation: Borda total, mean and rank, Copeland score, Schulze rank, the current rule's rank
     condorcet.csv -- per condition: the ballots used and dropped, the Condorcet winner (if any), the cycles, and each method's winner
     ballots.csv -- every ballot: each aggregation's rank on it (1 = best; tied ones share the mean of their positions)
@@ -43,7 +42,7 @@ from src.data_analysis.shared.provenance import checksums, provenance
 from src.data_analysis.shared.statistics import ALL_CONDITIONS, averaged_over_conditions
 
 LOGGER = logging.getLogger(__name__)
-FOLDER = "analysis_voting_check"
+FOLDER = "analysis_voting"
 #the analysis's run means: the main metrics', health's (if the environment has it) and M6's
 RUN_MEANS = ["per_seed.csv", "health_per_seed.csv", "m6_per_seed.csv"]
 #one ballot per metric, from the means over seeds; or one per metric and seed

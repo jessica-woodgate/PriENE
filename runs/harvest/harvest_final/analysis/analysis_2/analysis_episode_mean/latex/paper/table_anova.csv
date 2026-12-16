@@ -1,0 +1,37 @@
+metric,paper_metric,effect,F,df_effect,df_error,epsilon,p
+M1_inequality_days_left,"M1 (inequality), wellbeing",society,35.86570240794224,7,28,1.0,2.4232377585096266e-12
+M1_inequality_days_left,"M1 (inequality), wellbeing",condition,877.3333895157052,5,160,0.5735201325911745,1.1952519024872753e-66
+M1_inequality_days_left,"M1 (inequality), wellbeing",society:condition,14.83374823918854,35,160,0.5735201325911745,9.70175856411093e-21
+M1_inequality_days_left,"M1 (inequality), wellbeing",aggregation:condition,3.733476415704348,15,80,0.529966376322189,0.0022351524947910855
+M1_inequality_berries,"M1 (inequality), berries",society,13.134135762052473,7,28,1.0,2.2850231760726283e-07
+M1_inequality_berries,"M1 (inequality), berries",condition,1024.3716182758685,5,160,0.5006596072638723,4.147177117526145e-61
+M1_inequality_berries,"M1 (inequality), berries",society:condition,6.699977317371793,35,160,0.5006596072638723,1.015761521817445e-09
+M1_inequality_berries,"M1 (inequality), berries",aggregation:condition,1.166860160053975,15,80,0.47843418019601064,0.34411808153265555
+M2_minimum_days_left,"M2 (minimum), wellbeing",society,18.91225534802099,7,28,1.0,4.630051403389673e-09
+M2_minimum_days_left,"M2 (minimum), wellbeing",condition,443.8183345309013,5,160,0.34635574806842906,1.9348367876853366e-33
+M2_minimum_days_left,"M2 (minimum), wellbeing",society:condition,19.989621026239625,35,160,0.34635574806842906,5.431150739306123e-16
+M2_minimum_days_left,"M2 (minimum), wellbeing",aggregation:condition,3.590299712521695,15,80,0.2714659119431121,0.021025345294740247
+M2_minimum_berries,"M2 (minimum), berries",society,13.564181031755714,7,28,1.0,1.6426087822928472e-07
+M2_minimum_berries,"M2 (minimum), berries",condition,330.15205710628896,5,160,0.4380969974687412,1.712223163221032e-37
+M2_minimum_berries,"M2 (minimum), berries",society:condition,16.752253944499955,35,160,0.4380969974687412,1.1595597817095474e-17
+M2_minimum_berries,"M2 (minimum), berries",aggregation:condition,2.2506362377893994,15,80,0.3315560852617706,0.07886389029366495
+M3_maximum_days_left,"M3 (maximum), wellbeing",society,157.74649166941413,7,28,1.0,8.922084028614869e-21
+M3_maximum_days_left,"M3 (maximum), wellbeing",condition,925.8927080309164,5,160,0.3259155593733992,1.5512230574600754e-39
+M3_maximum_days_left,"M3 (maximum), wellbeing",society:condition,15.207881700649043,35,160,0.3259155593733992,8.078512129988608e-13
+M3_maximum_days_left,"M3 (maximum), wellbeing",aggregation:condition,7.128089340823255,15,80,0.31156147556708913,0.0003579424265585437
+M3_maximum_berries,"M3 (maximum), berries",society,68.7052969372146,7,28,1.0,6.030575537667677e-16
+M3_maximum_berries,"M3 (maximum), berries",condition,394.7906013043581,5,160,0.28311112844019654,1.0491228267985347e-26
+M3_maximum_berries,"M3 (maximum), berries",society:condition,3.9900405867266007,35,160,0.28311112844019654,0.000613878975172617
+M3_maximum_berries,"M3 (maximum), berries",aggregation:condition,1.330035187410488,15,80,0.2719058387310461,0.29036750832659797
+M4_total_days_left,"M4 (total), wellbeing",society,19.885751766605647,7,28,1.0,2.637287588894752e-09
+M4_total_days_left,"M4 (total), wellbeing",condition,2643.8573774335355,5,160,0.28491392562816115,4.8580013034710975e-45
+M4_total_days_left,"M4 (total), wellbeing",society:condition,12.210220695852987,35,160,0.28491392562816115,6.653929269407485e-10
+M4_total_days_left,"M4 (total), wellbeing",aggregation:condition,2.3851497286859455,15,80,0.2643841921197004,0.08403319330954616
+M4_total_berries,"M4 (total), berries",society,4.110749292264952,7,28,1.0,0.0032042089304368648
+M4_total_berries,"M4 (total), berries",condition,1287.6010055376764,5,160,0.29970703957800154,6.872523107799486e-40
+M4_total_berries,"M4 (total), berries",society:condition,4.535177357408439,35,160,0.29970703957800154,0.0001315560273833381
+M4_total_berries,"M4 (total), berries",aggregation:condition,0.9378517815155889,15,80,0.297424526434411,0.46677973773901815
+M6_all_survive,M5 (robustness),society,21.540306487185816,7,28,1.0,1.0638272284866548e-09
+M6_all_survive,M5 (robustness),condition,163.14067836075756,5,160,0.5513368376517678,1.0342003537946367e-34
+M6_all_survive,M5 (robustness),society:condition,17.88705260123298,35,160,0.5513368376517678,1.1562373733587792e-22
+M6_all_survive,M5 (robustness),aggregation:condition,4.6450923439469465,15,80,0.4194627298935531,0.001357452069597636

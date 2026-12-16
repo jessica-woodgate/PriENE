@@ -45,6 +45,13 @@ def test_with_two_societies_the_main_test_is_the_paired_t_test():
     assert row["d_episode"] == pytest.approx(np.mean(a) - np.mean(b)) and row["better"] == "a"
 
 
+def test_a_difference_of_only_floating_point_noise_is_a_tie():
+    a = [1.0, 2.5, 3.0, 4.2]
+    noise, real = ([x + step for x in a[::-1]] for step in (1e-15, 1e-6))
+    assert st.run_level_contrasts(seed_means_of({"a": a, "b": noise})).iloc[0]["better"] == "tie"
+    assert st.run_level_contrasts(seed_means_of({"a": a, "b": real})).iloc[0]["better"] == "b"
+
+
 def test_the_aggregations_are_tested_against_the_others_and_against_each_other_in_families_of_their_own():
     values = {"baseline": NOISE, "maximin": [n + 1 for n in NOISE[::-1]], "average": [n + 2 for n in NOISE], "veto": [5, 5.1, 5.2, 5.1, 5]}
     means = pd.concat([seed_means_of(values, condition=c) for c in ("c", "d")], ignore_index=True)

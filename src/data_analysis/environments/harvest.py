@@ -60,10 +60,11 @@ MAIN_METRICS = list(METRICS)
 EXTRA_VARIABLES = {"health": "health"}
 EXTRA_METRICS = [f"{name}_{variable}" for variable in EXTRA_VARIABLES for name, _ in STATISTICS]
 LOWER_IS_BETTER = {metric for metric in METRICS + EXTRA_METRICS if metric.startswith("M1_inequality")}
-#the metrics PriENE's aggregation is chosen on, one Borda vote each (docs/data_analysis.md step 1): M1-M4 of the agents' well-being (days
-#left to live) and of berries. Not days alive or M5, which are about survival and so already in days left; and not the norms: more norms,
-#or a larger share of cooperative ones, is how the societies differ in what they learn, not an outcome for the agents
-SELECTION_METRICS = [f"{name}_{variable}" for variable in ["days_left", "berries"] for name, _ in STATISTICS]
+#the metrics PriENE's aggregation is chosen on, one Borda vote each (docs/data_analysis.md step 1): the paper's M1-M5, which are M1-M4 of the
+#agents' well-being (days left to live) and of berries, and M6 (shared/step_metrics.py: the share of episodes every agent survives), the
+#paper's M5. Not the episode's length (M5 here) or days alive, which the paper doesn't report; and not the norms: more norms, or a larger
+#share of cooperative ones, is how the societies differ in what they learn, not an outcome for the agents
+SELECTION_METRICS = [f"{name}_{variable}" for variable in ["days_left", "berries"] for name, _ in STATISTICS] + ["M6_all_survive"]
 #the variables' names in the figures and tables; the comparison tables' metrics, M1-M4 of each variable in this order; the box plot
 #sheets' rows (the step sheets have the first three, so the two kinds line up); and the variables added up over an agent's steps
 VARIABLE_LABELS = {"days_left": "well-being (days left to live)", "berries": "berries (held + eaten)", "health": "health",

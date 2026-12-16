@@ -14,6 +14,8 @@ from src.data_analysis.shared.loading import ID_COLUMNS
 ALPHA = 0.05
 #two societies are equivalent if their difference is within +/- this many within-run sds of a single test episode
 EQUIVALENCE_MARGIN = 0.2
+#a difference smaller than this is floating-point noise: neither society is called better
+TIE = 1e-12
 #the 'condition' that is each run's mean over every test condition
 ALL_CONDITIONS = "all_conditions"
 
@@ -162,7 +164,7 @@ def run_level_contrasts(seed_means, focal=None, pairs=None, margin=EQUIVALENCE_M
                          "difference": estimate, "se": se, "ci_low": estimate - t_critical * se, "ci_high": estimate + t_critical * se,
                          "ci_low_family": estimate - t_family * se, "ci_high_family": estimate + t_family * se,
                          "df": df_resid, "t": t, "p": 2 * stats.t.sf(abs(t), df_resid) if se > 0 else np.nan,
-                         "better": a if sign * estimate > 0 else (b if sign * estimate < 0 else "tie"),
+                         "better": "tie" if abs(estimate) < TIE else (a if sign * estimate > 0 else b),
                          "d_episode": estimate / within_sd if within_sd and within_sd > 0 else np.nan,
                          "d_seed_means": cohens_d(runs_a["mean"], runs_b["mean"]), "margin": raw_margin, "p_equivalence": p_equivalence})
         table = pd.DataFrame(rows)
