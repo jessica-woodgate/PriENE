@@ -62,13 +62,9 @@ Every file's rows are in a fixed order (sorted by society, condition, then the r
 import argparse
 import concurrent.futures
 import glob
-import hashlib
 import importlib
 import json
 import os
-import platform
-import subprocess
-import sys
 import time
 
 import numpy as np
@@ -76,6 +72,7 @@ import pandas as pd
 
 from src import antecedent as ant
 from src.data_analysis import antecedent_scoring as scoring
+from src.data_analysis.shared.provenance import checksums, file_sha256, provenance
 from src.step_log import FILE_PREFIX, FILE_SUFFIX
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -430,14 +427,6 @@ def _map(function, tasks, workers):
         return list(pool.map(function, tasks))
 
 
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        for block in iter(lambda: file.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def prepare(folder, environment=None, workers=1, stability_episodes=STABILITY_EPISODES, comparisons=True, log=print):
     """
     Pass 1 over every step log under folder: fit each fit's boundaries. Returns a dict with the fits, their fitted specs and well-being
@@ -671,20 +660,6 @@ def _action_steps_check(steps_table, file):
             ", ".join(sorted(set(short["action"]))) + f" ({file})"}
 
 
-def provenance(folder, out, arguments, inputs):
-    def git(*command):
-        try:
-            return subprocess.run(["git", "-C", REPO, *command], capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
-    versions = {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}
-    outputs = {name: _sha256(os.path.join(out, name)) for name in sorted(os.listdir(out)) if name != "provenance.json"}
-    return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", "src")),
-            "command": [os.path.basename(sys.executable)] + sys.argv, "arguments": arguments, "versions": versions,
-            "machine": {"system": platform.system(), "architecture": platform.machine()},
-            "inputs": {os.path.relpath(path, folder): _sha256(path) for path in inputs}, "outputs": outputs}
-
-
 # ── the selection by log-loss ─────────────────────────────────────
 
 def score_raw(task):
@@ -887,7 +862,7 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
                  "smoothing": smoothing, "max_features": max_features, "stability_episodes": list(stability_episodes),
                  "add_features": list(add_features)}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump({**provenance(folder, out, arguments, loaded["paths"]), "seconds": timings}, file, indent=2)
+        json.dump({**provenance(out, arguments, checksums(loaded["paths"], folder)), "seconds": timings}, file, indent=2)
         file.write("\n")
     log(f"chosen: {', '.join(chosen) or '(none)'}; {main['share']:.2%} of uncertainty explained; {timings['total']:.0f} s; written to {out}")
     return {"out": out, "chosen": chosen, "selections": selections, "share_table": share_table, "action_table": action_table,
@@ -1012,7 +987,7 @@ def run_accuracy(folder, out=None, environment=None, workers=1, min_gain=MIN_GAI
     arguments = {"experiment": folder, "out": out, "environment": loaded["environment"], "workers": workers, "min_gain": min_gain,
                  "max_features": max_features, "stability_episodes": list(stability_episodes)}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(folder, out, arguments, loaded["paths"]), file, indent=2)
+        json.dump(provenance(out, arguments, checksums(loaded["paths"], folder)), file, indent=2)
         file.write("\n")
     log(f"chosen: {', '.join(chosen) or '(none)'}; fidelity {score:.4f}; written to {out}")
     return {"out": out, "chosen": chosen, "fidelity": score, "selections": selections, "fidelity_table": fidelity_table,
@@ -1060,7 +1035,7 @@ def refit(folder, artefact, buckets, out=None, workers=1, log=print):
     record = {**main, "well_being_boundaries": well_being, "features": [by_name[s["name"]] for s in main["features"]],
               "fitted": {**main.get("fitted", {}), "buckets": buckets},
               "selection": {**main.get("selection", {}), "refitted_from": os.path.relpath(os.path.abspath(artefact), REPO),
-                            "refitted_from_sha256": _sha256(artefact),
+                            "refitted_from_sha256": file_sha256(artefact),
                             "note": f"the features {os.path.basename(artefact)} chose, in its order, refitted into {buckets} buckets; "
                                     "not chosen again, so the selection's scores are the main artefact's"}}
     os.makedirs(out)
@@ -1085,9 +1060,9 @@ def refit(folder, artefact, buckets, out=None, workers=1, log=print):
         file.write("\n".join(lines))
     arguments = {"experiment": folder, "out": out, "refit": os.path.abspath(artefact), "buckets": buckets, "workers": workers}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(folder, out, arguments, paths), file, indent=2)
+        json.dump(provenance(out, arguments, checksums(paths, folder)), file, indent=2)
         file.write("\n")
-    log(f"refitted into {buckets} buckets: {os.path.join(out, 'antecedent.json')} (SHA-256 {_sha256(os.path.join(out, 'antecedent.json'))})")
+    log(f"refitted into {buckets} buckets: {os.path.join(out, 'antecedent.json')} (SHA-256 {file_sha256(os.path.join(out, 'antecedent.json'))})")
     return {"out": out, "record": record, "boundaries": table}
 
 

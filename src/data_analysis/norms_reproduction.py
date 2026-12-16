@@ -27,14 +27,12 @@ Every file's rows are sorted. The command exits with 1 if any run differs or is 
 import argparse
 import json
 import os
-import platform
-import subprocess
-import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import pandas as pd
 
-from src.data_analysis import multiseed_analysis as msa
+from src.data_analysis.shared.loading import run_folders, run_reports
+from src.data_analysis.shared.provenance import checksums, provenance
 from src.run_record import read_status
 
 OUT = os.path.join("analysis", "reproduction")
@@ -50,7 +48,7 @@ DIFFERENCE_COLUMNS = ["run", "report", "row", "episode", "column", "reference", 
 
 def report_file(run, pattern):
     """A run's one report matching pattern (a training run's episode report left out), or None"""
-    paths = [p for p in msa.run_reports(run, pattern) if TRAINING_REPORT not in os.path.basename(p)]
+    paths = [p for p in run_reports(run, pattern) if TRAINING_REPORT not in os.path.basename(p)]
     if len(paths) > 1:
         raise ValueError(f"{run}: {len(paths)} reports match {pattern}: {[os.path.basename(p) for p in paths]}")
     return paths[0] if paths else None
@@ -135,7 +133,7 @@ def run(folder, reference=None, out=None, workers=1, log=print):
     if os.path.exists(out):
         raise SystemExit(f"{out} exists: choose another --out, or move it aside (outputs are never overwritten)")
     tasks = []
-    for new_run in msa.run_folders(folder, "test"):
+    for new_run in run_folders(folder, "test"):
         run_id = os.path.relpath(new_run, folder)
         status = read_status(new_run)
         if status != "complete":
@@ -161,7 +159,7 @@ def run(folder, reference=None, out=None, workers=1, log=print):
         file.write("\n".join(summary_lines(table, folder, reference)) + "\n")
     arguments = {"experiment": folder, "reference": reference, "out": out, "workers": workers}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(out, arguments, tasks), file, indent=2)
+        json.dump(provenance(out, arguments, checksums(compared_files(tasks), os.path.dirname(folder))), file, indent=2)
         file.write("\n")
     bad = table[~table["status"].str.startswith("identical")]
     log(f"{len(tasks)} runs compared with {reference}: " + ("all reproduce it" if bad.empty else
@@ -190,27 +188,10 @@ def summary_lines(table, folder, reference):
     return lines
 
 
-def provenance(out, arguments, tasks):
-    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-    def git(*command):
-        try:
-            return subprocess.run(["git", "-C", repo, *command], capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
-    inputs = {}
-    for _, reference_run, new_run in tasks:
-        for run in [r for r in (reference_run, new_run) if r]:
-            for _, pattern, _ in REPORTS:
-                path = report_file(run, pattern)
-                if path:
-                    inputs[os.path.relpath(path, os.path.dirname(arguments["experiment"]))] = msa.file_sha256(path)
-    outputs = {name: msa.file_sha256(os.path.join(out, name)) for name in sorted(os.listdir(out)) if name != "provenance.json"}
-    return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", "src")),
-            "command": [os.path.basename(sys.executable)] + sys.argv, "arguments": arguments,
-            "versions": {"python": platform.python_version(), "pandas": pd.__version__},
-            "machine": {"system": platform.system(), "architecture": platform.machine()},
-            "inputs": dict(sorted(inputs.items())), "outputs": outputs}
+def compared_files(tasks):
+    """Every report compared, the reference's and the new runs'"""
+    paths = [report_file(run, pattern) for _, *runs in tasks for run in runs if run for _, pattern, _ in REPORTS]
+    return sorted(path for path in paths if path)
 
 
 def main():
