@@ -503,6 +503,14 @@ its module in `src/data_analysis/environments/`. `norm_analysis` works for Harve
 
 With 8 workers it takes about 6 minutes on a laptop. It overwrites `analysis_2/`, unless given another `--out`.
 
+About the files in `analysis_2/`:
+
+- Its results were made on 16 Dec 2026 in a folder called `analysis_2_new/` and copied over, so its two provenance files name that folder.
+- The version of 15 Dec 2026, with PriENE chosen on 12 metrics, is in git at commit `f4fb8fdc`.
+- **Don't run `make_voting_tables.py`** in `analysis_episode_mean/latex/paper/`: it would write the 12-vote Condorcet table over the current
+  one. It and the two other `make_paper_*.py` scripts there are the originals that `paper_outputs` replaced. The `preview*` files are old
+  too, and those of the voting tables show 12 votes.
+
 `provenance.json` records the commit, package versions, arguments, and the SHA-256 of every report read and every output written.
 Run the analysis from a clean commit: it warns if `src/` has uncommitted changes.
 
