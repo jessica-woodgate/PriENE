@@ -2021,7 +2021,7 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 
 ### Antecedent selection, second version (15 December 2026)
 
-Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which writes `<pilot>/analysis/throw_rate_diagnostic/`). Phase 1's notes above describe the first selection, which still runs with `--scoring accuracy`. No norms config was changed: pinning the new artefacts is still to be decided.
+Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which wrote `<pilot>/analysis/throw_rate_diagnostic/`; the script was removed on 16 December 2026 and is at the git tag `pre-analysis-cleanup`, and its results are kept). Phase 1's notes above describe the first selection, which still runs with `--scoring accuracy`. No norms config was changed: pinning the new artefacts is still to be decided.
 
 **What changed**
 
