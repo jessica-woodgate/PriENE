@@ -18,7 +18,7 @@ and line numbers are the old ones.
      gives optimist. Before, it was veto.
 4. **`legacy_analysis.py` is deleted;** the paper's supplement won't use it.
 5. **Fruit Market and Commons Harvest have no main metrics for now.**
-6. Not answered, so nothing is deleted: `run.py graphs` and its classes, `--scoring accuracy`, `throw_rate_diagnostic.py`.
+6. `run.py graphs` and its classes, `--scoring accuracy` and `throw_rate_diagnostic.py` are deleted (decided at Checkpoint 2).
 
 ## Checkpoint 2: the result
 
@@ -47,8 +47,11 @@ All are `python -m src.data_analysis.<command>`, from the project's folder.
 - **The paper's scripts are in `paper_outputs`,** which takes PriENE's identity, the degrees of freedom and the standard errors from the
   analysis rather than fixing or working them out. It also makes `table_borda.tex`, which had no generator.
 - **Removed:** `legacy_analysis`, `descriptive_analysis`, and from `multiseed_analysis` the other ways of computing the metrics, mixed models
-  (now in the simulation), learning curves and summaries. `git show pre-analysis-cleanup:<file>` recovers any of it.
-- One copy each of the functions listed in section 2.3 that the kept analyses use. `src/data_analysis` went from 8,688 to 7,193 lines.
+  (now in the simulation), learning curves and summaries.
+- **Removed after Checkpoint 2:** `run.py graphs` with `DataAnalysis`, `society_analysis.py` and `NormProcessing` (`merge_episode_norms` stays,
+  as the norm analysis uses it); the first antecedent selection (`--scoring accuracy`); `throw_rate_diagnostic.py`. Their results in `runs/`
+  are kept. `git show pre-analysis-cleanup:<file>` recovers any of it.
+- One copy each of the functions listed in section 2.3 that the kept analyses use. `src/data_analysis` went from 8,688 to 6,083 lines.
 
 ### Final structure
 
@@ -57,10 +60,10 @@ src/data_analysis/
   multiseed_analysis.py, paper_outputs.py, norm_analysis.py          the analyses
   aggregation_voting.py, norms_reproduction.py, norm_sensitivity.py, analysis_null_simulation.py     checks
   antecedent_selection.py, antecedent_scoring.py                     upstream of the norm experiments
+  norm_processing.py                                                 merges a norm over a run's episodes (shared/norms.py uses it)
   run_manifest.py                                                    lists an experiment's files
   shared/         loading, statistics, selection, step_metrics, tables, plotting, norms, norm_plots, societies, provenance
   environments/   what is specific to harvest, fruit_market and commons_harvest
-  society_analysis.py, norm_processing.py (its class), throw_rate_diagnostic.py      not decided (below)
 ```
 
 ### Verification
@@ -78,7 +81,9 @@ uncommitted.
 | Reproduction and sensitivity checks | identical |
 | Simulation | p values within 3e-15 |
 | Paper's comparison and significance tables | identical. The box plots' numbers are too. The Borda and Condorcet tables now have 8 votes, as decided |
-| Test suite | 1,909 passed, 2 expected failures |
+| Antecedent selection and its quartile refit, after the later deletions, on the real pilot | every file identical, except `provenance.json` |
+| Reference outputs, after removing the `graphs` step | its 110 hashes removed; the same run's other 273 are unchanged |
+| Test suite, after the later deletions | 1,884 passed, 2 expected failures |
 
 ### Results: where they are
 
@@ -99,11 +104,7 @@ uncommitted.
 
 ### Still to decide
 
-1. Replace `analysis_2/` with `analysis_2_new/`?
-2. Delete `run.py graphs` and its classes (`DataAnalysis`, `society_analysis.py`, `NormProcessing`)? It tests episodes as if they were
-   independent. Deleting it also removes about 110 reference hashes.
-3. Delete `antecedent_selection --scoring accuracy`? It reproduces the superseded first selection.
-4. Delete `throw_rate_diagnostic.py`? It has done its job, but `docs/norms_analysis.md` cites it.
+Replace `analysis_2/` with `analysis_2_new/`?
 
 Short names used below: `msa` = `src/data_analysis/multiseed_analysis.py`, `desc` = `src/data_analysis/descriptive_analysis.py`. Other
 files without a path are in `src/data_analysis/`.
