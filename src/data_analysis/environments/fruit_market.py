@@ -17,11 +17,10 @@ from src.fruit_market.labels import COOPERATIVE_NORM_LABELS as LABELS
 NAME = "fruit_market"
 EPISODE_REPORTS = "fm_model_episode_reports_*.csv"
 NORM_METRICS = norms.EPISODE_NORM_COLUMNS
-#no main, selection or table metrics: its episode report's own columns are analysed as they are
+#no main or selection metrics yet: multiseed_analysis needs them, norm_analysis doesn't
 MAIN_METRICS = []
 LOWER_IS_BETTER = set()
 SELECTION_METRICS = []
-TABLES = []
 DESCRIPTIVE_METRICS = list(norms.NORM_METRICS)
 COOPERATIVE_NORM_LABELS = frozenset(LABELS)
 NEED_FEATURES = [("min_other_well_being", "lowest"), ("hungry_players_nearby", "above_lowest"), ("others_low_well_being", "any_low"),

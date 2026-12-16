@@ -11,7 +11,10 @@ import pandas as pd
 import pytest
 
 from src.data_analysis import aggregation_voting as av
-from src.data_analysis import multiseed_analysis as msa
+from src.data_analysis.multiseed_analysis import EPISODE_FOLDER, analysis_folder
+from src.data_analysis.shared.selection import selection_everywhere
+from src.data_analysis.shared.statistics import ALL_CONDITIONS
+from src.data_analysis.shared.step_metrics import M6
 
 HIGHER, LOWER = "M4_total_berries", "M1_inequality_berries"
 
@@ -160,20 +163,18 @@ def analysis(tmp_path):
     """An experiment's analysis folder in which a is slightly ahead in two seeds of three and far behind in the third"""
     everything = pd.concat([run_means({HIGHER: {"a": [11, 11, 1], "b": [10, 10, 10]}, LOWER: {"a": [0.1, 0.1, 0.9], "b": [0.2, 0.2, 0.2]}}, c)
                             for c in ["basic_noseasons", "colours_noseasons"]])
-    original = msa.environments.ORIGINAL_CALCULATION
-    #the metrics split over the two folders, as the real ones are
-    for location, metric in [(msa.SHARED, HIGHER), (original, LOWER)]:
-        os.makedirs(msa.location_folder(str(tmp_path / "analysis"), location))
-        everything[everything["metric"] == metric].to_csv(os.path.join(msa.location_folder(str(tmp_path / "analysis"), location), "per_seed.csv"), index=False)
-    metrics = [HIGHER, LOWER]
-    pd.concat([msa.selection(everything, ["a", "b"], metrics), msa.selection(msa.averaged_over_conditions(everything), ["a", "b"], metrics)]
-              ).to_csv(os.path.join(msa.location_folder(str(tmp_path / "analysis"), original), "selection.csv"), index=False)
+    survival = pd.concat([run_means({M6: {"a": [1, 1, 0.8], "b": [0.5, 0.5, 0.5]}}, c) for c in ["basic_noseasons", "colours_noseasons"]])
+    folder = os.path.join(analysis_folder(str(tmp_path)), EPISODE_FOLDER)
+    os.makedirs(folder)
+    for name, table in [("per_seed", everything), ("m6_per_seed", survival),
+                        ("selection", selection_everywhere(everything, ["a", "b"], [HIGHER, LOWER]))]:
+        table.to_csv(os.path.join(folder, f"{name}.csv"), index=False)
     return tmp_path
 
 
 def test_the_whole_vote_next_to_the_current_rule(analysis):
     result = av.analyse(str(analysis), log=lambda message: None, seeds=av.SEPARATE, metrics=[HIGHER, LOWER])
-    assert set(result["condorcet"]["test_condition"]) == {"basic_noseasons", "colours_noseasons", msa.ALL_CONDITIONS}
+    assert set(result["condorcet"]["test_condition"]) == {"basic_noseasons", "colours_noseasons", ALL_CONDITIONS}
     #the seeds' means favour b, the ballots a (4 of 6)
     assert set(result["condorcet"]["current_winner"]) == {"b"}
     assert set(result["condorcet"]["borda_winner"]) == set(result["condorcet"]["schulze_winner"]) == {"a"}
@@ -185,17 +186,15 @@ def test_the_whole_vote_next_to_the_current_rule(analysis):
 
 
 def test_the_vote_is_never_written_into_the_results_it_reads(analysis):
-    own = msa.location_folder(str(analysis / "analysis"), msa.environments.ORIGINAL_CALCULATION)
-    with pytest.raises(ValueError, match="never into them"):
-        av.analyse(str(analysis), out=own, metrics=[HIGHER, LOWER])
+    own = analysis_folder(str(analysis))
+    for out in [own, os.path.join(own, EPISODE_FOLDER)]:
+        with pytest.raises(ValueError, match="never into them"):
+            av.analyse(str(analysis), out=out, metrics=[HIGHER, LOWER])
+    #the default isn't the folder of harvest_final's earlier votes either
+    assert av.FOLDER not in ("analysis_voting", "analysis_voting_berries_wellbeing")
 
 
 # --- one ballot per metric, from the means over seeds ---
-
-def test_m6_votes_and_m5_does_not():
-    assert "M6_all_survive" in av.VOTING_METRICS and "M6_all_survive" not in msa.LOWER_IS_BETTER
-    assert set(msa.SELECTION_METRICS) - set(av.VOTING_METRICS) == {"M5_robustness"}
-
 
 def test_averaging_the_seeds_gives_one_ballot_per_metric():
     #a is ahead in two seeds of three, but its mean (7) is below b's (8)
@@ -212,18 +211,17 @@ def test_a_society_without_every_seed_has_no_mean():
         av.averaged_over_seeds(pd.concat([means, means]))
 
 
-def test_the_averaged_vote_reads_m6_from_the_second_analysis(analysis):
-    with pytest.raises(FileNotFoundError, match="m6_per_seed.csv"):
-        av.analyse(str(analysis), metrics=[HIGHER, LOWER, av.second.M6])
-    folder = analysis / "analysis" / av.second.FOLDER / av.second.EPISODE_FOLDER
-    os.makedirs(folder)
-    pd.concat([run_means({av.second.M6: {"a": [1, 1, 0.8], "b": [0.5, 0.5, 0.5]}}, c) for c in ["basic_noseasons", "colours_noseasons"]]
-              ).to_csv(folder / "m6_per_seed.csv", index=False)
-    result = av.analyse(str(analysis), log=lambda message: None, plots=False, metrics=[HIGHER, LOWER, av.second.M6])
-    assert result["out"] == str(analysis / "analysis" / av.second.FOLDER / av.FOLDER)
+def test_the_averaged_vote_can_have_other_metrics_than_the_rule(analysis):
+    result = av.analyse(str(analysis), log=lambda message: None, plots=False, metrics=[HIGHER, LOWER, M6])
+    assert result["out"] == os.path.join(analysis_folder(str(analysis)), av.FOLDER)
     assert set(result["condorcet"]["ballots"]) == {3}
     #the means favour b on the two metrics and a on M6
     assert set(result["condorcet"]["borda_winner"]) == set(result["condorcet"]["schulze_winner"]) == {"b"}
     with open(os.path.join(result["out"], "summary.md")) as file:
         text = file.read()
     assert "over the 3 training seeds: 3 ballots per condition" in text and "added M6_all_survive" in text
+    os.remove(os.path.join(analysis_folder(str(analysis)), EPISODE_FOLDER, "m6_per_seed.csv"))
+    with pytest.raises(ValueError, match="metrics with no results: .*M6_all_survive"):
+        av.analyse(str(analysis), metrics=[HIGHER, LOWER, M6])
+    with pytest.raises(FileNotFoundError, match="run multiseed_analysis first"):
+        av.analyse(str(analysis), analysis=str(analysis))

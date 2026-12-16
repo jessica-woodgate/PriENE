@@ -1,22 +1,22 @@
 """
-Choosing among the aggregations by voting, next to the current rule (step 1 of docs/data_analysis.md, multiseed_analysis.selection),
-which stays as it is and still decides which aggregation the tests and tables call PriENE. Descriptive ranking only: nothing is tested.
+A check of how PriENE is chosen: other ways of counting the votes, next to the rule itself (step 1 of docs/data_analysis.md,
+shared/selection.py: a Borda count), which alone decides which aggregation the tests and tables call PriENE. Descriptive ranking only:
+nothing is tested.
 
     python -m src.data_analysis.aggregation_voting configs/experiments/harvest_final.yaml
 
 The candidates are the aggregations. Each metric is one voter with one vote per condition: it ranks the candidates by their means over the
 training seeds, best first in the metric's own direction (--seeds separate: each metric at each seed is a voter, ranking the run means of
-that seed). The metrics: the current rule's without M5, and with M6 (VOTING_METRICS; --metrics names others, health's too). Two ways of
+that seed). The metrics: the rule's (SELECTION_METRICS; --metrics names others: any of the analysis's, health's and M6 too). Two ways of
 counting the same ballots:
     Borda count -- with n candidates, a ballot gives its first n - 1 points and its last 0; tied candidates share their positions' points
     Condorcet -- the candidates head to head, by how many ballots rank one strictly above the other. The Condorcet winner beats every
         other; there may be none (a cycle, or a drawn pair), so the Schulze method (strongest paths) gives the full ranking, and the
         Copeland score (pairwise wins minus losses) is a cross-check
 
-Reads the analysis's results on the original metrics in its folder (multiseed_analysis.analysis_folder: <experiment folder>/analysis/, or
-its analysis_1/ if it has one; analysis_shared/ and analysis_agent_totals/'s per_seed.csv, and the latter's selection.csv: the current
-rule's choice), and M6 and health from the second analysis's (descriptive_analysis; analysis_2/analysis_episode_mean/'s m6_per_seed.csv and
-health_per_seed.csv). Writes into the second analysis's analysis_voting/, or the first's if no metric is from the second:
+Reads multiseed_analysis's results (<experiment folder>/analysis/analysis_2/analysis_episode_mean/: per_seed.csv, health_per_seed.csv and
+m6_per_seed.csv, and selection.csv, the rule's choice). Writes into analysis_2/analysis_voting_check/ (not analysis_voting/, where
+harvest_final has an earlier vote on other metrics):
     ranking.csv -- per condition, a row per aggregation: Borda total, mean and rank, Copeland score, Schulze rank, the current rule's rank
     condorcet.csv -- per condition: the ballots used and dropped, the Condorcet winner (if any), the cycles, and each method's winner
     ballots.csv -- every ballot: each aggregation's rank on it (1 = best; tied ones share the mean of their positions)
@@ -35,15 +35,17 @@ import os
 import numpy as np
 import pandas as pd
 
-from src.data_analysis import descriptive_analysis as second
-from src.data_analysis import multiseed_analysis as msa
+from src.data_analysis.environments import LOWER_IS_BETTER, SELECTION_METRICS
+from src.data_analysis.multiseed_analysis import EPISODE_FOLDER, analysis_folder
+from src.data_analysis.shared.loading import experiment_folder
+from src.data_analysis.shared.plotting import pyplot
+from src.data_analysis.shared.provenance import checksums, provenance
+from src.data_analysis.shared.statistics import ALL_CONDITIONS, averaged_over_conditions
 
 LOGGER = logging.getLogger(__name__)
-FOLDER = "analysis_voting"
-#the metrics that vote: the current rule's, with M6 (do all agents survive) in place of M5 (how long the episode lasts)
-VOTING_METRICS = [m for m in msa.SELECTION_METRICS if m != second.M5] + [second.M6]
-#the metrics only the second analysis has, by the name of their file (<name>_per_seed.csv)
-EXTRA_METRICS = {"m6": [second.M6], "health": second.HEALTH_METRICS}
+FOLDER = "analysis_voting_check"
+#the analysis's run means: the main metrics', health's (if the environment has it) and M6's
+RUN_MEANS = ["per_seed.csv", "health_per_seed.csv", "m6_per_seed.csv"]
 #one ballot per metric, from the means over seeds; or one per metric and seed
 AVERAGED, SEPARATE = "averaged", "separate"
 #the averaged ballots' training_seed
@@ -229,11 +231,11 @@ def vote_by_condition(seed_means, chosen_table, candidates, metrics, lower_is_be
     """
     if seeds not in (AVERAGED, SEPARATE):
         raise ValueError(f"seeds must be {AVERAGED} or {SEPARATE}, not {seeds!r}")
-    every = pd.concat([seed_means, msa.averaged_over_conditions(seed_means)], ignore_index=True)
+    every = pd.concat([seed_means, averaged_over_conditions(seed_means)], ignore_index=True)
     if seeds == AVERAGED:
         every = averaged_over_seeds(every)
     results = {}
-    for condition in sorted(seed_means["test_condition"].unique()) + [msa.ALL_CONDITIONS]:
+    for condition in sorted(seed_means["test_condition"].unique()) + [ALL_CONDITIONS]:
         group = every[every["test_condition"] == condition]
         ballots, dropped = build_ballots(group, candidates, metrics, lower_is_better, atol, rtol, missing)
         result = vote(ballots)
@@ -277,7 +279,7 @@ def ranking_table(results):
 
 def pairwise_plot(results, path):
     """pairwise.png: a panel per condition; each cell the number of ballots ranking its row above its column, coloured by the share"""
-    plt = msa._pyplot()
+    plt = pyplot()
     from matplotlib.colors import LinearSegmentedColormap
     colours = LinearSegmentedColormap.from_list("head_to_head", HEATMAP_COLOURS)
     columns = 3
@@ -396,9 +398,9 @@ def explanation(results, lower_is_better, training_seeds):
     listed = lambda chosen: ", ".join(chosen) or "none"
     return (EXPLANATION_AVERAGED if averaged else EXPLANATION).format(
         candidates=", ".join(first["ballots"].columns), metrics=metrics, seeds=training_seeds, ballots=metrics * training_seeds,
-        lower=", ".join(m for m in names if m in lower_is_better) or "none of them", all=msa.ALL_CONDITIONS, conditions=conditions,
+        lower=", ".join(m for m in names if m in lower_is_better) or "none of them", all=ALL_CONDITIONS, conditions=conditions,
         pooled=metrics * training_seeds * conditions, metric_names=listed(names), half=f"{metrics / 2:g}",
-        added=listed([m for m in names if m not in msa.SELECTION_METRICS]), left_out=listed([m for m in msa.SELECTION_METRICS if m not in names]))
+        added=listed([m for m in names if m not in SELECTION_METRICS]), left_out=listed([m for m in SELECTION_METRICS if m not in names]))
 
 
 def summary(results, lower_is_better, training_seeds):
@@ -441,38 +443,27 @@ def summary(results, lower_is_better, training_seeds):
     return "\n".join(lines)
 
 
-def read_inputs(analysis, metrics=None, episode_means=None):
-    """The metrics' run means (default: the selection metrics; analysis_shared/ and the original calculation's per_seed.csv, and for
-    those only the second analysis has, M6's and health's in its folder episode_means), the current rule's choices (the original
-    calculation's selection.csv), and the paths read"""
-    metrics = msa.SELECTION_METRICS if metrics is None else metrics
-    original = msa.location_folder(analysis, msa.environments.ORIGINAL_CALCULATION)
-    paths = [os.path.join(msa.location_folder(analysis, msa.SHARED), "per_seed.csv"), os.path.join(original, "per_seed.csv"),
-             os.path.join(original, "selection.csv")]
-    absent = [p for p in paths if not os.path.exists(p)]
-    if absent:
-        raise FileNotFoundError(f"{', '.join(absent)}: run multiseed_analysis with --aggregations first")
-    extra = [os.path.join(episode_means or "", f"{name}_per_seed.csv") for name, its in EXTRA_METRICS.items() if set(its) & set(metrics)]
-    absent = [p for p in extra if not os.path.exists(p)]
-    if absent:
-        raise FileNotFoundError(f"{', '.join(absent)}: run descriptive_analysis first")
-    seed_means = pd.concat([pd.read_csv(p) for p in paths[:2] + extra], ignore_index=True)
-    return seed_means[seed_means["metric"].isin(metrics)], pd.read_csv(paths[2]), paths + extra
+def read_inputs(analysis, metrics=SELECTION_METRICS):
+    """The metrics' run means, the rule's choices (selection.csv), and the paths read, from the analysis's folder"""
+    folder = os.path.join(analysis, EPISODE_FOLDER)
+    choice = os.path.join(folder, "selection.csv")
+    if not os.path.exists(choice):
+        raise FileNotFoundError(f"{choice}: run multiseed_analysis first")
+    paths = [path for path in (os.path.join(folder, name) for name in RUN_MEANS) if os.path.exists(path)]
+    seed_means = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
+    return seed_means[seed_means["metric"].isin(metrics)], pd.read_csv(choice), paths + [choice]
 
 
 def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plots=True, log=print, seeds=AVERAGED, metrics=None):
-    folder = msa.experiment_folder(path)
-    analysis = analysis or msa.analysis_folder(folder)
-    metrics = list(VOTING_METRICS if metrics is None else metrics)
-    second_analysis = os.path.join(folder, "analysis", second.FOLDER)
-    if out is None:
-        needs_second = any(set(its) & set(metrics) for its in EXTRA_METRICS.values())
-        out = os.path.join(second_analysis if needs_second else analysis, FOLDER)
-    seed_means, chosen_table, inputs = read_inputs(analysis, metrics, os.path.join(second_analysis, second.EPISODE_FOLDER))
+    folder = experiment_folder(path)
+    analysis = analysis or analysis_folder(folder)
+    metrics = list(SELECTION_METRICS if metrics is None else metrics)
+    out = out or os.path.join(analysis, FOLDER)
+    seed_means, chosen_table, inputs = read_inputs(analysis, metrics)
     if os.path.abspath(out) in {os.path.abspath(analysis)} | {os.path.abspath(os.path.dirname(p)) for p in inputs}:
-        raise ValueError("the vote is written next to the current analysis's results, never into them")
+        raise ValueError("the vote is written next to the analysis's results, never into them")
     candidates = sorted(chosen_table["aggregation"].unique())
-    results = vote_by_condition(seed_means, chosen_table, candidates, metrics, msa.LOWER_IS_BETTER, atol, rtol, missing, seeds)
+    results = vote_by_condition(seed_means, chosen_table, candidates, metrics, LOWER_IS_BETTER, atol, rtol, missing, seeds)
     os.makedirs(os.path.join(out, "pairwise"), exist_ok=True)
     ranking, condorcet = ranking_table(results), condorcet_table(results)
     ranking.to_csv(os.path.join(out, "ranking.csv"), index=False)
@@ -483,12 +474,11 @@ def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plo
     if plots:
         pairwise_plot(results, os.path.join(out, "pairwise.png"))
     with open(os.path.join(out, "summary.md"), "w") as file:
-        file.write(summary(results, msa.LOWER_IS_BETTER, seed_means["training_seed"].nunique()))
+        file.write(summary(results, LOWER_IS_BETTER, seed_means["training_seed"].nunique()))
     arguments = {"experiment": path, "analysis": analysis, "out": out, "seeds": seeds, "atol": atol, "rtol": rtol, "missing": missing,
-                 "candidates": candidates, "metrics": metrics, "lower_is_better": sorted(set(metrics) & msa.LOWER_IS_BETTER)}
-    record = msa.provenance(folder, out, arguments, ["pairwise"])
-    #what the vote read: the current analysis's outputs (the test reports behind them are record["inputs"])
-    record["analysis_inputs"] = {os.path.relpath(p, folder): msa.file_sha256(p) for p in inputs}
+                 "candidates": candidates, "metrics": metrics, "lower_is_better": sorted(set(metrics) & LOWER_IS_BETTER)}
+    #the inputs are the analysis's outputs (the test reports behind them are in its own provenance.json)
+    record = provenance(out, arguments, checksums(inputs, folder), ["pairwise"])
     with open(os.path.join(out, "provenance.json"), "w") as file:
         json.dump(record, file, indent=2)
     if record["uncommitted_changes"]:
@@ -500,13 +490,11 @@ def analyse(path, analysis=None, out=None, atol=0.0, rtol=0.0, missing=DROP, plo
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment", help="An experiment's folder or its experiment file (as multiseed_analysis takes)")
-    parser.add_argument("--analysis", help="The current analysis's folder to read (default <experiment folder>/analysis, or its "
-                                           "analysis_1/ if it has one)")
-    parser.add_argument("--out", help=f"Where to write (default {FOLDER}/ in {second.FOLDER}/, or in the current analysis's folder if no "
-                                      "metric is from the second analysis)")
+    parser.add_argument("--analysis", help="The analysis's folder to read (default multiseed_analysis's: <experiment folder>/analysis/analysis_2)")
+    parser.add_argument("--out", help=f"Where to write (default {FOLDER}/ in the analysis's folder)")
     parser.add_argument("--seeds", choices=[AVERAGED, SEPARATE], default=AVERAGED,
                         help="A ballot per metric, from the means over seeds (default), or one per metric and seed")
-    parser.add_argument("--metrics", nargs="+", default=VOTING_METRICS, help="The metrics that vote (default: M1-M4 and M6)")
+    parser.add_argument("--metrics", nargs="+", default=SELECTION_METRICS, help="The metrics that vote (default: those PriENE is chosen on)")
     parser.add_argument("--atol", type=float, default=0.0, help="Values within atol + rtol x their size are tied (default: only if equal)")
     parser.add_argument("--rtol", type=float, default=0.0)
     parser.add_argument("--missing", choices=[DROP, WORST, ERROR], default=DROP,

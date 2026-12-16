@@ -312,6 +312,9 @@ def test_the_norms_are_described_in_their_own_files(harvest_experiment):
     runs = results["per_seed"]
     veto_proportion = runs[(runs["metric"] == "cooperative_proportion") & (runs["society"] == "veto")]["mean"]
     assert set(veto_proportion) == {1.0}
+    #the same order every run (norms are collected in sets): by condition, society, seeds (most first), then the norm
+    norms = pd.read_csv(output(root, "norms.csv"))
+    assert norms["norm"].tolist() == norms.sort_values(["test_condition", "society", "seeds", "norm"], ascending=[True, True, False, True])["norm"].tolist()
     with open(output(root, "provenance.json")) as file:
         record = json.load(file)
     assert record["arguments"]["antecedent"].endswith("antecedent.json") and len(record["arguments"]["antecedent_sha256"]) == 64

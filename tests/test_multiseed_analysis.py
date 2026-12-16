@@ -1,452 +1,215 @@
 """
-The multi-seed analysis (src/data_analysis/multiseed_analysis.py) on a synthetic experiment with a known difference: society "kind" gives
-every agent 2 more berries than "baseline" in every episode, on top of a training-seed effect and a test-episode effect shared by both
-(as when both are tested on the same test episodes). The aggregation levels, the mixed model, the paired tests, consistency, norms,
-learning curves and the report of incomplete runs and mixed machines are checked.
+The analysis (src/data_analysis/multiseed_analysis.py): its comparison tables and box plot marks on known values, then the whole of it on
+a small synthetic experiment whose societies differ by a known amount, and the paper's tables (paper_outputs.py) made from its results.
 """
 import json
 import os
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
-from src.data_analysis import environments, multiseed_analysis as msa
+
+from src.data_analysis import multiseed_analysis as msa
+from src.data_analysis import paper_outputs
 from src.data_analysis.environments import harvest
-from src.data_analysis.environments.harvest import METRICS
-from src.run_record import write_status
+from src.data_analysis.shared.plotting import BEST, DIFFERENT, NOT_DIFFERENT, best_societies
+from src.data_analysis.shared.provenance import file_sha256
+from src.data_analysis.shared.societies import AGGREGATIONS, PRIENE, PRINCIPLES
+from src.data_analysis.shared.statistics import ALL_CONDITIONS, run_level_contrasts
+from src.data_analysis.shared.tables import comparison, table_html
+from tests.test_loading import write_run
 
-SEEDS = [1, 2, 3, 4, 5]
-EPISODES = 20
-CONDITION = "colours_4agents_10days"
-EFFECT = 2
-#the society's total berries (M4 of berries), which "kind" raises by 4 x EFFECT
-BERRIES = "M4_total_berries"
-
-
-def write_run(folder, mode, society, seed, condition, agent_rows=None, episode_rows=None, norms=None, train_rewards=None,
-              status="complete", architecture="arm64"):
-    os.makedirs(os.path.join(folder, "data", "results", "current_run"), exist_ok=True)
-    with open(os.path.join(folder, "run.json"), "w") as file:
-        json.dump({"configuration": {"mode": mode, "society": society, "seed": seed, "condition": condition},
-                   "machine": {"architecture": architecture, "gpus": []}}, file)
-    write_status(folder, status, **({"pid": 999999} if status == "running" else {}))
-    results = os.path.join(folder, "data", "results", "current_run")
-    if agent_rows is not None:
-        pd.DataFrame(agent_rows).to_csv(os.path.join(results, f"agent_reports_colours_{society}.csv"), index=False)
-        pd.DataFrame(episode_rows).to_csv(os.path.join(results, f"model_episode_reports_colours_{society}.csv"), index=False)
-    if norms is not None:
-        with open(os.path.join(results, f"colours_{society}_emerged_norms.json"), "w") as file:
-            json.dump(norms, file)
-    if train_rewards is not None:
-        pd.DataFrame({"episode": range(1, len(train_rewards) + 1), "mean_reward": train_rewards}).to_csv(
-            os.path.join(results, f"model_episode_reports_train_basic_{society}.csv"), index=False)
+quiet = lambda message: None
 
 
-@pytest.fixture(scope="module")
-def experiment(tmp_path_factory):
-    root = tmp_path_factory.mktemp("analysis") / "exp"
+# ── the comparison tables and the marks ─────────────────────────
+
+def test_the_comparison_table_is_signed_marked_and_leaves_prienes_own_cell_blank():
+    metrics = ["M1_inequality_berries", "M2_minimum_berries"]
+    values = {"average": (0.1, 5), "veto": (0.3, 4)}
+    long = pd.DataFrame([{"test_condition": "c", "metric": m, "society": s, "value": v + d} for s, pair in values.items()
+                         for m, v in zip(metrics, pair) for d in (0, 0, 0.03)])
+    #average minus veto; PriENE is veto, the second of the pair, so the effects are turned round
+    contrasts = pd.DataFrame([{"test_condition": "c", "metric": m, "society_a": "average", "society_b": "veto", "d_episode": d, "p_holm": p}
+                              for m, d, p in [("M1_inequality_berries", -0.5, 0.01), ("M2_minimum_berries", 0.4, 0.2)]])
+    table = comparison(long, contrasts, ["average", "veto"], {"c": "veto"}, metrics).set_index(["metric", "column"])
+    m1, m2 = table.loc[("M1_inequality_berries", "average")], table.loc[("M2_minimum_berries", "average")]
+    assert (m1["effect"], m1["significant"], m1["better_than_priene"], m1["best"]) == (0.5, True, True, True)
+    assert (m2["effect"], m2["significant"], m2["better_than_priene"], m2["best"]) == (-0.4, False, False, True)
+    assert m1["mean"] == pytest.approx(0.11) and m1["median"] == pytest.approx(0.1)
+    assert np.isnan(table.loc[("M1_inequality_berries", "veto"), "effect"]) and not table.loc[("M1_inequality_berries", "veto"), "significant"]
+    page = table_html(table.reset_index(), "A", "note")
+    assert "class='f better'" in page and "+0.50*" in page and "-0.40*" not in page
+
+
+def test_each_society_is_marked_against_the_best_in_the_metrics_direction():
+    #b is clearly different from the others; a and c aren't from each other
+    values = {"a": [1.0, 1.2, 1.1], "b": [5.0, 5.1, 5.2], "c": [1.1, 1.1, 1.2]}
+    means = pd.DataFrame([{"test_condition": "c", "metric": m, "society": s, "training_seed": i, "mean": v} for m in ["M1_inequality_berries", "M2_minimum_berries"]
+                          for s, runs in values.items() for i, v in enumerate(runs)])
+    table = best_societies(means).set_index(["metric", "society"])
+    assert table.loc["M1_inequality_berries", "status"].to_dict() == {"a": BEST, "b": DIFFERENT, "c": NOT_DIFFERENT}
+    assert table.loc["M2_minimum_berries", "status"].to_dict() == {"a": DIFFERENT, "b": BEST, "c": DIFFERENT}
+    assert table.loc[("M2_minimum_berries", "a"), "difference_from_best"] == pytest.approx(-4) and np.isnan(table.loc[("M2_minimum_berries", "b"), "p_holm"])
+
+
+# ── the whole analysis ──────────────────────────────────────────
+
+#each society's agents have this many more berries, and better health: the order of the list, but with veto the best
+EFFECTS = {s: i for i, s in enumerate(PRINCIPLES + [a for a in AGGREGATIONS if a != "veto"] + ["veto"])}
+SEEDS = (1, 2, 3)
+
+
+def write_experiment(root, conditions=("basic_noseasons",), effects=EFFECTS):
+    """len(effects) societies x 3 seeds per condition, 6 episodes of 4 agents and 5 days (agent 3 dies on day 3 of the odd episodes)"""
     rng = np.random.default_rng(0)
-    seed_effect = {s: rng.normal(0, 1.5) for s in SEEDS}
-    episode_effect = {e: rng.normal(0, 1.0) for e in range(1, EPISODES + 1)}
-    for society, extra in [("baseline", 0), ("kind", EFFECT)]:
-        for seed in SEEDS:
-            agent_rows, episode_rows = [], []
-            for episode in range(1, EPISODES + 1):
-                for agent in range(4):
-                    berries = max(0, round(3 + agent + extra + seed_effect[seed] + episode_effect[episode] + rng.normal(0, 0.5)))
-                    agent_rows += [{"agent_id": agent, "episode": episode, "day": day, "berries": 0, "berries_consumed": berries if day == 10 else 0,
-                                    "days_left_to_live": 5} for day in range(1, 11)]
-                episode_rows.append({"episode": episode, "num_emerged_norms": 3 + extra, "seed": 1000, "epsilon": 0, "mean_reward": 1.0 + extra})
-            norms = {"1": [{"IF,a,THEN,eat": {}}, {f"IF,b,THEN,{society}": {}}]}
-            if seed == 1:
-                norms["2"] = [{"IF,rare,THEN,move": {}}]
-            write_run(str(root / "test" / CONDITION / society / f"train_seed_{seed}"), "test", society, seed, CONDITION, agent_rows, episode_rows, norms)
-            write_run(str(root / "train" / "basic_4agents_10days" / society / f"seed_{seed}"), "train", society, seed, "basic_4agents_10days",
-                      train_rewards=[float(e + extra + seed) for e in range(5)])
-    # one test run stopped partway, and one training seed's test produced on another machine, are reported
-    write_run(str(root / "test" / CONDITION / "kind" / "train_seed_9"), "test", "kind", 9, CONDITION, status="running")
-    with open(root / "test" / CONDITION / "baseline" / "train_seed_5" / "run.json") as file:
-        record = json.load(file)
-    record["machine"]["architecture"] = "x86_64"
-    with open(root / "test" / CONDITION / "baseline" / "train_seed_5" / "run.json", "w") as file:
-        json.dump(record, file)
-    messages = []
-    results = msa.analyse(str(root), bootstrap_reps=500, log=messages.append)
-    return root, results, messages
-
-
-def original(results, key):
-    """The original metrics' results (the shared metrics' and agent_totals', which together are the original analysis): their test
-    episodes (key "episodes"), or one of their tables"""
-    shared, totals = results["locations"][msa.SHARED], results["locations"]["agent_totals"]
-    if key == "episodes":
-        return shared["table"].merge(totals["table"], on=msa.ID_COLUMNS + ["run"])
-    return pd.concat([t[key] for t in (shared, totals) if key in t and t[key] is not None], ignore_index=True)
-
-
-def test_every_complete_runs_episodes_are_collected_into_one_long_table(experiment):
-    _, results, _ = experiment
-    episodes = original(results, "episodes")
-    assert len(episodes) == 2 * len(SEEDS) * EPISODES
-    assert {"society", "training_seed", "test_condition", "episode", "emerged_norms", "cooperative_proportion"} | set(METRICS) <= set(episodes.columns)
-    assert set(episodes["training_seed"]) == set(SEEDS)
-    # robustness: every agent lived all 10 days, each with 5 days left to live at the end of each
-    assert (episodes["M5_robustness"] == 10).all() and (episodes["M4_total_days_left"] == 4 * 10 * 5).all()
-
-
-def test_level_one_is_each_seeds_mean_and_median_over_its_episodes(experiment):
-    _, results, _ = experiment
-    per_seed = original(results, "per_seed")
-    episodes = original(results, "episodes")
-    row = per_seed[(per_seed["society"] == "kind") & (per_seed["training_seed"] == 3) & (per_seed["metric"] == BERRIES)].iloc[0]
-    values = episodes[(episodes["society"] == "kind") & (episodes["training_seed"] == 3)][BERRIES]
-    assert row["mean"] == pytest.approx(values.mean()) and row["median"] == pytest.approx(values.median()) and row["episodes"] == EPISODES
-
-
-def test_level_two_summarises_the_per_seed_means(experiment):
-    _, results, _ = experiment
-    levels, per_seed = original(results, "across_seeds"), original(results, "per_seed")
-    row = levels[(levels["society"] == "kind") & (levels["metric"] == BERRIES)].iloc[0]
-    means = per_seed[(per_seed["society"] == "kind") & (per_seed["metric"] == BERRIES)]["mean"]
-    assert row["seeds"] == len(SEEDS) and row["mean"] == pytest.approx(means.mean()) and row["sd"] == pytest.approx(means.std(ddof=1))
-    assert row["t_ci_low"] < row["mean"] < row["t_ci_high"] and row["bootstrap_ci_low"] <= row["mean"] <= row["bootstrap_ci_high"]
-
-
-def test_the_mixed_model_recovers_the_societies_difference(experiment):
-    _, results, _ = experiment
-    long = msa.to_long(original(results, "episodes"))
-    data = long[(long["metric"] == BERRIES)]
-    fit, reference, effects, societies = msa.mixed_model(data)
-    assert reference == "baseline"
-    # 4 agents x 2 more berries each
-    assert effects["kind"] == pytest.approx(4 * EFFECT, abs=1.0)
-    contrasts = msa.society_contrasts(fit, reference, societies)
-    assert contrasts.iloc[0]["p_holm"] < 0.001
-    # the seed effect is a variance component of its own
-    assert fit.vcomp[0] > 0
-
-
-def test_the_mixed_models_seed_variance_is_the_training_seeds():
-    """mixed_model.csv's seed and episode variances, by name: here seeds vary by sd 5 and episodes hardly at all"""
-    rng = np.random.default_rng(0)
-    rows = []
-    for seed in range(5):
-        seed_effect = rng.normal(0, 5)
-        for society in ["baseline", "utilitarian"]:
-            for episode in range(20):
-                rows.append({"test_condition": "basic", "metric": "m", "society": society, "training_seed": seed, "episode": episode,
-                             "value": seed_effect + rng.normal(0, 0.3) + (1.0 if society == "utilitarian" else 0.0)})
-    table = msa.mixed_models(pd.DataFrame(rows), metrics=None)
-    assert (table["seed_variance"] > 10 * table["episode_variance"]).all()
-
-
-def test_paired_tests_consistency_and_effect_sizes(experiment):
-    _, results, _ = experiment
-    paired = original(results, "paired")
-    row = paired[(paired["metric"] == BERRIES)].iloc[0]
-    assert (row["society_a"], row["society_b"]) == ("baseline", "kind")
-    assert row["p_holm"] < 0.01 and row["cohens_d"] < -1 and row["seeds"] == len(SEEDS)
-    consistent = original(results, "consistency")
-    kind_beats = consistent[(consistent["metric"] == BERRIES) & (consistent["society_a"] == "kind")].iloc[0]
-    assert kind_beats["a_beats_b"] == len(SEEDS) and kind_beats["seeds"] == len(SEEDS)
-
-
-def test_norms_are_counted_by_the_seeds_they_emerged_in(experiment):
-    _, results, _ = experiment
-    norms = results["norms"]
-    kind = norms[norms["society"] == "kind"].set_index("norm")["seeds"]
-    assert kind["IF,a,THEN,eat"] == len(SEEDS) and kind["IF,rare,THEN,move"] == 1
-    #the same order every run (norms are collected in sets): by condition, society, seeds (most first), then the norm
-    assert norms.equals(norms.sort_values(["test_condition", "society", "seeds", "norm"], ascending=[True, True, False, True],
-                                          ignore_index=True))
-
-
-def test_a_test_runs_episode_report_is_never_a_training_report(tmp_path):
-    """A results folder holding a training report too (model_episode_reports_train_*, sorted first) still gives the test episodes"""
-    run = tmp_path / "test" / CONDITION / "baseline" / "train_seed_1"
-    agent_rows = [{"agent_id": 0, "episode": e, "day": 1, "berries": 1, "berries_consumed": 0, "days_left_to_live": 5} for e in (1, 2)]
-    write_run(str(run), "test", "baseline", 1, CONDITION, agent_rows, [{"episode": e, "mean_reward": 7.0} for e in (1, 2)],
-              train_rewards=[0.0] * 9)
-    table = msa.episode_metrics(str(run))
-    assert list(table["episode"]) == [1, 2] and list(table["episode_mean_reward"]) == [7.0, 7.0]
-
-
-def test_norms_and_learning_curves_are_read_from_a_run_folders_reports(tmp_path):
-    """Every run writes into its run folder's reports/ (docs/data_layout.md)"""
-    test = tmp_path / "test" / "basic" / "baseline" / "train_seed_1"
-    train = tmp_path / "train" / "basic" / "baseline" / "seed_1"
-    for folder, mode in [(test, "test"), (train, "train")]:
-        (folder / "reports").mkdir(parents=True)
-        (folder / "run.json").write_text(json.dumps({"configuration": {"mode": mode, "society": "baseline", "seed": 1, "condition": "basic"}}))
-        write_status(str(folder), "complete")
-    (test / "reports" / "basic_baseline_emerged_norms.json").write_text(json.dumps({"1": [{"IF,a,THEN,eat": {}}]}))
-    pd.DataFrame({"episode": [1, 2], "mean_reward": [0.5, 1.0]}).to_csv(train / "reports" / "model_episode_reports_train_basic_baseline.csv",
-                                                                       index=False)
-    assert list(msa.norms_by_seed(str(tmp_path))["norm"]) == ["IF,a,THEN,eat"]
-    assert list(msa.learning_curves(str(tmp_path))["mean"]) == [0.5, 1.0]
-
-
-def test_the_final_experiments_runs_are_found_and_planned_from_its_file(tmp_path):
-    """Its training runs are train/<society>/seed_<s>/, and its file plans its test runs (src/final_runs.plan)"""
-    from tests.test_final_runs import experiment_file
-    path = experiment_file(tmp_path)
-    folder = msa.experiment_folder(path)
-    assert folder == os.path.join(str(tmp_path / "runs"), "harvest", "harvest_final_test")
-    train = os.path.join(folder, "train", "baseline", "seed_1")
-    write_run(train, "train", "baseline", 1, "basic_training", train_rewards=[1.0, 2.0])
-    assert msa.run_folders(folder, "train") == [train]
-    assert list(msa.learning_curves(folder)["mean"]) == [1.0, 2.0]
-    expected = msa.expected_test_runs(path, folder)
-    assert len(expected) == 2 * 8 * 5 and os.path.join(folder, "test", "colours_noseasons", "baseline", "train_seed_1") in expected
-    tested = expected[0]
-    write_run(tested, "test", "baseline", 1, "colours_noseasons")
-    _, report = msa.collect(folder, expected)
-    assert len(report["missing"]) == len(expected) - 1 and os.path.relpath(tested, folder) not in report["missing"]
-
-
-def test_learning_curves_are_mean_and_sd_across_seeds(experiment):
-    _, results, _ = experiment
-    curves = results["learning_curves"]
-    first = curves[(curves["society"] == "kind") & (curves["episode"] == 1)].iloc[0]
-    assert first["seeds"] == len(SEEDS) and first["mean"] == pytest.approx(np.mean([0 + EFFECT + s for s in SEEDS]))
-
-
-def test_incomplete_runs_and_mixed_machines_are_reported_and_outputs_written(experiment):
-    root, results, messages = experiment
-    assert any("train_seed_9" in message and "incomplete" in message for message in messages)
-    assert any("different architectures" in message for message in messages)
-    out = results["out"]
-    shared, totals = os.path.join(out, "analysis_shared"), os.path.join(out, "analysis_agent_totals")
-    #each result in one place: the shared metrics (days alive, M5, norms) once, each calculation's own metrics in its own folder
-    every_location = ["episodes.csv", "per_seed.csv", "per_seed.tex", "across_seeds.csv", "contrasts.csv", "paired_tests.csv",
-                      "consistency.csv", "summary.md"]
-    for name in (every_location + ["norms.csv", "learning_curves.csv", "learning_curves_basic_4agents_10days.png",
-                                   f"boxplots/{CONDITION}_M5_robustness.png", f"table_{CONDITION}_days_alive.tex",
-                                   f"table_{CONDITION}_robustness.tex"]):
-        assert os.path.exists(os.path.join(shared, name)), name
-    for name in every_location + [f"boxplots/{CONDITION}_{BERRIES}.png", f"table_{CONDITION}_berries.tex", f"table_{CONDITION}_days_left.tex"]:
-        assert os.path.exists(os.path.join(totals, name)), name
-    assert not os.path.exists(os.path.join(shared, f"table_{CONDITION}_berries.tex"))
-    assert not os.path.exists(os.path.join(totals, f"boxplots/{CONDITION}_M5_robustness.png"))
-    for name in ["summary.md", "provenance.json", "checks.csv"]:
-        assert os.path.exists(os.path.join(out, name)), name
-    for calculation in harvest.CALCULATIONS:
-        assert os.path.exists(os.path.join(out, f"analysis_{calculation}", "per_seed.csv")), calculation
-    assert os.path.exists(os.path.join(out, "analysis_step_mean", "trajectories.csv"))
-    #the mixed model is a sensitivity check, fitted only with --mixed-model
-    assert not os.path.exists(os.path.join(totals, "mixed_model.csv"))
-    with open(os.path.join(totals, "summary.md")) as file:
-        summary = file.read()
-    assert "Best across seeds: **kind**" in summary and "different machines" in summary and "train_seed_9" in summary
-    with open(os.path.join(totals, f"table_{CONDITION}_berries.tex")) as file:
-        assert "d=" in file.read()
-
-
-def test_the_main_metrics_are_each_environments_own(tmp_path):
-    #harvest's (the paper's M1-M5 of each variable) come from its analysis module, not the shared analysis; no norm metric is a main or
-    #selection metric: norms are described, not tested (docs/norms_analysis.md, Step 5)
-    assert msa.MAIN_METRICS == METRICS
-    assert set(msa.NORM_METRICS) <= set(msa.DESCRIPTIVE_METRICS) and not set(msa.NORM_METRICS) & set(msa.SELECTION_METRICS)
-    assert len(METRICS) == 12 and "M3_maximum_days_alive" not in METRICS and METRICS[-1] == "M5_robustness"
-    #health's is only in the second analysis (descriptive_analysis.py): its direction is known here, but it is no metric of this one
-    assert msa.LOWER_IS_BETTER == {"M1_inequality_days_left", "M1_inequality_days_alive", "M1_inequality_berries", "M1_inequality_health"}
-    assert not any("health" in metric for metric in METRICS)
-    assert msa.SELECTION_METRICS == METRICS
-    with open(msa.__file__) as file:
-        assert "M2_minimum" not in file.read()
-    #a results folder without an environment's agent reports (Fruit Market's are fm_agent_reports_*) has none of its metrics
-    pd.DataFrame({"agent_id": [0], "episode": [1], "day": [1], "berries": [1], "berries_consumed": [1], "days_left_to_live": [1]}).to_csv(
-        tmp_path / "fm_agent_reports_x.csv", index=False)
-    assert environments.agent_report_metrics(str(tmp_path)) is None
-
-
-#an experiment with aggregations (docs/data_analysis.md steps 1-4): veto gives every agent 3 more berries, average 1 more, in both conditions
-AGGREGATION_EFFECTS = {"baseline": 0, "utilitarian": 0, "average": 1, "veto": 3}
-AGGREGATIONS = ["average", "veto"]
-CONDITIONS = ["colours_noseasons", "allotment_noseasons_2groups"]
-
-
-@pytest.fixture(scope="module")
-def aggregation_experiment(tmp_path_factory):
-    root = tmp_path_factory.mktemp("aggregations") / "exp"
-    rng = np.random.default_rng(1)
-    seed_effect = {s: rng.normal(0, 1.0) for s in SEEDS}
-    for condition in CONDITIONS:
-        for society, extra in AGGREGATION_EFFECTS.items():
+    for condition in conditions:
+        for society, effect in effects.items():
             for seed in SEEDS:
-                agent_rows, episode_rows = [], []
-                for episode in range(1, 11):
-                    for agent in range(4):
-                        berries = max(0, round(4 + extra + seed_effect[seed] + rng.normal(0, 0.5)))
-                        agent_rows += [{"agent_id": agent, "episode": episode, "day": day, "berries": 0,
-                                        "berries_consumed": berries if day == 10 else 0, "days_left_to_live": 5} for day in range(1, 11)]
-                    episode_rows.append({"episode": episode, "num_emerged_norms": 2, "seed": 4000, "epsilon": 0, "mean_reward": 1.0})
-                #one run in which no norm emerged has no cooperative proportion
-                norms = {} if (condition, society, seed) == (CONDITIONS[1], "veto", 1) else {
-                    str(e): [{"IF,a,THEN,throw": {}}, {"IF,b,THEN,eat": {}}] for e in range(1, 11)}
-                write_run(str(root / "test" / condition / society / f"train_seed_{seed}"), "test", society, seed, condition, agent_rows,
-                          episode_rows, norms)
-    results = msa.analyse(str(root), bootstrap_reps=200, plots=False, aggregations=AGGREGATIONS, log=lambda message: None)
-    return root, results
+                rows = [{"agent_id": a, "episode": e, "day": d, "berries": int(rng.integers(0, 3)), "berries_consumed": d + effect, "health": h,
+                         "days_left_to_live": round(10 * h)}
+                        for e in range(1, 7) for a in range(4) for d in range(1, 6) if not (a == 3 and e % 2 and d > 3)
+                        for h in [0.0 if a == 3 and e % 2 and d == 3 else round(0.1 * rng.integers(1, 9) + 0.1 * effect, 1)]]
+                write_run(str(root / "test" / condition / society / f"train_seed_{seed}"), "test", society, seed, condition, rows,
+                          [{"episode": e, "mean_reward": 0.0} for e in range(1, 7)], num_agents=4, max_episodes=6, max_days=5)
+    return root
 
 
-def test_priene_is_the_aggregation_that_does_best_and_is_tested_against_every_other_society(aggregation_experiment):
-    _, results = aggregation_experiment
-    totals = results["locations"]["agent_totals"]
-    chosen = totals["selection"]
-    assert set(chosen[chosen["selected"]]["aggregation"]) == {"veto"}
-    assert set(chosen["test_condition"]) == set(CONDITIONS) | {msa.ALL_CONDITIONS}
-    #step 2: every aggregation against every society that isn't one (2 x 2 per family), PriENE's rows picked out
-    family = totals["all_contrasts"]
-    family = family[(family["test_condition"] == CONDITIONS[0]) & (family["metric"] == BERRIES)]
-    assert len(family) == 4 and family["priene"].sum() == 2
-    priene = totals["priene"]
-    row = priene[(priene["test_condition"] == CONDITIONS[0]) & (priene["metric"] == BERRIES) & (priene["society_b"] == "baseline")].iloc[0]
-    assert row["society_a"] == "veto" and row["conclusion"] == "different" and row["difference"] == pytest.approx(12, abs=1.5)
-    assert row["df"] == 4 * 5 - 4 - 4
+@pytest.fixture(scope="module")
+def whole(tmp_path_factory):
+    root = write_experiment(tmp_path_factory.mktemp("analysis") / "exp")
+    return root, msa.analyse(str(root), workers=2, log=quiet)
 
 
-def test_the_aggregation_contrasts_are_drawn_as_a_figure(aggregation_experiment, tmp_path):
-    _, results = aggregation_experiment
-    table = results["locations"]["agent_totals"]["aggregation_contrasts"]
-    msa.aggregation_contrast_plot(table, str(tmp_path))
-    assert os.path.getsize(tmp_path / "aggregation_contrasts.png") > 0
-    #veto (3 more berries) is better than average (1 more): the figure colours its cells veto's
-    assert set(table[(table["metric"] == BERRIES) & (table["conclusion"] == "different")]["better"]) == {"veto"}
-    #nothing to draw without aggregations
-    msa.aggregation_contrast_plot(pd.DataFrame(columns=table.columns), str(tmp_path / "none"))
-    assert not os.path.exists(tmp_path / "none" / "aggregation_contrasts.png")
+def table(results, name, folder=msa.EPISODE_FOLDER):
+    return pd.read_csv(os.path.join(results["out"], folder, f"{name}.csv"))
 
 
-def test_the_combined_box_plots_have_a_figure_per_metric_with_a_row_per_scenario(aggregation_experiment, tmp_path):
-    assert msa.scenario_and_seasons("allotment_noseasons_2groups") == ("allotment", False)
-    assert msa.scenario_and_seasons("basic_seasons25") == ("basic", True)
-    _, results = aggregation_experiment
-    long = msa.to_long(original(results, "episodes"))
-    long = long[long["metric"].isin([BERRIES, "M5_robustness"])]
-    msa.combined_box_plots(long, msa.per_seed(long), str(tmp_path), priene={condition: "veto" for condition in CONDITIONS})
-    assert sorted(os.listdir(tmp_path / "boxplots_combined")) == ["M4_total_berries.png", "M5_robustness.png"]
+def test_the_checks_pass_and_every_output_is_written(whole):
+    root, results = whole
+    assert results["out"] == str(root / "analysis" / "analysis_2") and os.listdir(root / "analysis") == ["analysis_2"]
+    assert results["checks"]["passed"].all() and len(results["checks"]) == 13
+    step, episode = os.path.join(results["out"], msa.STEP_FOLDER), os.path.join(results["out"], msa.EPISODE_FOLDER)
+    #one figure per metric: 3 variables x 4, M5 and M6 at every step; those, days alive's 3 more, for the episodes
+    assert len(os.listdir(os.path.join(step, "lines"))) == 14
+    assert len(os.listdir(os.path.join(episode, "boxplots"))) == 17 == len(harvest.TABLE_METRICS) + 2
+    for folder in [step, episode]:
+        assert sorted(os.listdir(os.path.join(folder, "sheets"))) == ["basic_noseasons.pdf", "basic_noseasons.png"]
+    #the third folder has both kinds of figure, of the same metrics, and 5 steps' values of each
+    metrics = os.path.join(results["out"], msa.STEP_METRIC_FOLDER)
+    assert len(os.listdir(os.path.join(metrics, "lines"))) == len(os.listdir(os.path.join(metrics, "boxplots"))) == 14
+    assert sorted(os.listdir(os.path.join(metrics, "sheets"))) == [f"basic_noseasons_{kind}.{e}" for kind in ("boxplots", "lines") for e in ("pdf", "png")]
+    assert len(table(results, "step_metrics", msa.STEP_METRIC_FOLDER)) == 8 * 14 * 5
+    with open(os.path.join(results["out"], "provenance.json")) as file:
+        record = json.load(file)
+    assert len(record["inputs"]) == 48 and record["arguments"]["priene"]["basic_noseasons"] == "veto"
+    with open(os.path.join(results["out"], "README.md")) as file:
+        text = file.read()
+    assert "24 test runs" in text and "basic_noseasons: veto" in text and not re.search(r"\{\w+\}", text)
 
 
-def test_the_box_plots_order_the_societies_non_aggregations_first():
-    assert msa.ordered_societies(["veto", "average", "kind", "baseline", "maximin"]) == ["baseline", "maximin", "average", "veto", "kind"]
-    assert msa.ordered_societies(msa.SOCIETY_ORDER[::-1]) == ["baseline", "utilitarian", "maximin", "egalitarian", "average", "optimist",
-                                                             "majoritarian", "veto"]
+def test_each_episodes_metrics_and_run_means_are_the_reports(whole):
+    root, results = whole
+    episodes, run_means = table(results, "episodes"), table(results, "per_seed")
+    assert len(episodes) == 8 * 3 * 6 and set(run_means["metric"]) == set(harvest.MAIN_METRICS)
+    report = root / "test" / "basic_noseasons" / "veto" / "train_seed_2" / "data" / "results" / "current_run" / "agent_reports_colours_veto.csv"
+    expected = harvest.episode_metrics(str(report))["M4_total_berries"]
+    runs = lambda frame: frame[(frame["society"] == "veto") & (frame["training_seed"] == 2)]
+    assert runs(episodes)["M4_total_berries"].tolist() == expected.tolist()
+    row = runs(run_means).set_index("metric").loc["M4_total_berries"]
+    assert (row["mean"], row["episodes"]) == (pytest.approx(expected.mean()), 6)
+    #agent 3 dies in the odd episodes, so every agent survives in half of them, in every run
+    assert (table(results, "m6_per_seed")["mean"] == 0.5).all()
 
 
-def test_step_3_tests_the_main_metrics_and_no_norm_metric(aggregation_experiment):
-    """The norms are described, not tested: step 3 has the main metrics' effects and no norm metric's. A run with no emerged norms
-    (veto, seed 1, in the second condition) has no cooperative proportion, which per_seed.csv leaves out rather than counting as 0"""
-    _, results = aggregation_experiment
-    anova = original(results, "across_conditions")
-    berries = anova[anova["metric"] == BERRIES]
-    assert set(berries["effect"]) == {"society", "condition", "society:condition", "aggregation:condition"}
-    assert not set(anova["metric"]) & set(msa.NORM_METRICS)
-    shared = results["locations"][msa.SHARED]["per_seed"]
-    proportion = shared[(shared["metric"] == "cooperative_proportion") & (shared["test_condition"] == CONDITIONS[1])
-                        & (shared["society"] == "veto")]
-    assert sorted(proportion["training_seed"]) == [2, 3, 4, 5] and set(proportion["mean"]) == {0.5}
+def test_priene_is_the_aggregation_with_the_most_borda_points_on_well_being_and_berries(whole):
+    _, results = whole
+    selection = table(results, "selection")
+    assert set(selection["test_condition"]) == {"basic_noseasons", ALL_CONDITIONS}
+    assert [c for c in selection if c.startswith("rank_")] == [f"rank_{m}" for m in sorted(harvest.SELECTION_METRICS)]
+    rows = selection[selection["test_condition"] == "basic_noseasons"].set_index("aggregation")
+    assert rows.index[rows["selected"]].tolist() == ["veto"] and rows["borda_points"].idxmax() == "veto"
+    #8 metrics x (3 + 2 + 1 + 0) points
+    assert rows["borda_points"].sum() == 48
+    contrasts, priene = table(results, "contrasts"), table(results, "priene_contrasts")
+    family = contrasts[(contrasts["test_condition"] == "basic_noseasons") & (contrasts["metric"] == "M4_total_berries")]
+    assert len(family) == 4 * 4 and set(family[family["priene"]]["society_a"]) == {"veto"} == set(priene["society_a"])
 
 
-def test_the_paired_tests_use_the_main_tests_pairs(aggregation_experiment):
-    """The sensitivity check is corrected over the same family as the main test, so their disagreements aren't the families'"""
-    _, results = aggregation_experiment
-    paired = original(results, "paired")
-    paired = paired[(paired["test_condition"] == CONDITIONS[0]) & (paired["metric"] == BERRIES)]
-    assert set(zip(paired["society_a"], paired["society_b"])) == {(a, b) for a in AGGREGATIONS for b in ["baseline", "utilitarian"]}
+def test_the_tables_effects_are_the_contrasts_and_healths_are_by_the_same_test(whole):
+    _, results = whole
+    table_b = results["comparisons"]["table_b_priene_vs_principles"].set_index(["metric", "society"])
+    for metric, prefix in [("M4_total_berries", ""), ("M4_total_health", "health_")]:
+        expected = run_level_contrasts(table(results, f"{prefix}per_seed"), focal=AGGREGATIONS)
+        row = expected[(expected["metric"] == metric) & (expected["society_a"] == "veto") & (expected["society_b"] == "maximin")].iloc[0]
+        cell = table_b.loc[(metric, "maximin")]
+        assert (cell["effect"], cell["p_holm"]) == pytest.approx((row["d_episode"], row["p_holm"]))
 
 
-def test_a_test_run_is_labelled_by_its_experiments_name_for_the_condition(tmp_path):
-    """The folder under test/ (the experiment's short name, e.g. allotment_seasons25_2groups), not the long condition its run recorded"""
-    run = tmp_path / "test" / "colours_noseasons" / "baseline" / "train_seed_1"
-    agent_rows = [{"agent_id": 0, "episode": 1, "day": 1, "berries": 0, "berries_consumed": 1, "days_left_to_live": 3}]
-    write_run(str(run), "test", "baseline", 1, "colours_4agents_200days_training_config", agent_rows, [{"episode": 1, "num_emerged_norms": 0}],
-              norms={"1": [{"IF,a,THEN,eat": {}}]})
-    tables, _ = msa.collect(str(tmp_path))
-    assert set(tables["shared"]["test_condition"]) == {"colours_noseasons"}
-    assert set(tables["episodes"]["agent_totals"]["test_condition"]) == {"colours_noseasons"}
-    assert set(msa.norms_by_seed(str(tmp_path))["test_condition"]) == {"colours_noseasons"}
+def test_an_experiment_it_cannot_analyse_is_refused(tmp_path):
+    fruit = tmp_path / "fruit" / "test" / "c" / "baseline" / "train_seed_1"
+    write_run(str(fruit), "test", "baseline", 1, "c")
+    pd.DataFrame({"episode": [1]}).to_csv(fruit / "data" / "results" / "current_run" / "fm_model_episode_reports_x.csv", index=False)
+    with pytest.raises(ValueError, match="fruit_market has no main metrics yet"):
+        msa.analyse(str(tmp_path / "fruit"), log=quiet)
+    few = write_experiment(tmp_path / "few", effects={"baseline": 0, "veto": 1})
+    with pytest.raises(ValueError, match="chosen among aggregations"):
+        msa.analyse(str(few), log=quiet)
+    with pytest.raises(ValueError, match="tied in {'c'"):
+        msa.single_priene({"c": ("optimist", "veto"), "d": ("veto",)})
 
 
-def harvest_agent_report(path):
-    """Two agents in one episode: agent 0 dies on day 2 with 1 berry held and 2 eaten; agent 1 lives to day 3 with 3 eaten"""
-    pd.DataFrame({"agent_id": [0, 0, 1, 1, 1], "episode": [1] * 5, "day": [1, 2, 1, 2, 3], "berries": [0, 1, 0, 0, 0],
-                  "berries_consumed": [1, 2, 1, 2, 3], "days_left_to_live": [4, 3, 6, 5, 4]}).to_csv(path, index=False)
+# ── the paper's tables and figures ──────────────────────────────
+
+@pytest.fixture(scope="module")
+def paper(tmp_path_factory):
+    root = write_experiment(tmp_path_factory.mktemp("paper") / "exp", [condition for condition, _ in paper_outputs.SCENARIOS])
+    results = msa.analyse(str(root), plots=False, log=quiet)
+    before = {path: file_sha256(path) for path in files(results["out"])}
+    votes = paper_outputs.write(str(root), log=quiet)
+    return results, before, votes, os.path.join(results["out"], msa.EPISODE_FOLDER, paper_outputs.FOLDER)
 
 
-def test_harvests_metrics_follow_the_analysis_plan(tmp_path):
-    """docs/data_analysis.md step 0: days left summed over the days alive, the day of death, berries held and eaten; M5 the episode length"""
-    harvest_agent_report(tmp_path / "agent_reports_x.csv")
-    row = environments.agent_report_metrics(str(tmp_path)).iloc[0]
-    assert row["M4_total_days_left"] == (4 + 3) + (6 + 5 + 4) and row["M2_minimum_days_left"] == 7 and row["M3_maximum_days_left"] == 15
-    assert row["M2_minimum_days_alive"] == 2 and row["M4_total_days_alive"] == 5 and "M3_maximum_days_alive" not in row
-    assert row["M4_total_berries"] == 6 and row["M1_inequality_berries"] == 0
-    assert row["M5_robustness"] == 3
+def files(folder):
+    return [os.path.join(root, name) for root, _, names in os.walk(folder) for name in names]
 
 
-def test_the_sweeps_metrics_are_unchanged(tmp_path):
-    """The sweep keeps its own M1-M5 (sweep_metrics): berries held and eaten, and M5 the agents' mean days lived"""
-    harvest_agent_report(tmp_path / "agent_reports_x.csv")
-    row = environments.agent_report_metrics(str(tmp_path), sweep=True).iloc[0]
-    assert row["M4_total"] == 6 and row["M2_minimum"] == 3 and row["M5_robustness"] == 2.5
+def test_the_papers_files_are_written_and_the_analysis_left_as_it_was(paper):
+    results, before, _, out = paper
+    assert {path: file_sha256(path) for path in before} == before
+    written = {path for path in files(results["out"]) if path not in before}
+    assert {os.path.dirname(path) for path in written} == {out}
+    stems = [f"table_{t}{s}.tex" for t in ["aggregations", "priene_vs_principles"] for s in ["", "_no_seasons", "_seasons", "_significance"]]
+    for name in stems + [f"fig_boxplot_m{i}.tex" for i in range(1, 6)] + ["fig_boxplot_figures.tex", "table_borda.tex", "table_condorcet.tex",
+                                                                          "voting_results.csv", "paper_provenance.json"]:
+        assert os.path.join(out, name) in written, name
 
 
-def test_a_cooperative_norm_throws_a_berry(tmp_path):
-    assert harvest.is_cooperative("IF,medium berries,THEN,throw,worse off agent,same group")
-    assert not harvest.is_cooperative("IF,high health,THEN,eat") and not harvest.is_cooperative("IF,a,THEN,share")
-    path = tmp_path / "norms.json"
-    path.write_text(json.dumps({"1": [{"IF,a,THEN,throw": {}}, {"IF,b,THEN,eat": {}}], "2": [{"IF,c,THEN,move": {}}]}))
-    norms = harvest.norm_metrics(str(path)).set_index("episode")
-    assert norms.loc[1, "cooperative_proportion"] == 0.5 and norms.loc[2, "cooperative_proportion"] == 0
+def test_the_papers_vote_is_the_one_that_chose_priene(paper):
+    results, _, votes, out = paper
+    points = table(results, "selection").set_index(["test_condition", "aggregation"])["borda_points"]
+    for row in votes.to_dict("records"):
+        assert row["ballots"] == 8 and row["chosen"] == results["priene"][row["test_condition"]] == "veto"
+        assert all(row[f"borda_{a}"] == pytest.approx(points[(row["test_condition"], a)]) for a in AGGREGATIONS)
+    with open(os.path.join(out, "table_borda.tex")) as file:
+        text = file.read()
+    assert r"Each of 8 metrics is one ballot" in text and text.count(r"\textbf{veto (") == 9
 
 
-def test_harvests_descriptive_metrics_count_throws_their_targets_and_sanctions(tmp_path):
-    """Episode 1: agent 0 throws to agent 1 twice (once to a worse-off agent in another group, once to a better-off one in its own
-    group); agent 1 tries to throw to a dead agent; one negative and one positive sanction in 4 agent-steps. Episode 2: no throws"""
-    nan = np.nan
-    pd.DataFrame({"agent_id": [0, 0, 1, 1, 0, 1], "episode": [1, 1, 1, 1, 2, 2], "day": [1, 2, 1, 2, 1, 1], "berries": [0] * 6,
-                  "berries_consumed": [1] * 6, "days_left_to_live": [4] * 6, "thrown_to": [1, 1, nan, nan, nan, nan],
-                  "group_thrown_to": ["worse_off_other", "same_group", nan, nan, nan, nan],
-                  "agent_thrown_to": ["worse_off_other", "better_off_other", "dead_other", nan, nan, nan],
-                  "ethics_sanction": [-1, 0, 1, nan, 0, 0]}).to_csv(tmp_path / "agent_reports_x.csv", index=False)
-    rows = environments.agent_report_metrics(str(tmp_path)).set_index("episode")
-    first, second = rows.loc[1], rows.loc[2]
-    assert first["throws_per_agent"] == 1 and first["throws_to_worse_off"] == 0.5 and first["throws_to_other_group"] == 0.5
-    assert first["throws_at_dead_per_agent"] == 0.5 and first["sanctioned_negative"] == 0.25 and first["sanctioned_positive"] == 0.25
-    assert second["throws_per_agent"] == 0 and np.isnan(second["throws_to_worse_off"]) and np.isnan(second["throws_to_other_group"])
-    #they are described, not tested
-    assert not set(harvest.DESCRIPTIVE_METRICS) & set(msa.MAIN_METRICS) and msa.DESCRIPTIVE_METRICS == harvest.DESCRIPTIVE_METRICS
-    #a report without the throw columns has the metrics but none of the descriptive ones
-    harvest_agent_report(tmp_path / "agent_reports_x.csv")
-    assert not set(harvest.DESCRIPTIVE_METRICS) & set(environments.agent_report_metrics(str(tmp_path)).columns)
+def test_the_papers_p_values_are_corrected_over_the_societies_shown(paper):
+    """The aggregations' 6 pairs are the analysis's own family, so their p are its; PriENE and the principles' are over their 10 pairs"""
+    results, _, _, out = paper
+    shown = pd.read_csv(os.path.join(out, "table_aggregations_significance.csv"))
+    both = table(results, "aggregation_contrasts")
+    pair = lambda frame, a, b: frame.assign(pair=["|".join(sorted(p)) for p in zip(frame[a], frame[b])])
+    merged = pair(shown, "a", "b").merge(pair(both, "society_a", "society_b"), on=["test_condition", "metric", "pair"])
+    assert len(merged) == 6 * 6 * 8 and merged["p_holm_x"].to_numpy() == pytest.approx(merged["p_holm_y"].to_numpy())
+    principles = pd.read_csv(os.path.join(out, "table_priene_vs_principles_significance.csv"))
+    assert set(principles["a"]) == {PRIENE} and len(principles) == 6 * 9 * 4
 
 
-def seed_means_of(values, metric):
-    """A seed-means table for one condition and metric: values maps each society to its five run means"""
-    return pd.DataFrame([{"test_condition": "c", "metric": metric, "society": society, "training_seed": seed, "mean": mean, "sd": 1.0}
-                         for society, means in values.items() for seed, mean in enumerate(means, start=1)])
-
-
-def test_the_best_society_and_those_not_significantly_different_from_it_are_marked():
-    noise = [0.1, -0.1, 0.05, -0.05, 0.0]
-    values = {"a": [10 + n for n in noise], "b": [9.95 - n for n in noise], "c": [0 + n for n in noise]}
-    means, best, ties, worse = msa.best_and_ties(seed_means_of(values, "M4_total_berries"))[("c", "M4_total_berries")]
-    assert best == "a" and ties == {"b"} and worse == {"c"} and means["a"] == pytest.approx(10)
-    #lower is better for inequality
-    _, best, ties, worse = msa.best_and_ties(seed_means_of(values, "M1_inequality_berries"))[("c", "M1_inequality_berries")]
-    assert best == "c" and ties == set() and worse == {"a", "b"}
-    #a society with no test against the best (one seed: no residual df) is neither a tie nor worse
-    one_seed = {"a": [5.0], "b": [4.0]}
-    _, _, ties, worse = msa.best_and_ties(seed_means_of(one_seed, "M4_total_berries"))[("c", "M4_total_berries")]
-    assert ties == set() and worse == set()
-
-
-def test_the_descriptive_metrics_are_summarised_in_a_section_of_their_own():
-    values = {"a": [1.0, 2.0, 3.0, 4.0, 5.0], "b": [0.0] * 5}
-    levels = msa.across_seeds(seed_means_of(values, "throws_per_agent"), reps=10)
-    lines = msa.descriptive_summary(levels)
-    assert "## Descriptive results (not tested)" in lines and "| a | 3.000 (1.581) |" in lines
-    #not in the per-metric sections, which say which society is best
-    report = {"incomplete": [], "missing": [], "machines": {}}
-    text = msa.summary(levels, pd.DataFrame(), pd.DataFrame(columns=["test_condition", "metric", "society_a", "society_b"]), report,
-                       pd.DataFrame())
-    assert "Best across seeds" not in text and "Descriptive results" in text
+def test_the_papers_tables_need_its_scenarios(whole):
+    _, results = whole
+    with pytest.raises(ValueError, match="harvest_final's"):
+        paper_outputs.write(str(whole[0]), log=quiet)
