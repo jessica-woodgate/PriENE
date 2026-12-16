@@ -191,10 +191,10 @@ def test_every_calculation_is_analysed_in_its_own_folder_and_compared_with_the_o
     assert os.path.exists(os.path.join(out, "checks.csv")) and len(results["checks"]) == 2 * 4 * 5
 
 
-def test_the_earlier_papers_procedure_reads_the_original_metrics_from_the_shared_and_original_folders(aggregation_experiment):
-    from src.data_analysis import legacy_analysis
+def test_the_second_analysis_reads_the_original_metrics_from_the_shared_and_original_folders(aggregation_experiment):
+    from src.data_analysis import descriptive_analysis
     _, results = aggregation_experiment
-    current, inputs = legacy_analysis.read_original(results["out"])
+    current, inputs = descriptive_analysis.read_original(results["out"])
     assert set(harvest.METRICS) <= set(current["episodes"].columns) and len(current["episodes"]) == 2 * 4 * 5 * 10
     assert set(current["per_seed"]["metric"]) == set(msa.MAIN_METRICS)
     #PriENE's contrasts on every original metric: agent_totals' own and the shared ones for its PriENE

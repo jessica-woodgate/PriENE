@@ -26,7 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from src.data_analysis import legacy_analysis, multiseed_analysis as msa
+from src.data_analysis import multiseed_analysis as msa
 from src.data_analysis.environments import harvest
 from src.run_record import read_run_record, read_status
 
@@ -445,10 +445,26 @@ def box_figures(out, long, run_means, priene, best, variables=SHEET_VARIABLES, u
 
 # ── episode_mean: the first analysis's values, and health ───────
 
+def read_original(analysis):
+    """The shared metrics' results (analysis_shared/) and the original calculation's (analysis_agent_totals/), which together are the original
+    metrics: their test episodes, run means, step 1's choice and PriENE's contrasts; and the paths read"""
+    original = msa.environments.ORIGINAL_CALCULATION
+    shared, own = msa.location_folder(analysis, msa.SHARED), msa.location_folder(analysis, original)
+    inputs = {"shared episodes": os.path.join(shared, "episodes.csv"), "episodes": os.path.join(own, "episodes.csv"),
+              "shared per_seed": os.path.join(shared, "per_seed.csv"), "per_seed": os.path.join(own, "per_seed.csv"),
+              "selection": os.path.join(own, "selection.csv"), "priene_contrasts": os.path.join(own, "priene_contrasts.csv"),
+              "shared priene_contrasts": os.path.join(shared, f"priene_{original}", "priene_contrasts.csv")}
+    episodes = pd.read_csv(inputs["shared episodes"]).merge(pd.read_csv(inputs["episodes"]), on=msa.ID_COLUMNS + ["run"])
+    seed_means = pd.concat([pd.read_csv(inputs["shared per_seed"]), pd.read_csv(inputs["per_seed"])], ignore_index=True)
+    contrasts = pd.concat([pd.read_csv(inputs["priene_contrasts"]), pd.read_csv(inputs["shared priene_contrasts"])], ignore_index=True)
+    return {"episodes": episodes, "per_seed": seed_means[seed_means["metric"].isin(msa.MAIN_METRICS)],
+            "selection": pd.read_csv(inputs["selection"]), "priene_contrasts": contrasts}, inputs
+
+
 def read_first_analysis(analysis):
-    """The first analysis's results on the original metrics: legacy_analysis.read_original's (test episodes, run means, step 1's choice,
-    PriENE's contrasts), and the aggregations' contrasts with each other; and the paths read"""
-    current, inputs = legacy_analysis.read_original(analysis)
+    """The first analysis's results on the original metrics (read_original), and the aggregations' contrasts with each other; and the paths
+    read"""
+    current, inputs = read_original(analysis)
     for name in [msa.SHARED, msa.environments.ORIGINAL_CALCULATION]:
         inputs[f"{name} aggregation_contrasts"] = os.path.join(msa.location_folder(analysis, name), "aggregation_contrasts.csv")
     current["aggregation_contrasts"] = pd.concat([pd.read_csv(p) for n, p in inputs.items() if n.endswith("aggregation_contrasts")], ignore_index=True)
