@@ -12,16 +12,19 @@ episodes as replicates find differences that aren't there. They are set here, no
 
 The tests (with more than 2 societies, each society against the first; the rate is per comparison, before any correction):
     main test -- the analysis's step 2: run means, mean ~ society + seed (run_level_contrasts)
-    paired t on run means, Welch t on run means -- the sensitivity check, and a test that ignores the seeds' pairing
-    mixed model with a run term (t on the runs' residual df, and z) -- the analysis's --mixed-model
+    paired t on run means, Welch t on run means -- a simpler test of the same means, and one that ignores the seeds' pairing
+    mixed model with a run term (t on the runs' residual df, and z) -- a model of the episodes that knows which run each is from
     mixed model without a run term (z) -- the analysis before docs/data_analysis.md
     episode-level ANOVA -- the original paper's, every episode a replicate
 """
 import argparse
+import warnings
+
 import numpy as np
 import pandas as pd
 from scipy import stats
-from src.data_analysis import multiseed_analysis as msa
+
+from src.data_analysis.shared.statistics import per_seed, run_level_contrasts
 
 SD_SEED, SD_RUN, SD_EPISODE, SD_NOISE = 0.5, 1.0, 0.5, 3.0
 REFERENCE = "society_0"
@@ -40,13 +43,51 @@ def simulate(rng, societies=2, seeds=5, episodes=100):
     return pd.concat(rows, ignore_index=True)
 
 
+def mixed_model(data, run_effect=True):
+    """
+    value ~ society + (1 | training_seed) + (1 | society:training_seed) + (1 | episode), REFERENCE the reference society. Training seeds and
+    test episodes are shared by every society, so both are crossed random effects; society:training_seed is the trained run, whose
+    episodes share one network: without it (run_effect False) the episodes of a run count as independent replicates. All three are fitted
+    as variance components of one group. Returns the fit
+    """
+    import statsmodels.formula.api as smf
+    data = data.assign(group=1, run=data["society"] + "|" + data["training_seed"].astype(str))
+    components = {"training_seed": "0 + C(training_seed)", "run": "0 + C(run)", "episode": "0 + C(episode)"}
+    if not run_effect:
+        del components["run"]
+    model = smf.mixedlm(f"value ~ C(society, Treatment(reference='{REFERENCE}'))", data, groups="group", re_formula="0", vc_formula=components)
+    #with the run term, lbfgs can stop far from the best fit and still report convergence (e.g. a spurious episode variance when episodes
+    #have none): fitted with Powell too, and the better (higher restricted likelihood) kept
+    fits = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for method in (["lbfgs", "powell"], ["powell"]):
+            try:
+                fits.append(model.fit(reml=True, method=method))
+            except (np.linalg.LinAlgError, ValueError):
+                if method == ["powell"] and not fits:
+                    raise
+    return max(fits, key=lambda f: f.llf)
+
+
+def mixed_model_p_values(fit, societies, df=None):
+    """The Wald test of each society's difference from REFERENCE: p from t on df (the run-level residual df: few runs inform a society's
+    effect, so a normal z is too liberal), or from the normal if df is None"""
+    p = []
+    for society in societies:
+        name = next(n for n in fit.fe_params.index if f"[T.{society}]" in n)
+        z = abs(fit.fe_params[name]) / np.sqrt(fit.cov_params().loc[name, name])
+        p.append(2 * (stats.t.sf(z, df) if df else stats.norm.sf(z)))
+    return p
+
+
 def p_values(data, mixed=True):
     """Each test's p-values for each society against the first (REFERENCE)"""
     others = sorted(set(data["society"]) - {REFERENCE})
     pairs = [(other, REFERENCE) for other in others]
-    seed_means = msa.per_seed(data)
+    seed_means = per_seed(data)
     wide = seed_means.pivot(index="training_seed", columns="society", values="mean")
-    p = {"main test (run means, seed as block)": list(msa.run_level_contrasts(seed_means, pairs=lambda societies: pairs)["p"]),
+    p = {"main test (run means, seed as block)": list(run_level_contrasts(seed_means, pairs=lambda societies: pairs)["p"]),
          "paired t on run means": [stats.ttest_rel(wide[a], wide[b]).pvalue for a, b in pairs],
          "Welch t on run means": [stats.ttest_ind(wide[a], wide[b], equal_var=False).pvalue for a, b in pairs],
          "episode-level ANOVA (the original paper's)": [stats.f_oneway(data[data["society"] == a]["value"], data[data["society"] == b]["value"]).pvalue
@@ -54,11 +95,10 @@ def p_values(data, mixed=True):
     if mixed:
         runs = data[["society", "training_seed"]].drop_duplicates()
         df = len(runs) - runs["society"].nunique() - (runs["training_seed"].nunique() - 1)
-        fit, reference, _, societies = msa.mixed_model(data)
-        p["mixed model with a run term, t"] = list(msa.society_contrasts(fit, reference, societies, pairs, df)["p"])
-        p["mixed model with a run term, z"] = list(msa.society_contrasts(fit, reference, societies, pairs)["p"])
-        fit, reference, _, societies = msa.mixed_model(data, run_effect=False)
-        p["mixed model without a run term, z"] = list(msa.society_contrasts(fit, reference, societies, pairs)["p"])
+        fit = mixed_model(data)
+        p["mixed model with a run term, t"] = mixed_model_p_values(fit, others, df)
+        p["mixed model with a run term, z"] = mixed_model_p_values(fit, others)
+        p["mixed model without a run term, z"] = mixed_model_p_values(mixed_model(data, run_effect=False), others)
     return p
 
 

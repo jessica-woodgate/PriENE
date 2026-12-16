@@ -13,7 +13,7 @@ NaN loss.
 import functools
 import os
 import pandas as pd
-from src.data_analysis.multiseed_analysis import episode_metrics
+from src.data_analysis.shared.loading import episode_metrics
 from src.run_record import find_report
 from src.sweep.engine import SweepError
 from src.sweep.environments.base import Environment
@@ -35,7 +35,7 @@ def _agent_report(folder):
 
 
 def validation_reports(folder):
-    """A validation's episode metrics (src/data_analysis/multiseed_analysis.py) and agent report, read once per folder (episode_table
+    """A validation's episode metrics (src/data_analysis/shared/loading.py) and agent report, read once per folder (episode_table
     and measures both use them; read again if a report changes)"""
     reports = os.path.join(folder, "reports")
     stamp = tuple(sorted((name, os.path.getmtime(os.path.join(reports, name))) for name in os.listdir(reports))) if os.path.isdir(reports) else ()
