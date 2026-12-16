@@ -87,9 +87,11 @@ uncommitted.
 
 ### Results: where they are
 
-- **The new results are in `analysis_2_new/`, beside `analysis_2/`.** `analysis_2/` (in git) is still the version of 15 Dec 2026, with
-  the 12-vote choice, because overwriting results wasn't approved. The documents describe the new version.
-- `analysis_2/analysis_episode_mean/latex/paper/` still has the original paper scripts and previews. The voting tables there are out of date.
+- **`analysis_2/` holds the new results** (approved on 16 Dec 2026). They were made in a folder called `analysis_2_new/` and copied over, so
+  the two provenance files name that folder. The version of 15 Dec 2026, with the 12-vote choice, is in git: commit `f4fb8fdc`.
+- Files only the old version had were kept, unchanged: `analysis_voting/`, `analysis_voting_berries_wellbeing/`, and in
+  `analysis_episode_mean/latex/paper/` the three original scripts and the `preview*` files. The previews of the voting tables show the old
+  12 votes, and running `make_voting_tables.py` would write the old tables again: use `paper_outputs`.
 - `analysis_1/` and `harvest_norms_final/analysis/` are untouched.
 
 ### Flagged, not changed
@@ -100,11 +102,8 @@ uncommitted.
 3. **Significance is corrected over different sets of pairs** (section 6, point 1): unchanged.
 4. **The paper's M5 is the analysis's M6** ("all agents survive"): unchanged.
 5. **The paper's box plots and tables cover `harvest_final`'s scenarios only;** `paper_outputs` names them.
-6. Section 6's points 2 and 3 are resolved. Point 5 is too for `analysis_2_new/`, but still holds for the older folders.
-
-### Still to decide
-
-Replace `analysis_2/` with `analysis_2_new/`?
+6. Section 6's points 2 and 3 are resolved. Point 5 is too for `analysis_2/`, but still holds for `analysis_1/` and the two
+   voting folders.
 
 Short names used below: `msa` = `src/data_analysis/multiseed_analysis.py`, `desc` = `src/data_analysis/descriptive_analysis.py`. Other
 files without a path are in `src/data_analysis/`.

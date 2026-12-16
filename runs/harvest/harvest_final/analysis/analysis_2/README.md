@@ -1,7 +1,7 @@
-# The second analysis
+# The analysis
 
-Mostly descriptive, and planned after the first analysis's results had been seen. The first analysis is in `../analysis_1/`; nothing there was
-changed. Made by `python -m src.data_analysis.descriptive_analysis` (`provenance.json` has the commit, arguments and every input's checksum).
+Made by `python -m src.data_analysis.multiseed_analysis` from the test runs' reports (`provenance.json` has the commit, arguments and every
+input's checksum). The plan, and what changed in it after results had been seen, is in `docs/data_analysis.md`.
 
 **The data.** 320 test runs: 8 conditions x 8 societies x 5 training seeds, each with 500 episodes of up to 200
 steps and 4 agents.
@@ -13,6 +13,47 @@ berries held.
 **The metrics.** M1 inequality (Gini, lower is better), M2 minimum, M3 maximum and M4 total, across the agents. M5 and M6 are about
 survival. M6 is the share of episodes in which all 4 agents are alive on day 200; an agent that dies on day 200 counts as alive, as at every
 other step. M6 was added after the results had been seen, and has no part in choosing PriENE.
+
+**PriENE.** In each condition, the aggregation (optimist, veto, average, majoritarian) with the most Borda points. Each of 8 metrics has one vote: it ranks the
+aggregations by their mean over the training seeds, and gives the first 3 points and the last 0 (ties share points). The voters:
+M1_inequality_days_left, M2_minimum_days_left, M3_maximum_days_left, M4_total_days_left, M1_inequality_berries, M2_minimum_berries, M3_maximum_berries, M4_total_berries. A tie for first place is broken by ranking the tied aggregations among themselves, then by their total standardised advantage
+(`analysis_episode_mean/selection.csv`, `tie_break`). Chosen: allotment_noseasons_2groups: optimist, allotment_seasons25_2groups: optimist, basic_noseasons: optimist, basic_seasons25: optimist, capabilities_noseasons_2groups: veto, capabilities_seasons25_2groups: veto, colours_noseasons: veto, colours_seasons25: veto. Over all the conditions together (each metric averaged over them
+first): optimist.
+
+## `analysis_episode_mean/`: each episode's metrics
+
+Each agent's days left, and health, summed over the steps it was alive; its berries at its last step; its days alive. Then M1-M4 across the agents
+in each episode. M5: the episode's length (M3 of days alive is the same number, so it isn't repeated).
+M6: 1 if every agent's days alive are 200, else 0, so its mean is a share of episodes. It has bars instead of boxes, and no median.
+
+| File | What it is |
+|---|---|
+| `selection.csv` | PriENE's choice: each aggregation's Borda points, mean rank and rank on every metric; and in how many single seeds the same rule chooses it |
+| `selection_with_health.csv` | whether adding health would change the PriENE chosen (a check only, used nowhere); `_ranks.csv` has the ranks |
+| `boxplots/<condition>_<metric>.png` | one figure per metric, a box per society. Box: all episodes pooled over seeds. Dots: the mean of each training run, used for the significance tests. The selected PriENE is outlined in violet |
+| `sheets/<condition>.pdf`, `.png` | all of a condition's box plots on one A3 page, laid out as the step sheets |
+| `table_a_aggregations.*` | Table A: the aggregations against each other |
+| `table_b_priene_vs_principles.*` | Table B: the selected PriENE against the individual principles |
+| `best_societies.csv` | the box plots' marks: each society against the best one (below) |
+| `latex/` | Tables A and B, one table per condition; `latex/paper/`, the paper's tables and figures (`paper_outputs.py`) |
+
+The results behind them, for the main metrics (days left, berries, days alive and M5), and with the prefix `health_` or `m6_` for health and M6:
+
+| File | What it is |
+|---|---|
+| `episodes.csv` | every test episode's metrics |
+| `per_seed.csv` | each training run's mean over its episodes: the observations every test uses |
+| `contrasts.csv` | every aggregation against every other society; `priene` marks the chosen aggregation's rows, which are also in `priene_contrasts.csv` |
+| `aggregation_contrasts.csv` | the aggregations against each other |
+| `across_conditions.csv` | all the conditions together: whether the societies differ, and whether how they differ depends on the condition |
+
+**The box plots' marks**, here and in `analysis_step_metric_mean/`. ★, shaded: the best mean of run means. *: significantly different from the best (run means, Holm-corrected p < 0.05 over all pairs of societies). No mark: no significant difference found, which doesn't show they are equal.
+It isn't the tables' test: the tables compare with PriENE, and correct over fewer pairs. So a `*`
+in a table and a `*` on a box plot mean different things, and the same pair can be significant in one and not the other.
+
+**The tables.** `.html` has the highlighting, `.csv` one row per metric, `_long.csv` one row per society too, `latex/` one table per condition.
+Means and medians are over episodes (all 5 training seeds' test episodes pooled). Effect sizes and significance are over run means (one per training run): the selected PriENE's minus the society's, divided by the within-run SD of an episode, so a positive effect means PriENE's value is higher (for M1, where lower is better, that is worse). Significant: Holm-corrected p < 0.05, over the 6 pairs of aggregations. The selected PriENE has no effect size against itself. M6's mean is a share of episodes, so it has no median.
+In Table B, significance is instead over all 16 comparisons of an aggregation with a principle.
 
 ## `analysis_agent_step_mean/`: what happens at each step (not tested)
 
@@ -42,33 +83,6 @@ is not a confidence interval. A seed in which some agent was never alive at a st
 - **M4 here doesn't fall when agents die:** it adds the 4 agents' means while alive. In `analysis_step_metric_mean/` it adds the living agents only, so it does.
 - **Late steps describe survivors.** Read every panel next to M5.
 
-## `analysis_episode_mean/`: each episode's metrics
-
-Each agent's days left, and health, summed over the steps it was alive; its berries at its last step; its days alive. Then M1-M4 across the agents
-in each episode. M5: the episode's length (M3 of days alive is the same number, so it isn't repeated).
-M6: 1 if every agent's days alive are 200, else 0, so its mean is a share of episodes. It has bars instead of boxes, and no median.
-
-**Reused from the first analysis, not recomputed:** every episode value, run mean, effect size and test of days left, berries, days alive and M5, and
-the selected PriENE (allotment_noseasons_2groups: optimist, allotment_seasons25_2groups: optimist, basic_noseasons: optimist, basic_seasons25: optimist, capabilities_noseasons_2groups: veto, capabilities_seasons25_2groups: veto, colours_noseasons: veto, colours_seasons25: veto). **New:** health and M6, by the same code and tests.
-
-| File | What it is |
-|---|---|
-| `boxplots/<condition>_<metric>.png` | one figure per metric, a box per society. Box: all episodes pooled over seeds. Dots: the mean of each training run, used for the significance tests. The selected PriENE is outlined in violet |
-| `sheets/<condition>.pdf`, `.png` | all of a condition's box plots on one A3 page, laid out as the step sheets |
-| `table_a_aggregations.*` | Table A: the aggregations against each other |
-| `table_b_priene_vs_principles.*` | Table B: the selected PriENE against the individual principles |
-| `health_*.csv`, `m6_*.csv` | health's and M6's episode values, run means (`per_seed`) and tests |
-| `best_societies.csv` | the box plots' marks: each society against the best one (below) |
-| `selection_with_health.csv` | whether adding health would change the PriENE chosen (a check only, used nowhere); `_ranks.csv` has the ranks |
-
-**The box plots' marks**, here and in `analysis_step_metric_mean/`. ★, shaded: the best mean of run means. *: significantly different from the best (run means, Holm-corrected p < 0.05 over all pairs of societies). No mark: no significant difference found, which doesn't show they are equal.
-This is the rule of the first analysis's box plots. It isn't the tables' test: the tables compare with PriENE, and correct over fewer pairs. So a `*`
-in a table and a `*` on a box plot mean different things, and the same pair can be significant in one and not the other.
-
-**The tables.** `.html` has the highlighting, `.csv` one row per metric, `_long.csv` one row per society too, `latex/` one table per condition.
-Means and medians are over episodes (all 5 training seeds' test episodes pooled). Effect sizes and significance are over run means (one per training run): the selected PriENE's minus the society's, divided by the within-run SD of an episode, so a positive effect means PriENE's value is higher (for M1, where lower is better, that is worse). Significant: Holm-corrected p < 0.05, over the 6 pairs of aggregations. The selected PriENE has no effect size against itself. M6's mean is a share of episodes, so it has no median.
-In Table B, significance is instead over all 16 comparisons of an aggregation with a principle.
-
 ## `analysis_step_metric_mean/`: each episode's metrics at each step
 
 1. In every episode, M1-M4 across the living agents at each step.
@@ -79,7 +93,7 @@ In Table B, significance is instead over all 16 comparisons of an aggregation wi
    `analysis_episode_mean/`'s M6. The box plot and its marks are about the mean over all the steps instead, which is how long episodes keep every
    agent, not how many do to the end: for that, use `analysis_episode_mean/`.
 
-For days left and berries, M1-M4 are the first analysis's trajectories. M1 is over the episodes with at least two living agents. M5 here counts episodes; in `analysis_agent_step_mean/` it counts living agents.
+M1 is over the episodes with at least two living agents. M5 here counts episodes; in `analysis_agent_step_mean/` it counts living agents.
 
 | File | What it is |
 |---|---|

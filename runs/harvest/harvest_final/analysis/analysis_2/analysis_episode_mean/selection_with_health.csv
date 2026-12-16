@@ -7,4 +7,4 @@ capabilities_noseasons_2groups,veto,veto,False
 capabilities_seasons25_2groups,veto,veto,False
 colours_noseasons,veto,veto,False
 colours_seasons25,veto,veto,False
-all_conditions,veto,veto,False
+all_conditions,optimist,optimist,False

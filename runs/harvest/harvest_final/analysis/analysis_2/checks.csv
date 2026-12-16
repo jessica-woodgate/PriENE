@@ -8,8 +8,7 @@ no missing value in the agent reports' columns used,True,
 no missing step metric (agents' means first),True,
 no missing episode metric,True,2720000 values
 M5 per step never rises and is at most the number of agents,True,
-"every metric recomputed from the reports is the first analysis's, in every episode",True,largest difference 0 over 12 metrics
-analysis_step_metric_mean/'s days left and berries are the first analysis's trajectories,True,largest difference 2.84217e-14
+"the steps' values add up to the episodes' totals, in every run",True,"largest relative difference 0, of days_left, health"
 "analysis_step_metric_mean/ has a value at every step for every metric, society and condition",True,200 steps in 896 series
 "analysis_step_metric_mean/'s M5 adds up, over steps, to each run's mean episode length",True,largest difference 2.84217e-14
 analysis_step_metric_mean/'s M6 at the last step is each run's M6,True,largest difference 0

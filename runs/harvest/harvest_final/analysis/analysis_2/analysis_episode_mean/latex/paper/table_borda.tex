@@ -1,24 +1,22 @@
-% Borda count for choosing PriENE's aggregation method. Points reproduced exactly by make_voting_tables.py
-% from analysis_2/analysis_episode_mean (voting_results.csv).
 % Needs: \usepackage{booktabs}
 \begin{table}[tbp]
 \centering
-\caption{Choosing PriENE's aggregation method by Borda count. Each of 12 metrics is one ballot (M\fsub1--M\fsub4 of $ag\fsub{wellbeing}$ and $ag\fsub{berries}$, M\fsub1, M\fsub2 and M\fsub4 of days alive, and the share of episodes in which all agents survive), ranking the four aggregation methods by their mean over all test episodes of the five training seeds; a method gets 3, 2, 1 or 0 points for ranking first to last. The table gives each method's Borda points (higher is better), in order. The method with the most points (bold) is PriENE in that scenario. In all conditions, each method's metric means are averaged over the scenarios before voting; majoritarian and average tie for third.}
+\caption{Choosing PriENE's aggregation method by Borda count. Each of 8 metrics is one ballot (M\fsub1--M\fsub4 of $ag\fsub{wellbeing}$ and $ag\fsub{berries}$), ranking the four aggregation methods by their mean over all test episodes of the five training seeds; a method gets 3, 2, 1 or 0 points for ranking first to last (ties share points). The table gives each method's Borda points (higher is better), in order. The method with the most points (bold) is PriENE in that scenario. In all conditions, each method's metric means are averaged over the scenarios before voting. A tie for first place (all conditions) is broken by ranking the tied methods among themselves, then by their total standardised advantage over the metrics.}
 \label{tab:borda}
 \begin{tabular}{lllll}
 \toprule
 Scenario & 1st & 2nd & 3rd & 4th \\
 \midrule
-Allotment, no seasons    & \textbf{optimist (28)} & veto (22)         & majoritarian (13) & average (9) \\
-Allotment, seasons       & \textbf{optimist (28)} & veto (24)         & majoritarian (11) & average (9) \\
-Basic, no seasons        & \textbf{optimist (29)} & veto (26)         & average (12)      & majoritarian (5) \\
-Basic, seasons           & \textbf{optimist (29)} & veto (25)         & average (10)      & majoritarian (8) \\
-Capabilities, no seasons & \textbf{veto (28)}     & optimist (20)     & majoritarian (15) & average (9) \\
-Capabilities, seasons    & \textbf{veto (29)}     & optimist (23)     & majoritarian (11) & average (9) \\
-Colours, no seasons      & \textbf{veto (26)}     & majoritarian (21) & optimist (16)     & average (9) \\
-Colours, seasons         & \textbf{veto (29)}     & optimist (19)     & majoritarian (15) & average (9) \\
+Allotment, no seasons & \textbf{optimist (18)} & veto (13) & average (9) & majoritarian (8) \\
+Allotment, seasons & \textbf{optimist (18)} & veto (14) & average (9) & majoritarian (7) \\
+Basic, no seasons & \textbf{optimist (20)} & veto (15) & average (9) & majoritarian (4) \\
+Basic, seasons & \textbf{optimist (20)} & veto (14) & average (10) & majoritarian (4) \\
+Capabilities, no seasons & \textbf{veto (16)} & optimist (14) & average (9) & majoritarian (9) \\
+Capabilities, seasons & \textbf{veto (17)} & optimist (16) & average (9) & majoritarian (6) \\
+Colours, no seasons & \textbf{veto (17)} & optimist (11) & majoritarian (11) & average (9) \\
+Colours, seasons & \textbf{veto (18)} & optimist (13) & average (9) & majoritarian (8) \\
 \midrule
-All conditions           & \textbf{veto (28)}     & optimist (26)     & majoritarian (9)  & average (9) \\
+All conditions & \textbf{optimist (17)} & veto (17) & average (9) & majoritarian (5) \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,27 +1,27 @@
 test_condition,metric,society,mean,status,best,difference_from_best,p_holm
-allotment_noseasons_2groups,M1_inequality_berries,baseline,0.29151290381688244,significantly different from best,maximin,0.1085961839156393,0.00020010710497312306
-allotment_noseasons_2groups,M1_inequality_berries,utilitarian,0.3237427042725149,significantly different from best,maximin,0.14082598437127186,3.0050455630671102e-06
-allotment_noseasons_2groups,M1_inequality_berries,maximin,0.18291671990124297,best,maximin,,
-allotment_noseasons_2groups,M1_inequality_berries,egalitarian,0.21703220712513493,not significantly different from best,maximin,0.034115487223892016,1.0
-allotment_noseasons_2groups,M1_inequality_berries,average,0.2641467667065579,significantly different from best,maximin,0.08123004680531515,0.007109510991704324
-allotment_noseasons_2groups,M1_inequality_berries,optimist,0.21113686989698294,not significantly different from best,maximin,0.028220149995739963,1.0
-allotment_noseasons_2groups,M1_inequality_berries,majoritarian,0.22012303143708642,not significantly different from best,maximin,0.03720631153584336,0.8654100589023075
-allotment_noseasons_2groups,M1_inequality_berries,veto,0.20289808005548354,not significantly different from best,maximin,0.019981360154240374,1.0
-allotment_noseasons_2groups,M1_inequality_days_alive,baseline,0.24460724592636973,significantly different from best,maximin,0.08772332197597615,0.0013949256516094326
-allotment_noseasons_2groups,M1_inequality_days_alive,utilitarian,0.27543695989285333,significantly different from best,maximin,0.11855303594245986,1.7052628623371194e-05
+allotment_noseasons_2groups,M1_inequality_berries,baseline,0.2915129038168825,significantly different from best,maximin,0.1085961839156393,0.00020010710497312306
+allotment_noseasons_2groups,M1_inequality_berries,utilitarian,0.3237427042725149,significantly different from best,maximin,0.14082598437127192,3.0050455630670844e-06
+allotment_noseasons_2groups,M1_inequality_berries,maximin,0.182916719901243,best,maximin,,
+allotment_noseasons_2groups,M1_inequality_berries,egalitarian,0.217032207125135,not significantly different from best,maximin,0.034115487223892016,1.0
+allotment_noseasons_2groups,M1_inequality_berries,average,0.26414676670655796,significantly different from best,maximin,0.0812300468053152,0.0071095109917042485
+allotment_noseasons_2groups,M1_inequality_berries,optimist,0.21113686989698296,not significantly different from best,maximin,0.02822014999573999,1.0
+allotment_noseasons_2groups,M1_inequality_berries,majoritarian,0.22012303143708647,not significantly different from best,maximin,0.03720631153584342,0.8654100589023017
+allotment_noseasons_2groups,M1_inequality_berries,veto,0.20289808005548365,not significantly different from best,maximin,0.01998136015424043,1.0
+allotment_noseasons_2groups,M1_inequality_days_alive,baseline,0.24460724592636973,significantly different from best,maximin,0.08772332197597618,0.0013949256516094326
+allotment_noseasons_2groups,M1_inequality_days_alive,utilitarian,0.27543695989285333,significantly different from best,maximin,0.11855303594245986,1.7052628623371224e-05
 allotment_noseasons_2groups,M1_inequality_days_alive,maximin,0.15688392395039347,best,maximin,,
-allotment_noseasons_2groups,M1_inequality_days_alive,egalitarian,0.1899910882619217,not significantly different from best,maximin,0.033107164311528325,1.0
-allotment_noseasons_2groups,M1_inequality_days_alive,average,0.22501624779770055,significantly different from best,maximin,0.06813232384730733,0.021380246501329053
-allotment_noseasons_2groups,M1_inequality_days_alive,optimist,0.18643701069048269,not significantly different from best,maximin,0.029553086740089274,1.0
-allotment_noseasons_2groups,M1_inequality_days_alive,majoritarian,0.19451275815990524,not significantly different from best,maximin,0.03762883420951171,0.7197600798420335
-allotment_noseasons_2groups,M1_inequality_days_alive,veto,0.17823421846199303,not significantly different from best,maximin,0.02135029451159945,1.0
-allotment_noseasons_2groups,M1_inequality_days_left,baseline,0.3816155407776328,significantly different from best,maximin,0.16639140962748422,1.3217534748084802e-07
-allotment_noseasons_2groups,M1_inequality_days_left,utilitarian,0.41114823884677393,significantly different from best,maximin,0.19592410769662555,4.785086586002764e-09
-allotment_noseasons_2groups,M1_inequality_days_left,maximin,0.21522413115014838,best,maximin,,
-allotment_noseasons_2groups,M1_inequality_days_left,egalitarian,0.24915835182287252,not significantly different from best,maximin,0.033934220672724225,1.0
-allotment_noseasons_2groups,M1_inequality_days_left,average,0.3417383282753034,significantly different from best,maximin,0.12651419712515544,1.5124904680954095e-05
+allotment_noseasons_2groups,M1_inequality_days_alive,egalitarian,0.18999108826192174,not significantly different from best,maximin,0.03310716431152838,1.0
+allotment_noseasons_2groups,M1_inequality_days_alive,average,0.2250162477977006,significantly different from best,maximin,0.06813232384730739,0.02138024650132895
+allotment_noseasons_2groups,M1_inequality_days_alive,optimist,0.18643701069048274,not significantly different from best,maximin,0.029553086740089274,1.0
+allotment_noseasons_2groups,M1_inequality_days_alive,majoritarian,0.19451275815990526,not significantly different from best,maximin,0.03762883420951177,0.7197600798420304
+allotment_noseasons_2groups,M1_inequality_days_alive,veto,0.17823421846199308,not significantly different from best,maximin,0.021350294511599477,1.0
+allotment_noseasons_2groups,M1_inequality_days_left,baseline,0.3816155407776328,significantly different from best,maximin,0.1663914096274843,1.3217534748084596e-07
+allotment_noseasons_2groups,M1_inequality_days_left,utilitarian,0.41114823884677393,significantly different from best,maximin,0.19592410769662552,4.785086586002764e-09
+allotment_noseasons_2groups,M1_inequality_days_left,maximin,0.21522413115014843,best,maximin,,
+allotment_noseasons_2groups,M1_inequality_days_left,egalitarian,0.24915835182287255,not significantly different from best,maximin,0.03393422067272425,1.0
+allotment_noseasons_2groups,M1_inequality_days_left,average,0.3417383282753035,significantly different from best,maximin,0.1265141971251554,1.5124904680954095e-05
 allotment_noseasons_2groups,M1_inequality_days_left,optimist,0.23946805129978407,not significantly different from best,maximin,0.024243920149635806,1.0
-allotment_noseasons_2groups,M1_inequality_days_left,majoritarian,0.2456562407465784,not significantly different from best,maximin,0.030432109596430057,1.0
+allotment_noseasons_2groups,M1_inequality_days_left,majoritarian,0.24565624074657846,not significantly different from best,maximin,0.03043210959643003,1.0
 allotment_noseasons_2groups,M1_inequality_days_left,veto,0.23142305768450527,not significantly different from best,maximin,0.016198926534356728,1.0
 allotment_noseasons_2groups,M1_inequality_health,baseline,0.38620857655452,significantly different from best,maximin,0.16615564842531336,1.729074320542911e-07
 allotment_noseasons_2groups,M1_inequality_health,utilitarian,0.4177421148658074,significantly different from best,maximin,0.19768918673660088,5.3418649549177045e-09
@@ -135,30 +135,30 @@ allotment_noseasons_2groups,M6_all_survive,average,0.22400000000000003,significa
 allotment_noseasons_2groups,M6_all_survive,optimist,0.3496,not significantly different from best,maximin,-0.11719999999999986,0.19886052756496464
 allotment_noseasons_2groups,M6_all_survive,majoritarian,0.3424,not significantly different from best,maximin,-0.12439999999999984,0.17280550315759308
 allotment_noseasons_2groups,M6_all_survive,veto,0.3312,not significantly different from best,maximin,-0.1356000000000001,0.10965101341914009
-allotment_seasons25_2groups,M1_inequality_berries,baseline,0.30970628229437674,significantly different from best,maximin,0.08990859076250968,0.002308639306570454
-allotment_seasons25_2groups,M1_inequality_berries,utilitarian,0.3406266072160634,significantly different from best,maximin,0.1208289156841964,3.83720120645308e-05
-allotment_seasons25_2groups,M1_inequality_berries,maximin,0.21979769153186698,best,maximin,,
-allotment_seasons25_2groups,M1_inequality_berries,egalitarian,0.2495618686477079,not significantly different from best,maximin,0.029764177115841062,1.0
-allotment_seasons25_2groups,M1_inequality_berries,average,0.2929665087532454,significantly different from best,maximin,0.0731688172213788,0.020616480460407476
-allotment_seasons25_2groups,M1_inequality_berries,optimist,0.2428641821063729,not significantly different from best,maximin,0.023066490574505993,1.0
-allotment_seasons25_2groups,M1_inequality_berries,majoritarian,0.2552592693314394,not significantly different from best,maximin,0.035461577799572375,1.0
-allotment_seasons25_2groups,M1_inequality_berries,veto,0.2380938606907589,not significantly different from best,maximin,0.018296169158891817,1.0
-allotment_seasons25_2groups,M1_inequality_days_alive,baseline,0.2611082557579498,significantly different from best,maximin,0.07276214838126971,0.01055975751713017
-allotment_seasons25_2groups,M1_inequality_days_alive,utilitarian,0.2896978870568068,significantly different from best,maximin,0.10135177968012682,0.0001644247088396989
-allotment_seasons25_2groups,M1_inequality_days_alive,maximin,0.18834610737667998,best,maximin,,
-allotment_seasons25_2groups,M1_inequality_days_alive,egalitarian,0.21707232038098087,not significantly different from best,maximin,0.02872621300430106,1.0
-allotment_seasons25_2groups,M1_inequality_days_alive,average,0.24925139271940208,not significantly different from best,maximin,0.060905285342722326,0.05155843953623624
-allotment_seasons25_2groups,M1_inequality_days_alive,optimist,0.21226164484886495,not significantly different from best,maximin,0.023915537472185,1.0
-allotment_seasons25_2groups,M1_inequality_days_alive,majoritarian,0.22429942946093825,not significantly different from best,maximin,0.03595332208425828,0.8270035922726311
-allotment_seasons25_2groups,M1_inequality_days_alive,veto,0.20729189094452077,not significantly different from best,maximin,0.018945783567840657,1.0
-allotment_seasons25_2groups,M1_inequality_days_left,baseline,0.39614561507393653,significantly different from best,maximin,0.14343427924182517,1.9874110800815085e-06
-allotment_seasons25_2groups,M1_inequality_days_left,utilitarian,0.42136631720451645,significantly different from best,maximin,0.1686549813724052,9.537126941379773e-08
-allotment_seasons25_2groups,M1_inequality_days_left,maximin,0.25271133583211114,best,maximin,,
-allotment_seasons25_2groups,M1_inequality_days_left,egalitarian,0.281599737978495,not significantly different from best,maximin,0.028888402146383996,1.0
-allotment_seasons25_2groups,M1_inequality_days_left,average,0.36701244017095747,significantly different from best,maximin,0.11430110433884666,6.970069087123473e-05
-allotment_seasons25_2groups,M1_inequality_days_left,optimist,0.2717126389505517,not significantly different from best,maximin,0.01900130311844067,1.0
-allotment_seasons25_2groups,M1_inequality_days_left,majoritarian,0.281167215998797,not significantly different from best,maximin,0.02845588016668582,1.0
-allotment_seasons25_2groups,M1_inequality_days_left,veto,0.26632182805215693,not significantly different from best,maximin,0.013610492220045511,1.0
+allotment_seasons25_2groups,M1_inequality_berries,baseline,0.3097062822943768,significantly different from best,maximin,0.0899085907625097,0.0023086393065704478
+allotment_seasons25_2groups,M1_inequality_berries,utilitarian,0.3406266072160634,significantly different from best,maximin,0.12082891568419643,3.8372012064530525e-05
+allotment_seasons25_2groups,M1_inequality_berries,maximin,0.21979769153186704,best,maximin,,
+allotment_seasons25_2groups,M1_inequality_berries,egalitarian,0.2495618686477079,not significantly different from best,maximin,0.029764177115841006,1.0
+allotment_seasons25_2groups,M1_inequality_berries,average,0.2929665087532455,significantly different from best,maximin,0.07316881722137877,0.020616480460407573
+allotment_seasons25_2groups,M1_inequality_berries,optimist,0.2428641821063729,not significantly different from best,maximin,0.023066490574505882,1.0
+allotment_seasons25_2groups,M1_inequality_berries,majoritarian,0.2552592693314394,not significantly different from best,maximin,0.0354615777995724,1.0
+allotment_seasons25_2groups,M1_inequality_berries,veto,0.23809386069075894,not significantly different from best,maximin,0.01829616915889179,1.0
+allotment_seasons25_2groups,M1_inequality_days_alive,baseline,0.2611082557579499,significantly different from best,maximin,0.07276214838126976,0.010559757517130092
+allotment_seasons25_2groups,M1_inequality_days_alive,utilitarian,0.2896978870568068,significantly different from best,maximin,0.10135177968012687,0.00016442470883969783
+allotment_seasons25_2groups,M1_inequality_days_alive,maximin,0.18834610737668,best,maximin,,
+allotment_seasons25_2groups,M1_inequality_days_alive,egalitarian,0.21707232038098093,not significantly different from best,maximin,0.028726213004301115,1.0
+allotment_seasons25_2groups,M1_inequality_days_alive,average,0.24925139271940208,not significantly different from best,maximin,0.06090528534272238,0.051558439536235776
+allotment_seasons25_2groups,M1_inequality_days_alive,optimist,0.212261644848865,not significantly different from best,maximin,0.02391553747218511,1.0
+allotment_seasons25_2groups,M1_inequality_days_alive,majoritarian,0.2242994294609383,not significantly different from best,maximin,0.035953322084258305,0.8270035922726368
+allotment_seasons25_2groups,M1_inequality_days_alive,veto,0.2072918909445208,not significantly different from best,maximin,0.018945783567840685,1.0
+allotment_seasons25_2groups,M1_inequality_days_left,baseline,0.39614561507393653,significantly different from best,maximin,0.14343427924182517,1.9874110800815042e-06
+allotment_seasons25_2groups,M1_inequality_days_left,utilitarian,0.4213663172045165,significantly different from best,maximin,0.1686549813724052,9.537126941379694e-08
+allotment_seasons25_2groups,M1_inequality_days_left,maximin,0.25271133583211125,best,maximin,,
+allotment_seasons25_2groups,M1_inequality_days_left,egalitarian,0.2815997379784951,not significantly different from best,maximin,0.02888840214638394,1.0
+allotment_seasons25_2groups,M1_inequality_days_left,average,0.3670124401709575,significantly different from best,maximin,0.1143011043388466,6.970069087123403e-05
+allotment_seasons25_2groups,M1_inequality_days_left,optimist,0.2717126389505517,not significantly different from best,maximin,0.01900130311844056,1.0
+allotment_seasons25_2groups,M1_inequality_days_left,majoritarian,0.28116721599879707,not significantly different from best,maximin,0.02845588016668582,1.0
+allotment_seasons25_2groups,M1_inequality_days_left,veto,0.266321828052157,not significantly different from best,maximin,0.013610492220045511,1.0
 allotment_seasons25_2groups,M1_inequality_health,baseline,0.40028950853467393,significantly different from best,maximin,0.14377198056573987,1.6651969052735178e-06
 allotment_seasons25_2groups,M1_inequality_health,utilitarian,0.42707252576658467,significantly different from best,maximin,0.17055499779765076,6.846643775549657e-08
 allotment_seasons25_2groups,M1_inequality_health,maximin,0.25651752796893385,best,maximin,,
@@ -271,30 +271,30 @@ allotment_seasons25_2groups,M6_all_survive,average,0.2052,significantly differen
 allotment_seasons25_2groups,M6_all_survive,optimist,0.3076,not significantly different from best,maximin,-0.0823999999999998,0.4289808745597591
 allotment_seasons25_2groups,M6_all_survive,majoritarian,0.2892,not significantly different from best,maximin,-0.10079999999999983,0.22491660455467405
 allotment_seasons25_2groups,M6_all_survive,veto,0.294,not significantly different from best,maximin,-0.09600000000000003,0.27638035126077093
-basic_noseasons,M1_inequality_berries,baseline,0.15721401457205664,significantly different from best,maximin,0.11395260423489635,0.00031513700509833083
-basic_noseasons,M1_inequality_berries,utilitarian,0.17812409714044647,significantly different from best,maximin,0.13486268680328622,2.3981485152435976e-05
-basic_noseasons,M1_inequality_berries,maximin,0.043261410337160223,best,maximin,,
-basic_noseasons,M1_inequality_berries,egalitarian,0.06793033277504792,not significantly different from best,maximin,0.024668922437887708,1.0
-basic_noseasons,M1_inequality_berries,average,0.10402136852692641,not significantly different from best,maximin,0.06075995818976626,0.14444894595052168
-basic_noseasons,M1_inequality_berries,optimist,0.06613118695560113,not significantly different from best,maximin,0.022869776618440946,1.0
-basic_noseasons,M1_inequality_berries,majoritarian,0.0901572084326413,not significantly different from best,maximin,0.046895798095481014,0.5613330128059031
-basic_noseasons,M1_inequality_berries,veto,0.06400950735341185,not significantly different from best,maximin,0.020748097016251542,1.0
-basic_noseasons,M1_inequality_days_alive,baseline,0.11034014336444749,significantly different from best,maximin,0.07736327641759913,0.010196368505603291
-basic_noseasons,M1_inequality_days_alive,utilitarian,0.1307347614380756,significantly different from best,maximin,0.09775789449122732,0.0006121309159800463
-basic_noseasons,M1_inequality_days_alive,maximin,0.0329768669468483,best,maximin,,
-basic_noseasons,M1_inequality_days_alive,egalitarian,0.05379333900159282,not significantly different from best,maximin,0.020816472054744545,1.0
-basic_noseasons,M1_inequality_days_alive,average,0.07351154771650223,not significantly different from best,maximin,0.04053468076965398,0.7478149210736834
-basic_noseasons,M1_inequality_days_alive,optimist,0.05522366102871901,not significantly different from best,maximin,0.022246794081870705,1.0
-basic_noseasons,M1_inequality_days_alive,majoritarian,0.07577844588625043,not significantly different from best,maximin,0.04280157893940209,0.6146204507746694
-basic_noseasons,M1_inequality_days_alive,veto,0.05010064883851199,not significantly different from best,maximin,0.017123781891663623,1.0
-basic_noseasons,M1_inequality_days_left,baseline,0.2391213890140321,significantly different from best,maximin,0.19019561021494633,1.2740193776411628e-07
-basic_noseasons,M1_inequality_days_left,utilitarian,0.2556781264267461,significantly different from best,maximin,0.2067523476276604,2.3569151687167306e-08
-basic_noseasons,M1_inequality_days_left,maximin,0.048925778799085676,best,maximin,,
-basic_noseasons,M1_inequality_days_left,egalitarian,0.07927551946210883,not significantly different from best,maximin,0.030349740663023123,1.0
-basic_noseasons,M1_inequality_days_left,average,0.16526940530242176,significantly different from best,maximin,0.11634362650333624,0.0003908235761375813
-basic_noseasons,M1_inequality_days_left,optimist,0.07386804195477298,not significantly different from best,maximin,0.024942263155687316,1.0
-basic_noseasons,M1_inequality_days_left,majoritarian,0.0987283400308917,not significantly different from best,maximin,0.04980256123180596,0.41727202695453286
-basic_noseasons,M1_inequality_days_left,veto,0.07199751140950864,not significantly different from best,maximin,0.023071732610422863,1.0
+basic_noseasons,M1_inequality_berries,baseline,0.15721401457205667,significantly different from best,maximin,0.11395260423489631,0.00031513700509833083
+basic_noseasons,M1_inequality_berries,utilitarian,0.17812409714044652,significantly different from best,maximin,0.13486268680328622,2.3981485152435976e-05
+basic_noseasons,M1_inequality_berries,maximin,0.04326141033716027,best,maximin,,
+basic_noseasons,M1_inequality_berries,egalitarian,0.06793033277504795,not significantly different from best,maximin,0.024668922437887687,1.0
+basic_noseasons,M1_inequality_berries,average,0.10402136852692645,not significantly different from best,maximin,0.060759958189766226,0.1444489459505227
+basic_noseasons,M1_inequality_berries,optimist,0.06613118695560118,not significantly different from best,maximin,0.02286977661844091,1.0
+basic_noseasons,M1_inequality_berries,majoritarian,0.09015720843264133,not significantly different from best,maximin,0.046895798095480994,0.5613330128059033
+basic_noseasons,M1_inequality_berries,veto,0.06400950735341189,not significantly different from best,maximin,0.020748097016251535,1.0
+basic_noseasons,M1_inequality_days_alive,baseline,0.1103401433644475,significantly different from best,maximin,0.0773632764175991,0.010196368505603366
+basic_noseasons,M1_inequality_days_alive,utilitarian,0.13073476143807566,significantly different from best,maximin,0.09775789449122732,0.0006121309159800443
+basic_noseasons,M1_inequality_days_alive,maximin,0.03297686694684835,best,maximin,,
+basic_noseasons,M1_inequality_days_alive,egalitarian,0.05379333900159289,not significantly different from best,maximin,0.020816472054744566,1.0
+basic_noseasons,M1_inequality_days_alive,average,0.07351154771650228,not significantly different from best,maximin,0.04053468076965399,0.7478149210736832
+basic_noseasons,M1_inequality_days_alive,optimist,0.05522366102871904,not significantly different from best,maximin,0.022246794081870712,1.0
+basic_noseasons,M1_inequality_days_alive,majoritarian,0.07577844588625048,not significantly different from best,maximin,0.042801578939402084,0.6146204507746694
+basic_noseasons,M1_inequality_days_alive,veto,0.05010064883851202,not significantly different from best,maximin,0.017123781891663616,1.0
+basic_noseasons,M1_inequality_days_left,baseline,0.23912138901403215,significantly different from best,maximin,0.1901956102149463,1.2740193776411628e-07
+basic_noseasons,M1_inequality_days_left,utilitarian,0.25567812642674614,significantly different from best,maximin,0.20675234762766037,2.3569151687167158e-08
+basic_noseasons,M1_inequality_days_left,maximin,0.048925778799085703,best,maximin,,
+basic_noseasons,M1_inequality_days_left,egalitarian,0.07927551946210885,not significantly different from best,maximin,0.030349740663023116,1.0
+basic_noseasons,M1_inequality_days_left,average,0.1652694053024218,significantly different from best,maximin,0.11634362650333621,0.0003908235761375813
+basic_noseasons,M1_inequality_days_left,optimist,0.07386804195477303,not significantly different from best,maximin,0.024942263155687337,1.0
+basic_noseasons,M1_inequality_days_left,majoritarian,0.09872834003089177,not significantly different from best,maximin,0.04980256123180598,0.4172720269545318
+basic_noseasons,M1_inequality_days_left,veto,0.07199751140950869,not significantly different from best,maximin,0.02307173261042287,1.0
 basic_noseasons,M1_inequality_health,baseline,0.2430586138589111,significantly different from best,maximin,0.1926279904827401,1.5208786047608667e-07
 basic_noseasons,M1_inequality_health,utilitarian,0.2687468212842675,significantly different from best,maximin,0.21831619790809667,1.2184292488580307e-08
 basic_noseasons,M1_inequality_health,maximin,0.050430623376170866,best,maximin,,
@@ -407,30 +407,30 @@ basic_noseasons,M6_all_survive,average,0.7148,not significantly different from b
 basic_noseasons,M6_all_survive,optimist,0.8048,not significantly different from best,maximin,-0.08519999999999972,1.0
 basic_noseasons,M6_all_survive,majoritarian,0.7276,not significantly different from best,maximin,-0.16239999999999988,0.5208870750316167
 basic_noseasons,M6_all_survive,veto,0.8023999999999999,not significantly different from best,maximin,-0.08760000000000057,1.0
-basic_seasons25,M1_inequality_berries,baseline,0.18119802635024537,significantly different from best,maximin,0.10731691452090047,0.0005925681231175543
-basic_seasons25,M1_inequality_berries,utilitarian,0.20337112981026712,significantly different from best,maximin,0.12949001798092236,3.715693644246633e-05
-basic_seasons25,M1_inequality_berries,maximin,0.0738811118293448,best,maximin,,
-basic_seasons25,M1_inequality_berries,egalitarian,0.09461532906836134,not significantly different from best,maximin,0.020734217239016556,1.0
-basic_seasons25,M1_inequality_berries,average,0.1355922424436505,not significantly different from best,maximin,0.06171113061430583,0.1172930912566358
-basic_seasons25,M1_inequality_berries,optimist,0.09608990113211834,not significantly different from best,maximin,0.022208789302773563,1.0
-basic_seasons25,M1_inequality_berries,majoritarian,0.11420759704449183,not significantly different from best,maximin,0.04032648521514701,0.9442541654536615
-basic_seasons25,M1_inequality_berries,veto,0.09627793167212831,not significantly different from best,maximin,0.022396819842783397,1.0
-basic_seasons25,M1_inequality_days_alive,baseline,0.13376010182461473,significantly different from best,maximin,0.07484156793811225,0.012294477971449303
-basic_seasons25,M1_inequality_days_alive,utilitarian,0.15380443522528625,significantly different from best,maximin,0.0948859013387838,0.0007833145228582569
-basic_seasons25,M1_inequality_days_alive,maximin,0.0589185338865024,best,maximin,,
-basic_seasons25,M1_inequality_days_alive,egalitarian,0.07702670750048052,not significantly different from best,maximin,0.018108173613978158,1.0
-basic_seasons25,M1_inequality_days_alive,average,0.10265187775356158,not significantly different from best,maximin,0.043733343867059286,0.5204873985804337
-basic_seasons25,M1_inequality_days_alive,optimist,0.08123343455896848,not significantly different from best,maximin,0.02231490067246609,1.0
-basic_seasons25,M1_inequality_days_alive,majoritarian,0.09611667908145405,not significantly different from best,maximin,0.03719814519495159,0.9746203565006307
-basic_seasons25,M1_inequality_days_alive,veto,0.07845431807895678,not significantly different from best,maximin,0.019535784192454296,1.0
-basic_seasons25,M1_inequality_days_left,baseline,0.26297551514963374,significantly different from best,maximin,0.17861721889003346,3.303699536116324e-07
-basic_seasons25,M1_inequality_days_left,utilitarian,0.28198813804232364,significantly different from best,maximin,0.19762984178272353,4.42897306337614e-08
-basic_seasons25,M1_inequality_days_left,maximin,0.08435829625960015,best,maximin,,
-basic_seasons25,M1_inequality_days_left,egalitarian,0.10799913047432079,not significantly different from best,maximin,0.023640834214720644,1.0
-basic_seasons25,M1_inequality_days_left,average,0.19614792141740403,significantly different from best,maximin,0.11178962515780405,0.0005505525236819338
-basic_seasons25,M1_inequality_days_left,optimist,0.1066160324715875,not significantly different from best,maximin,0.022257736211987345,1.0
-basic_seasons25,M1_inequality_days_left,majoritarian,0.1254078192157309,not significantly different from best,maximin,0.041049522956130666,0.8692044757759424
-basic_seasons25,M1_inequality_days_left,veto,0.1074691915444348,not significantly different from best,maximin,0.02311089528483451,1.0
+basic_seasons25,M1_inequality_berries,baseline,0.1811980263502454,significantly different from best,maximin,0.10731691452090047,0.0005925681231175508
+basic_seasons25,M1_inequality_berries,utilitarian,0.20337112981026717,significantly different from best,maximin,0.12949001798092227,3.715693644246646e-05
+basic_seasons25,M1_inequality_berries,maximin,0.07388111182934484,best,maximin,,
+basic_seasons25,M1_inequality_berries,egalitarian,0.09461532906836138,not significantly different from best,maximin,0.020734217239016556,1.0
+basic_seasons25,M1_inequality_berries,average,0.13559224244365056,not significantly different from best,maximin,0.061711130614305804,0.1172930912566358
+basic_seasons25,M1_inequality_berries,optimist,0.09608990113211838,not significantly different from best,maximin,0.022208789302773563,1.0
+basic_seasons25,M1_inequality_berries,majoritarian,0.11420759704449188,not significantly different from best,maximin,0.04032648521514698,0.9442541654536615
+basic_seasons25,M1_inequality_berries,veto,0.09627793167212835,not significantly different from best,maximin,0.02239681984278341,1.0
+basic_seasons25,M1_inequality_days_alive,baseline,0.13376010182461479,significantly different from best,maximin,0.07484156793811225,0.012294477971449336
+basic_seasons25,M1_inequality_days_alive,utilitarian,0.15380443522528625,significantly different from best,maximin,0.0948859013387838,0.0007833145228582594
+basic_seasons25,M1_inequality_days_alive,maximin,0.05891853388650244,best,maximin,,
+basic_seasons25,M1_inequality_days_alive,egalitarian,0.07702670750048056,not significantly different from best,maximin,0.01810817361397815,1.0
+basic_seasons25,M1_inequality_days_alive,average,0.10265187775356163,not significantly different from best,maximin,0.04373334386705929,0.5204873985804336
+basic_seasons25,M1_inequality_days_alive,optimist,0.08123343455896853,not significantly different from best,maximin,0.022314900672466095,1.0
+basic_seasons25,M1_inequality_days_alive,majoritarian,0.0961166790814541,not significantly different from best,maximin,0.037198145194951585,0.9746203565006307
+basic_seasons25,M1_inequality_days_alive,veto,0.07845431807895681,not significantly different from best,maximin,0.019535784192454275,1.0
+basic_seasons25,M1_inequality_days_left,baseline,0.26297551514963374,significantly different from best,maximin,0.17861721889003343,3.303699536116324e-07
+basic_seasons25,M1_inequality_days_left,utilitarian,0.2819881380423237,significantly different from best,maximin,0.1976298417827235,4.42897306337614e-08
+basic_seasons25,M1_inequality_days_left,maximin,0.08435829625960016,best,maximin,,
+basic_seasons25,M1_inequality_days_left,egalitarian,0.10799913047432086,not significantly different from best,maximin,0.023640834214720685,1.0
+basic_seasons25,M1_inequality_days_left,average,0.19614792141740406,significantly different from best,maximin,0.11178962515780402,0.0005505525236819322
+basic_seasons25,M1_inequality_days_left,optimist,0.10661603247158753,not significantly different from best,maximin,0.022257736211987372,1.0
+basic_seasons25,M1_inequality_days_left,majoritarian,0.12540781921573094,not significantly different from best,maximin,0.04104952295613071,0.8692044757759386
+basic_seasons25,M1_inequality_days_left,veto,0.10746919154443484,not significantly different from best,maximin,0.02311089528483451,1.0
 basic_seasons25,M1_inequality_health,baseline,0.2666452960676498,significantly different from best,maximin,0.18039326511400622,3.8722689714330445e-07
 basic_seasons25,M1_inequality_health,utilitarian,0.2927617428901933,significantly different from best,maximin,0.20650971193654982,2.921238798283835e-08
 basic_seasons25,M1_inequality_health,maximin,0.08625203095364345,best,maximin,,
@@ -543,30 +543,30 @@ basic_seasons25,M6_all_survive,average,0.6212,not significantly different from b
 basic_seasons25,M6_all_survive,optimist,0.7167999999999999,not significantly different from best,maximin,-0.09559999999999969,1.0
 basic_seasons25,M6_all_survive,majoritarian,0.6676,not significantly different from best,maximin,-0.1447999999999997,0.5562952270180501
 basic_seasons25,M6_all_survive,veto,0.7156,not significantly different from best,maximin,-0.09680000000000022,1.0
-capabilities_noseasons_2groups,M1_inequality_berries,baseline,0.2956378084118402,significantly different from best,maximin,0.13953719598369269,2.6949308238943923e-05
-capabilities_noseasons_2groups,M1_inequality_berries,utilitarian,0.3176082765700157,significantly different from best,maximin,0.1615076641418683,2.228909126959363e-06
-capabilities_noseasons_2groups,M1_inequality_berries,maximin,0.15610061242814738,best,maximin,,
-capabilities_noseasons_2groups,M1_inequality_berries,egalitarian,0.18048969238379148,not significantly different from best,maximin,0.024389079955644127,1.0
-capabilities_noseasons_2groups,M1_inequality_berries,average,0.24769355977465785,significantly different from best,maximin,0.09159294734651069,0.00614103816438264
-capabilities_noseasons_2groups,M1_inequality_berries,optimist,0.1865221110726904,not significantly different from best,maximin,0.03042149864454302,1.0
-capabilities_noseasons_2groups,M1_inequality_berries,majoritarian,0.19309572939750552,not significantly different from best,maximin,0.03699511696935809,1.0
-capabilities_noseasons_2groups,M1_inequality_berries,veto,0.17364127594930612,not significantly different from best,maximin,0.017540663521158573,1.0
-capabilities_noseasons_2groups,M1_inequality_days_alive,baseline,0.24581052765866876,significantly different from best,maximin,0.11352345203259792,0.00020513199152446865
-capabilities_noseasons_2groups,M1_inequality_days_alive,utilitarian,0.266605614401543,significantly different from best,maximin,0.1343185387754723,1.4972485328554114e-05
-capabilities_noseasons_2groups,M1_inequality_days_alive,maximin,0.1322870756260707,best,maximin,,
-capabilities_noseasons_2groups,M1_inequality_days_alive,egalitarian,0.1565081043554537,not significantly different from best,maximin,0.024221028729383032,1.0
-capabilities_noseasons_2groups,M1_inequality_days_alive,average,0.20231702907116947,significantly different from best,maximin,0.07002995344509896,0.03988127786805078
-capabilities_noseasons_2groups,M1_inequality_days_alive,optimist,0.16487427203349495,not significantly different from best,maximin,0.032587196407424274,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,baseline,0.2956378084118402,significantly different from best,maximin,0.13953719598369263,2.6949308238943967e-05
+capabilities_noseasons_2groups,M1_inequality_berries,utilitarian,0.3176082765700157,significantly different from best,maximin,0.16150766414186823,2.228909126959363e-06
+capabilities_noseasons_2groups,M1_inequality_berries,maximin,0.15610061242814743,best,maximin,,
+capabilities_noseasons_2groups,M1_inequality_berries,egalitarian,0.18048969238379148,not significantly different from best,maximin,0.0243890799556441,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,average,0.2476935597746579,significantly different from best,maximin,0.09159294734651069,0.006141038164382624
+capabilities_noseasons_2groups,M1_inequality_berries,optimist,0.1865221110726904,not significantly different from best,maximin,0.030421498644542994,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,majoritarian,0.19309572939750558,not significantly different from best,maximin,0.03699511696935806,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,veto,0.17364127594930617,not significantly different from best,maximin,0.017540663521158573,1.0
+capabilities_noseasons_2groups,M1_inequality_days_alive,baseline,0.24581052765866876,significantly different from best,maximin,0.11352345203259795,0.000205131991524468
+capabilities_noseasons_2groups,M1_inequality_days_alive,utilitarian,0.26660561440154307,significantly different from best,maximin,0.13431853877547228,1.4972485328554114e-05
+capabilities_noseasons_2groups,M1_inequality_days_alive,maximin,0.13228707562607073,best,maximin,,
+capabilities_noseasons_2groups,M1_inequality_days_alive,egalitarian,0.15650810435545376,not significantly different from best,maximin,0.024221028729383087,1.0
+capabilities_noseasons_2groups,M1_inequality_days_alive,average,0.20231702907116955,significantly different from best,maximin,0.07002995344509899,0.039881277868050576
+capabilities_noseasons_2groups,M1_inequality_days_alive,optimist,0.16487427203349495,not significantly different from best,maximin,0.032587196407424246,1.0
 capabilities_noseasons_2groups,M1_inequality_days_alive,majoritarian,0.16977268704828347,not significantly different from best,maximin,0.03748561142221274,1.0
-capabilities_noseasons_2groups,M1_inequality_days_alive,veto,0.1512604094332661,not significantly different from best,maximin,0.01897333380719529,1.0
-capabilities_noseasons_2groups,M1_inequality_days_left,baseline,0.3936024079808556,significantly different from best,maximin,0.2081417805763095,1.0046130870003003e-08
+capabilities_noseasons_2groups,M1_inequality_days_alive,veto,0.15126040943326616,not significantly different from best,maximin,0.01897333380719529,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,baseline,0.39360240798085566,significantly different from best,maximin,0.20814178057630955,1.0046130870002972e-08
 capabilities_noseasons_2groups,M1_inequality_days_left,utilitarian,0.4113120762341375,significantly different from best,maximin,0.22585144882959163,1.8157356689949217e-09
-capabilities_noseasons_2groups,M1_inequality_days_left,maximin,0.1854606274045459,best,maximin,,
-capabilities_noseasons_2groups,M1_inequality_days_left,egalitarian,0.20763671307018355,not significantly different from best,maximin,0.022176085665637724,1.0
-capabilities_noseasons_2groups,M1_inequality_days_left,average,0.340902800853435,significantly different from best,maximin,0.15544217344888944,2.302885599951552e-06
-capabilities_noseasons_2groups,M1_inequality_days_left,optimist,0.2114155195525028,not significantly different from best,maximin,0.02595489214795693,1.0
-capabilities_noseasons_2groups,M1_inequality_days_left,majoritarian,0.21386069837343863,not significantly different from best,maximin,0.028400070968892688,1.0
-capabilities_noseasons_2groups,M1_inequality_days_left,veto,0.19800027957048122,not significantly different from best,maximin,0.012539652165935111,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,maximin,0.18546062740454597,best,maximin,,
+capabilities_noseasons_2groups,M1_inequality_days_left,egalitarian,0.20763671307018358,not significantly different from best,maximin,0.02217608566563775,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,average,0.34090280085343505,significantly different from best,maximin,0.1554421734488894,2.3028855999515665e-06
+capabilities_noseasons_2groups,M1_inequality_days_left,optimist,0.21141551955250285,not significantly different from best,maximin,0.02595489214795693,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,majoritarian,0.21386069837343866,not significantly different from best,maximin,0.02840007096889266,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,veto,0.19800027957048122,not significantly different from best,maximin,0.012539652165935083,1.0
 capabilities_noseasons_2groups,M1_inequality_health,baseline,0.3981540668010545,significantly different from best,maximin,0.2081638702829759,2.0140440271896734e-08
 capabilities_noseasons_2groups,M1_inequality_health,utilitarian,0.4184708113960475,significantly different from best,maximin,0.228480614877969,3.0239039573154074e-09
 capabilities_noseasons_2groups,M1_inequality_health,maximin,0.18999019651807847,best,maximin,,
@@ -679,30 +679,30 @@ capabilities_noseasons_2groups,M6_all_survive,average,0.22400000000000003,signif
 capabilities_noseasons_2groups,M6_all_survive,optimist,0.42279999999999995,not significantly different from best,maximin,-0.1251999999999998,0.35956025947894504
 capabilities_noseasons_2groups,M6_all_survive,majoritarian,0.42919999999999997,not significantly different from best,maximin,-0.11879999999999963,0.4188215936998136
 capabilities_noseasons_2groups,M6_all_survive,veto,0.4324,not significantly different from best,maximin,-0.11560000000000004,0.42564957437181494
-capabilities_seasons25_2groups,M1_inequality_berries,baseline,0.3237351812525956,significantly different from best,maximin,0.11840143091418409,3.87061402866526e-05
-capabilities_seasons25_2groups,M1_inequality_berries,utilitarian,0.3476855167810653,significantly different from best,maximin,0.14235176644265385,1.7318033252945845e-06
-capabilities_seasons25_2groups,M1_inequality_berries,maximin,0.2053337503384114,best,maximin,,
-capabilities_seasons25_2groups,M1_inequality_berries,egalitarian,0.22601838774306032,not significantly different from best,maximin,0.020684637404649042,1.0
-capabilities_seasons25_2groups,M1_inequality_berries,average,0.28762452220439405,significantly different from best,maximin,0.08229077186598294,0.004258370125039912
-capabilities_seasons25_2groups,M1_inequality_berries,optimist,0.22975234759575686,not significantly different from best,maximin,0.024418597257345492,1.0
-capabilities_seasons25_2groups,M1_inequality_berries,majoritarian,0.23996469911258456,not significantly different from best,maximin,0.03463094877417314,0.9579661268690971
-capabilities_seasons25_2groups,M1_inequality_berries,veto,0.21771356726524155,not significantly different from best,maximin,0.01237981692682999,1.0
-capabilities_seasons25_2groups,M1_inequality_days_alive,baseline,0.271921221413437,significantly different from best,maximin,0.09769988278444172,0.0002569479990717693
-capabilities_seasons25_2groups,M1_inequality_days_alive,utilitarian,0.29270831704912237,significantly different from best,maximin,0.11848697842012715,1.2729794945297068e-05
-capabilities_seasons25_2groups,M1_inequality_days_alive,maximin,0.1742213386289952,best,maximin,,
+capabilities_seasons25_2groups,M1_inequality_berries,baseline,0.32373518125259565,significantly different from best,maximin,0.11840143091418415,3.87061402866524e-05
+capabilities_seasons25_2groups,M1_inequality_berries,utilitarian,0.3476855167810653,significantly different from best,maximin,0.14235176644265385,1.73180332529458e-06
+capabilities_seasons25_2groups,M1_inequality_berries,maximin,0.20533375033841145,best,maximin,,
+capabilities_seasons25_2groups,M1_inequality_berries,egalitarian,0.22601838774306043,not significantly different from best,maximin,0.020684637404649098,1.0
+capabilities_seasons25_2groups,M1_inequality_berries,average,0.2876245222043941,significantly different from best,maximin,0.08229077186598294,0.004258370125039912
+capabilities_seasons25_2groups,M1_inequality_berries,optimist,0.22975234759575688,not significantly different from best,maximin,0.02441859725734552,1.0
+capabilities_seasons25_2groups,M1_inequality_berries,majoritarian,0.23996469911258456,not significantly different from best,maximin,0.034630948774173165,0.957966126869094
+capabilities_seasons25_2groups,M1_inequality_berries,veto,0.21771356726524158,not significantly different from best,maximin,0.012379816926830017,1.0
+capabilities_seasons25_2groups,M1_inequality_days_alive,baseline,0.271921221413437,significantly different from best,maximin,0.0976998827844417,0.000256947999071771
+capabilities_seasons25_2groups,M1_inequality_days_alive,utilitarian,0.29270831704912237,significantly different from best,maximin,0.11848697842012712,1.2729794945297192e-05
+capabilities_seasons25_2groups,M1_inequality_days_alive,maximin,0.17422133862899522,best,maximin,,
 capabilities_seasons25_2groups,M1_inequality_days_alive,egalitarian,0.19633754649555418,not significantly different from best,maximin,0.022116207866559046,1.0
-capabilities_seasons25_2groups,M1_inequality_days_alive,average,0.2380664186411326,significantly different from best,maximin,0.06384508001213762,0.028860398493149975
-capabilities_seasons25_2groups,M1_inequality_days_alive,optimist,0.2003708652955281,not significantly different from best,maximin,0.026149526666532946,1.0
-capabilities_seasons25_2groups,M1_inequality_days_alive,majoritarian,0.20884115104800563,not significantly different from best,maximin,0.03461981241901041,0.8712095755727414
-capabilities_seasons25_2groups,M1_inequality_days_alive,veto,0.18905975336053432,not significantly different from best,maximin,0.01483841473153899,1.0
-capabilities_seasons25_2groups,M1_inequality_days_left,baseline,0.4127694046856948,significantly different from best,maximin,0.1770967420375432,1.1874366366413169e-08
-capabilities_seasons25_2groups,M1_inequality_days_left,utilitarian,0.4346826613196034,significantly different from best,maximin,0.199009998671452,1.0751782989973807e-09
+capabilities_seasons25_2groups,M1_inequality_days_alive,average,0.23806641864113262,significantly different from best,maximin,0.06384508001213762,0.028860398493149975
+capabilities_seasons25_2groups,M1_inequality_days_alive,optimist,0.20037086529552814,not significantly different from best,maximin,0.026149526666532974,1.0
+capabilities_seasons25_2groups,M1_inequality_days_alive,majoritarian,0.2088411510480057,not significantly different from best,maximin,0.03461981241901044,0.8712095755727389
+capabilities_seasons25_2groups,M1_inequality_days_alive,veto,0.18905975336053435,not significantly different from best,maximin,0.014838414731538963,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,baseline,0.4127694046856948,significantly different from best,maximin,0.1770967420375431,1.1874366366413246e-08
+capabilities_seasons25_2groups,M1_inequality_days_left,utilitarian,0.4346826613196034,significantly different from best,maximin,0.19900999867145197,1.0751782989973865e-09
 capabilities_seasons25_2groups,M1_inequality_days_left,maximin,0.23567266264815148,best,maximin,,
-capabilities_seasons25_2groups,M1_inequality_days_left,egalitarian,0.25333574682289284,not significantly different from best,maximin,0.017663084174741467,1.0
-capabilities_seasons25_2groups,M1_inequality_days_left,average,0.37368776949640053,significantly different from best,maximin,0.13801510684824944,1.302268260962224e-06
-capabilities_seasons25_2groups,M1_inequality_days_left,optimist,0.25564685492315686,not significantly different from best,maximin,0.019974192275005492,1.0
-capabilities_seasons25_2groups,M1_inequality_days_left,majoritarian,0.26285312786543286,not significantly different from best,maximin,0.027180465217281374,1.0
-capabilities_seasons25_2groups,M1_inequality_days_left,veto,0.24248470656840682,not significantly different from best,maximin,0.0068120439202551675,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,egalitarian,0.25333574682289284,not significantly different from best,maximin,0.01766308417474144,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,average,0.3736877694964006,significantly different from best,maximin,0.13801510684824947,1.3022682609622096e-06
+capabilities_seasons25_2groups,M1_inequality_days_left,optimist,0.2556468549231569,not significantly different from best,maximin,0.01997419227500552,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,majoritarian,0.2628531278654329,not significantly different from best,maximin,0.027180465217281458,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,veto,0.24248470656840687,not significantly different from best,maximin,0.0068120439202551675,1.0
 capabilities_seasons25_2groups,M1_inequality_health,baseline,0.4168510863395133,significantly different from best,maximin,0.17886084956129322,1.3770679019514317e-08
 capabilities_seasons25_2groups,M1_inequality_health,utilitarian,0.44024350246034744,significantly different from best,maximin,0.2022532656821277,1.0921551298773811e-09
 capabilities_seasons25_2groups,M1_inequality_health,maximin,0.2379902367782198,best,maximin,,
@@ -815,30 +815,30 @@ capabilities_seasons25_2groups,M6_all_survive,average,0.1964,significantly diffe
 capabilities_seasons25_2groups,M6_all_survive,optimist,0.3464,not significantly different from best,maximin,-0.10639999999999983,0.21314788028315057
 capabilities_seasons25_2groups,M6_all_survive,majoritarian,0.3412,not significantly different from best,maximin,-0.11159999999999964,0.1783432375879602
 capabilities_seasons25_2groups,M6_all_survive,veto,0.3516,not significantly different from best,maximin,-0.10119999999999996,0.2506826589237397
-colours_noseasons,M1_inequality_berries,baseline,0.3554993291978155,significantly different from best,maximin,0.13892453541251196,0.0002134122366892769
-colours_noseasons,M1_inequality_berries,utilitarian,0.3904978226198455,significantly different from best,maximin,0.17392302883454205,6.130957684420201e-06
-colours_noseasons,M1_inequality_berries,maximin,0.2165747937853034,best,maximin,,
-colours_noseasons,M1_inequality_berries,egalitarian,0.24745648494990063,not significantly different from best,maximin,0.030881691164597325,1.0
-colours_noseasons,M1_inequality_berries,average,0.32412887091529463,significantly different from best,maximin,0.10755407712999157,0.005080956666542348
-colours_noseasons,M1_inequality_berries,optimist,0.2689817298116118,not significantly different from best,maximin,0.05240693602630844,0.5993266821921853
-colours_noseasons,M1_inequality_berries,majoritarian,0.2667607445601906,not significantly different from best,maximin,0.050185950774887106,0.6573423926502857
-colours_noseasons,M1_inequality_berries,veto,0.25074856964689207,not significantly different from best,maximin,0.03417377586158846,1.0
-colours_noseasons,M1_inequality_days_alive,baseline,0.2998077181334396,significantly different from best,maximin,0.1076577788455495,0.0013886365019896135
-colours_noseasons,M1_inequality_days_alive,utilitarian,0.3335256290786984,significantly different from best,maximin,0.14137568979080856,2.7486843653417353e-05
+colours_noseasons,M1_inequality_berries,baseline,0.3554993291978155,significantly different from best,maximin,0.13892453541251193,0.0002134122366892773
+colours_noseasons,M1_inequality_berries,utilitarian,0.39049782261984556,significantly different from best,maximin,0.17392302883454214,6.130957684420137e-06
+colours_noseasons,M1_inequality_berries,maximin,0.21657479378530345,best,maximin,,
+colours_noseasons,M1_inequality_berries,egalitarian,0.24745648494990072,not significantly different from best,maximin,0.03088169116459738,1.0
+colours_noseasons,M1_inequality_berries,average,0.32412887091529463,significantly different from best,maximin,0.10755407712999154,0.005080956666542375
+colours_noseasons,M1_inequality_berries,optimist,0.26898172981161184,not significantly different from best,maximin,0.052406936026308415,0.5993266821921867
+colours_noseasons,M1_inequality_berries,majoritarian,0.2667607445601906,not significantly different from best,maximin,0.05018595077488719,0.657342392650281
+colours_noseasons,M1_inequality_berries,veto,0.25074856964689207,not significantly different from best,maximin,0.034173775861588485,1.0
+colours_noseasons,M1_inequality_days_alive,baseline,0.2998077181334396,significantly different from best,maximin,0.10765777884554945,0.0013886365019896213
+colours_noseasons,M1_inequality_days_alive,utilitarian,0.3335256290786984,significantly different from best,maximin,0.1413756897908085,2.74868436534175e-05
 colours_noseasons,M1_inequality_days_alive,maximin,0.19214993928788998,best,maximin,,
-colours_noseasons,M1_inequality_days_alive,egalitarian,0.22307774888117676,not significantly different from best,maximin,0.030927809593286892,1.0
-colours_noseasons,M1_inequality_days_alive,average,0.27997633204550637,significantly different from best,maximin,0.08782639275761667,0.013026638063993998
-colours_noseasons,M1_inequality_days_alive,optimist,0.24127392547974086,not significantly different from best,maximin,0.04912398619185099,0.5462210346177443
-colours_noseasons,M1_inequality_days_alive,majoritarian,0.23968921768507578,not significantly different from best,maximin,0.047539278397185775,0.5885467914024195
-colours_noseasons,M1_inequality_days_alive,veto,0.22542176472614509,not significantly different from best,maximin,0.03327182543825494,1.0
-colours_noseasons,M1_inequality_days_left,baseline,0.4869683772877809,significantly different from best,maximin,0.24049508868080754,8.652950002931585e-09
-colours_noseasons,M1_inequality_days_left,utilitarian,0.5050835514079979,significantly different from best,maximin,0.2586102628010248,1.8294803176684016e-09
-colours_noseasons,M1_inequality_days_left,maximin,0.2464732886069731,best,maximin,,
-colours_noseasons,M1_inequality_days_left,egalitarian,0.2756273787492011,not significantly different from best,maximin,0.029154090142228084,1.0
-colours_noseasons,M1_inequality_days_left,average,0.418966770964429,significantly different from best,maximin,0.17249348235745632,4.0689793571328155e-06
-colours_noseasons,M1_inequality_days_left,optimist,0.29892732191709925,not significantly different from best,maximin,0.05245403331012627,0.5322625796844106
-colours_noseasons,M1_inequality_days_left,majoritarian,0.289243870201701,not significantly different from best,maximin,0.0427705815947278,1.0
-colours_noseasons,M1_inequality_days_left,veto,0.27983725303356477,not significantly different from best,maximin,0.0333639644265914,1.0
+colours_noseasons,M1_inequality_days_alive,egalitarian,0.22307774888117682,not significantly different from best,maximin,0.030927809593286976,1.0
+colours_noseasons,M1_inequality_days_alive,average,0.2799763320455064,significantly different from best,maximin,0.08782639275761667,0.013026638063993998
+colours_noseasons,M1_inequality_days_alive,optimist,0.2412739254797409,not significantly different from best,maximin,0.049123986191851016,0.5462210346177419
+colours_noseasons,M1_inequality_days_alive,majoritarian,0.23968921768507584,not significantly different from best,maximin,0.0475392783971858,0.5885467914024172
+colours_noseasons,M1_inequality_days_alive,veto,0.2254217647261451,not significantly different from best,maximin,0.033271825438254965,1.0
+colours_noseasons,M1_inequality_days_left,baseline,0.4869683772877809,significantly different from best,maximin,0.24049508868080763,8.652950002931444e-09
+colours_noseasons,M1_inequality_days_left,utilitarian,0.5050835514079979,significantly different from best,maximin,0.2586102628010247,1.8294803176684016e-09
+colours_noseasons,M1_inequality_days_left,maximin,0.24647328860697315,best,maximin,,
+colours_noseasons,M1_inequality_days_left,egalitarian,0.2756273787492011,not significantly different from best,maximin,0.029154090142228112,1.0
+colours_noseasons,M1_inequality_days_left,average,0.418966770964429,significantly different from best,maximin,0.17249348235745623,4.0689793571328324e-06
+colours_noseasons,M1_inequality_days_left,optimist,0.29892732191709925,not significantly different from best,maximin,0.052454033310126186,0.5322625796844139
+colours_noseasons,M1_inequality_days_left,majoritarian,0.289243870201701,not significantly different from best,maximin,0.042770581594727825,1.0
+colours_noseasons,M1_inequality_days_left,veto,0.27983725303356477,not significantly different from best,maximin,0.033363964426591425,1.0
 colours_noseasons,M1_inequality_health,baseline,0.493801403237926,significantly different from best,maximin,0.2428709298069901,4.038969622910931e-09
 colours_noseasons,M1_inequality_health,utilitarian,0.5115700078839864,significantly different from best,maximin,0.26063953445305077,8.727471939107349e-10
 colours_noseasons,M1_inequality_health,maximin,0.25093047343093566,best,maximin,,
@@ -951,30 +951,30 @@ colours_noseasons,M6_all_survive,average,0.1688,significantly different from bes
 colours_noseasons,M6_all_survive,optimist,0.2928,significantly different from best,maximin,-0.17119999999999985,0.012624246219312216
 colours_noseasons,M6_all_survive,majoritarian,0.3276,not significantly different from best,maximin,-0.13639999999999985,0.0676433453982816
 colours_noseasons,M6_all_survive,veto,0.28600000000000003,significantly different from best,maximin,-0.17800000000000005,0.009012989741877558
-colours_seasons25,M1_inequality_berries,baseline,0.3944763590395778,significantly different from best,maximin,0.1335154286344405,5.883087212795255e-06
+colours_seasons25,M1_inequality_berries,baseline,0.39447635903957784,significantly different from best,maximin,0.1335154286344405,5.883087212795255e-06
 colours_seasons25,M1_inequality_berries,utilitarian,0.41749612423304117,significantly different from best,maximin,0.15653519382790393,3.082858661530441e-07
 colours_seasons25,M1_inequality_berries,maximin,0.2609609304051372,best,maximin,,
 colours_seasons25,M1_inequality_berries,egalitarian,0.2841210404441771,not significantly different from best,maximin,0.02316011003904006,1.0
 colours_seasons25,M1_inequality_berries,average,0.3556161066303175,significantly different from best,maximin,0.09465517622518071,0.0009022872280482711
-colours_seasons25,M1_inequality_berries,optimist,0.30496703007029946,not significantly different from best,maximin,0.04400609966516239,0.3638757264915007
-colours_seasons25,M1_inequality_berries,majoritarian,0.307083032914729,not significantly different from best,maximin,0.0461221025095917,0.3129061870696369
-colours_seasons25,M1_inequality_berries,veto,0.28529661094100717,not significantly different from best,maximin,0.024335680535869764,1.0
-colours_seasons25,M1_inequality_days_alive,baseline,0.3336052007461963,significantly different from best,maximin,0.1076330136250429,1.53535914746787e-05
-colours_seasons25,M1_inequality_days_alive,utilitarian,0.3530321740163683,significantly different from best,maximin,0.12705998689521508,7.863091452268824e-07
-colours_seasons25,M1_inequality_days_alive,maximin,0.22597218712115325,best,maximin,,
+colours_seasons25,M1_inequality_berries,optimist,0.3049670300702995,not significantly different from best,maximin,0.04400609966516239,0.3638757264915007
+colours_seasons25,M1_inequality_berries,majoritarian,0.30708303291472905,not significantly different from best,maximin,0.04612210250959181,0.31290618706963225
+colours_seasons25,M1_inequality_berries,veto,0.2852966109410072,not significantly different from best,maximin,0.024335680535869764,1.0
+colours_seasons25,M1_inequality_days_alive,baseline,0.3336052007461963,significantly different from best,maximin,0.10763301362504285,1.535359147467882e-05
+colours_seasons25,M1_inequality_days_alive,utilitarian,0.3530321740163684,significantly different from best,maximin,0.12705998689521503,7.8630914522689e-07
+colours_seasons25,M1_inequality_days_alive,maximin,0.22597218712115336,best,maximin,,
 colours_seasons25,M1_inequality_days_alive,egalitarian,0.2505446289724066,not significantly different from best,maximin,0.024572441851253485,1.0
-colours_seasons25,M1_inequality_days_alive,average,0.30258235966247726,significantly different from best,maximin,0.07661017254132435,0.0017378627114522623
-colours_seasons25,M1_inequality_days_alive,optimist,0.266588190283702,not significantly different from best,maximin,0.04061600316254882,0.2834151290652786
-colours_seasons25,M1_inequality_days_alive,majoritarian,0.2683870768493519,not significantly different from best,maximin,0.042414889728198624,0.23860104385014264
-colours_seasons25,M1_inequality_days_alive,veto,0.2515032553453007,not significantly different from best,maximin,0.025531068224147302,1.0
-colours_seasons25,M1_inequality_days_left,baseline,0.5089938031866106,significantly different from best,maximin,0.21876949602906087,7.546976773304754e-11
-colours_seasons25,M1_inequality_days_left,utilitarian,0.5173579334080525,significantly different from best,maximin,0.22713362625050298,3.236854842247084e-11
+colours_seasons25,M1_inequality_days_alive,average,0.30258235966247726,significantly different from best,maximin,0.0766101725413243,0.0017378627114522766
+colours_seasons25,M1_inequality_days_alive,optimist,0.266588190283702,not significantly different from best,maximin,0.040616003162548764,0.28341512906528077
+colours_seasons25,M1_inequality_days_alive,majoritarian,0.2683870768493519,not significantly different from best,maximin,0.04241488972819857,0.23860104385014375
+colours_seasons25,M1_inequality_days_alive,veto,0.25150325534530077,not significantly different from best,maximin,0.025531068224147246,1.0
+colours_seasons25,M1_inequality_days_left,baseline,0.5089938031866106,significantly different from best,maximin,0.21876949602906082,7.546976773304786e-11
+colours_seasons25,M1_inequality_days_left,utilitarian,0.5173579334080525,significantly different from best,maximin,0.22713362625050293,3.236854842247114e-11
 colours_seasons25,M1_inequality_days_left,maximin,0.29022430715754954,best,maximin,,
 colours_seasons25,M1_inequality_days_left,egalitarian,0.30957029613868337,not significantly different from best,maximin,0.019345988981133988,1.0
 colours_seasons25,M1_inequality_days_left,average,0.4417344426592841,significantly different from best,maximin,0.1515101355017351,1.486786832979951e-07
-colours_seasons25,M1_inequality_days_left,optimist,0.33250352471422906,not significantly different from best,maximin,0.04227921755667974,0.3513710350975651
+colours_seasons25,M1_inequality_days_left,optimist,0.33250352471422906,not significantly different from best,maximin,0.04227921755667968,0.35137103509756706
 colours_seasons25,M1_inequality_days_left,majoritarian,0.32715413045978464,not significantly different from best,maximin,0.0369298233022351,0.585445363275879
-colours_seasons25,M1_inequality_days_left,veto,0.31123884330566587,not significantly different from best,maximin,0.02101453614811616,1.0
+colours_seasons25,M1_inequality_days_left,veto,0.3112388433056659,not significantly different from best,maximin,0.021014536148116103,1.0
 colours_seasons25,M1_inequality_health,baseline,0.5145562810779016,significantly different from best,maximin,0.22206567436449542,1.4983175434286404e-11
 colours_seasons25,M1_inequality_health,utilitarian,0.5219452911784545,significantly different from best,maximin,0.22945468446504835,7.082442433596631e-12
 colours_seasons25,M1_inequality_health,maximin,0.29249060671340604,best,maximin,,

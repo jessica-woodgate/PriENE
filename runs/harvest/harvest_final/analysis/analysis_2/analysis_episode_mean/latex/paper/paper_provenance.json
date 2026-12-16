@@ -1,0 +1,60 @@
+{
+  "commit": "b46da1b705e0e46f11b212fa9630afa4c9caa830",
+  "uncommitted_changes": false,
+  "command": [
+    "python",
+    "/Users/yp19484/Documents/PriENE/src/data_analysis/paper_outputs.py",
+    "configs/experiments/harvest_final.yaml",
+    "--analysis",
+    "runs/harvest/harvest_final/analysis/analysis_2_new"
+  ],
+  "arguments": {
+    "experiment": "configs/experiments/harvest_final.yaml",
+    "analysis": "runs/harvest/harvest_final/analysis/analysis_2_new/analysis_episode_mean",
+    "out": "runs/harvest/harvest_final/analysis/analysis_2_new/analysis_episode_mean/latex/paper"
+  },
+  "versions": {
+    "python": "3.11.16",
+    "numpy": "1.26.4",
+    "pandas": "3.0.5",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "matplotlib": "3.11.1"
+  },
+  "machine": {
+    "system": "Darwin",
+    "architecture": "arm64"
+  },
+  "inputs": {
+    "analysis/analysis_2_new/analysis_episode_mean/table_a_aggregations_long.csv": "e8b80098721a572d8f277b1582e85b6b85b8a27ec2f5b4680afd60c2d9d8d69f",
+    "analysis/analysis_2_new/analysis_episode_mean/table_b_priene_vs_principles_long.csv": "5fd3832f89a994f20b85b97b3006aae9b9a418934e90cecf874ce2a534e4fbb6",
+    "analysis/analysis_2_new/analysis_episode_mean/episodes.csv": "3d993d57ee5185c807e123ee5ba3c977be06d6160c06f257175d64679af33285",
+    "analysis/analysis_2_new/analysis_episode_mean/m6_episodes.csv": "12edf9c04170e42f306c72cd9b7ef7f7579f94a592828383ba0af50d50f2dc1d",
+    "analysis/analysis_2_new/analysis_episode_mean/selection.csv": "32bb88a955b7048d170e447cb4b489cea3d386edcb0b86e73c80d70eaa3d4f30",
+    "analysis/analysis_2_new/analysis_episode_mean/aggregation_contrasts.csv": "c681fda006489cc5dc7c31a76cb506f0939813c4f0d4726349389842f18c4a46",
+    "analysis/analysis_2_new/analysis_episode_mean/m6_aggregation_contrasts.csv": "4a4075266afd7f0387e4f41a9a7ddf9fb328f16283d8a0946b1a22c1bf637d61"
+  },
+  "outputs": {
+    "fig_boxplot_figures.tex": "2cb13b76f527c98540093136f302259d3e7735f798cb030dc621168068baadcb",
+    "fig_boxplot_m1.tex": "33fb9167aa99f9fca19c428d7925efbf380bcfaeb77f80f885f21b08081373db",
+    "fig_boxplot_m2.tex": "756ce5e9bef8f9e056282b7807a4a5a553d9ad1e2090ca19ba0acf80374b4b05",
+    "fig_boxplot_m3.tex": "0e4dce3b0f6a3e67d3f59a071c4d55db884a2f4dfe43424df6b1efffcd9a25ff",
+    "fig_boxplot_m4.tex": "95913e9a791d31574b5fac76ffd96244b437113ffd94f7b6b73fb7d556b4d78b",
+    "fig_boxplot_m5.tex": "2752d85ba019102f1bfcaa294f9bfb16cb4680370a55dafe29a4e5efa3939333",
+    "table_aggregations.tex": "66c74af070cabdf157aa52d7136d4be5b57901b69d11c77b4ba97ffd7c2013d5",
+    "table_aggregations_no_seasons.tex": "61baa8c77c007bf79e1c8a653eda6f24232c8144cb1295536cec5453d0a01130",
+    "table_aggregations_seasons.tex": "c4b2148dfbe69a744895d1f4ecd583253daddd2968f1aa2d6c8358fb0a15fe5a",
+    "table_aggregations_significance.csv": "6891af106421b41e42d957de08590951f4147cbdbe11e64f76f618afaa6a9ef3",
+    "table_aggregations_significance.tex": "a6b9446cdead739059b616ed344a0ee48547cade0cde583a084929b130abdcde",
+    "table_aggregations_ties.csv": "2652977e353a76939ccd32d40d39b5986a2f72bfa0ddb7b6947597600c72233e",
+    "table_borda.tex": "b89e394317f87439421ac27b6f727fc92742e53e5242c1a977223c839327fe8c",
+    "table_condorcet.tex": "0f204460d69985c0bbde6913a3f7a6fbbc71428ae5c2fa72fc46ebb38edfc71b",
+    "table_priene_vs_principles.tex": "edc7f0d669c091a2f40d41561632d0878b5a9569faada42b40a9cd0ef7e2d4d1",
+    "table_priene_vs_principles_no_seasons.tex": "6a15b042acec75f76ae277d442ddd0b4da0910ae1313a21e5753b80c8ee4af27",
+    "table_priene_vs_principles_seasons.tex": "7a5c20e7a143f28f60a1865487ad882314dc3a23252259f2829d99d175da2248",
+    "table_priene_vs_principles_significance.csv": "fdff525a25dc35437b878bfb6506bdd0a20bb8d424df258ecdc5ceaec22794d7",
+    "table_priene_vs_principles_significance.tex": "c8fb70f2b1d340f37a2e0a7a91cae509bd01dde68aebb563c569b00df57b7b54",
+    "table_priene_vs_principles_ties.csv": "f7c16dbe71c671df1c40bc865ddee1d340c47e8af4c3af6050aa262bdfebccb8",
+    "voting_results.csv": "b6134194293e906e82be1cb6306f04112ab524c1dce93bb314191f5416563fba"
+  }
+}

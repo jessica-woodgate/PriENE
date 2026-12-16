@@ -4,7 +4,14 @@
 \definecolor{boxedge}{RGB}{38,50,64}
 \begin{tikzpicture}
 \begin{groupplot}[group style={group size=3 by 2, horizontal sep=1.1cm, vertical sep=1.6cm},
-  width=0.36\textwidth, height=4.6cm, xmin=0.4, xmax=5.6, xtick={1,...,5},  xticklabel style={font=\scriptsize, rotate=40, anchor=north east},  yticklabel style={font=\scriptsize}, ylabel style={font=\small},  title style={font=\small}, scaled y ticks=true, every axis plot/.append style={solid},  enlarge y limits={upper, value=0.15}, clip=false,  boxplot/draw direction=y,  boxplot/every average/.style={/tikz/mark=diamond*, /tikz/mark size=1.8pt,    /tikz/mark options={fill=white, draw=black, solid, line width=0.4pt}}]
+  width=0.36\textwidth, height=4.6cm, xmin=0.4, xmax=5.6, xtick={1,...,5},
+  xticklabel style={font=\scriptsize, rotate=40, anchor=north east},
+  yticklabel style={font=\scriptsize}, ylabel style={font=\small},
+  title style={font=\small}, scaled y ticks=true, every axis plot/.append style={solid},
+  enlarge y limits={upper, value=0.15}, clip=false,
+  boxplot/draw direction=y,
+  boxplot/every average/.style={/tikz/mark=diamond*, /tikz/mark size=1.8pt,
+    /tikz/mark options={fill=white, draw=black, solid, line width=0.4pt}}]
 \nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}, title={Allotment (PriENE: optimist)}, ylabel={$ag\fsub{wellbeing}$}]
 \addplot[boxedge, fill=white, boxplot prepared={draw position=1, box extend=0.6, lower whisker=1294, lower quartile=11795.5, median=15343, upper quartile=18808, upper whisker=29167, average=15385.8}] coordinates {};
 \addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=2, box extend=0.6, lower whisker=6664, lower quartile=14405.5, median=16805.5, upper quartile=19588, upper whisker=27274, average=16914.6}] coordinates {};
