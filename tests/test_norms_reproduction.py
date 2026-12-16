@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from src.data_analysis import norms_reproduction as nr
-from tests.test_multiseed_analysis import write_run
+from tests.test_loading import write_run
 
 CONDITION = "colours_noseasons"
 

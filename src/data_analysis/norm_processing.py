@@ -22,7 +22,7 @@ def merge_episode_norms(data, run_episodes=None, is_ignored=lambda norm_name: Fa
     """
     Each norm of a norms file's episodes ({episode: [{norm name: statistics}, ...]}) merged over the episodes it emerged in (ignored
     norms left out), sorted (merged_order), without writing anything: NormProcessing._merge_norms writes it, and the multi-seed
-    analysis's norm content (norm_analysis.py) reads it per run. run_episodes is the run's number of episodes (default len(data): every
+    analysis's norm content (shared/norms.py) reads it per run. run_episodes is the run's number of episodes (default len(data): every
     episode is a key of the file, [] when no norm emerged). A statistic missing from a norm's entry is missing (NaN) in its means
         episodes_emerged -- the number of episodes it emerged in
         episodes_emerged_share -- that as a share of the run's episodes, all of them counted, including those with no norm

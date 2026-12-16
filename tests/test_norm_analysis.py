@@ -1,5 +1,5 @@
 """
-The norm analysis (src/data_analysis/norm_analysis.py, and its use in multiseed_analysis.analyse_norms; docs/norms_analysis.md, Steps 4-7):
+The norm analysis (src/data_analysis/norm_analysis.py, with shared/norms.py and norm_plots.py; docs/norms_analysis.md, Steps 4-7):
 the run-level cooperative proportion (Step 4's worked example), Kaplan-Meier emergence curves on hand-made episodes, the need-based
 classification and norm content, Spearman's rho and the within-run episode comparison, and two small experiments, Harvest's and Fruit
 Market's, analysed end to end: no norm metric is tested, and summary.md never says "significant".
@@ -12,9 +12,11 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from src.data_analysis import environments, multiseed_analysis as msa, norm_analysis as na
+from src.data_analysis import environments, norm_analysis
 from src.data_analysis.environments import fruit_market, harvest
-from tests.test_multiseed_analysis import write_run
+from src.data_analysis.shared import norms as na
+from src.data_analysis.shared.statistics import long_table, per_seed
+from tests.test_loading import write_run
 
 RUN = {"test_condition": "c", "society": "s", "training_seed": 1}
 
@@ -53,8 +55,7 @@ def test_step_4s_worked_example_gives_the_ratio_of_sums_and_the_run_means(tmp_pa
     assert np.isnan(table["cooperative_proportion"].iloc[0]) and table["cooperative_proportion"].mean() == pytest.approx(0.4)
     run = na.run_cooperative_proportion(table).iloc[0]
     assert run["metric"] == "cooperative_proportion" and run["mean"] == pytest.approx(0.1875) and run["episodes"] == 3
-    long = msa.location_long(table, ["any_cooperative", "cooperative_norms"])
-    means = msa.per_seed(long).set_index("metric")["mean"]
+    means = per_seed(long_table(table, ["any_cooperative", "cooperative_norms"])).set_index("metric")["mean"]
     assert means["any_cooperative"] == pytest.approx(0.5) and means["cooperative_norms"] == pytest.approx(0.75)
 
 
@@ -284,12 +285,12 @@ def harvest_experiment(tmp_path_factory):
             folder = root / "test" / HARVEST_CONDITION / society / f"train_seed_{seed}"
             write_run(str(folder), "test", society, seed, HARVEST_CONDITION, agent_rows, episode_rows)
             write_norms(str(folder / "data" / "results" / "current_run"), f"colours_{society}", episodes, timing)
-    results = msa.analyse(str(root), bootstrap_reps=200, log=lambda message: None, antecedent=str(artefact))
+    results = norm_analysis.analyse(str(root), bootstrap_reps=200, log=lambda message: None, antecedent=str(artefact))
     return root, results
 
 
-def shared_file(root, name):
-    return os.path.join(root, "analysis", "analysis_shared", name)
+def output(root, name):
+    return os.path.join(root, "analysis", norm_analysis.FOLDER, name)
 
 
 def test_the_norms_are_described_in_their_own_files(harvest_experiment):
@@ -298,34 +299,31 @@ def test_the_norms_are_described_in_their_own_files(harvest_experiment):
                  "emergence_summary.csv", "norms.csv", "norms_by_run.csv", "norm_classes.csv", "norm_classes_by_seed.csv",
                  "norm_outcomes.csv", "norm_outcome_episodes.csv", "norm_outcome_episodes_by_society.csv",
                  f"emergence/{HARVEST_CONDITION}.png", f"boxplots/{HARVEST_CONDITION}_any_cooperative.png"]:
-        assert os.path.exists(shared_file(root, name)), name
-    classes = pd.read_csv(shared_file(root, "norm_classes.csv")).set_index(["society", "consequent"])
+        assert os.path.exists(output(root, name)), name
+    classes = pd.read_csv(output(root, "norm_classes.csv")).set_index(["society", "consequent"])
     assert classes.loc[("veto", na.ALL_COOPERATIVE), "need_based"] == 1
-    comparison = pd.read_csv(shared_file(root, "norm_outcome_episodes.csv"))
+    comparison = pd.read_csv(output(root, "norm_outcome_episodes.csv"))
     assert set(comparison["group_metric"]) == {"need_based_emerged"}
     veto = comparison[(comparison["society"] == "veto") & (comparison["outcome"] == "M1_inequality_days_left")]
     assert set(veto["episodes_with"]) == {2} and set(veto["length_with"]) == {10}
     #norms_per_100_steps: one norm in a 10-day episode
-    episodes = results["locations"][msa.SHARED]["table"]
+    episodes = results["episodes"]
     assert episodes.loc[episodes["episode"] == 1, "norms_per_100_steps"].eq(10).all()
-    per_seed = results["locations"][msa.SHARED]["per_seed"]
-    veto_proportion = per_seed[(per_seed["metric"] == "cooperative_proportion") & (per_seed["society"] == "veto")]["mean"]
+    runs = results["per_seed"]
+    veto_proportion = runs[(runs["metric"] == "cooperative_proportion") & (runs["society"] == "veto")]["mean"]
     assert set(veto_proportion) == {1.0}
-    with open(os.path.join(root, "analysis", "provenance.json")) as file:
+    with open(output(root, "provenance.json")) as file:
         record = json.load(file)
     assert record["arguments"]["antecedent"].endswith("antecedent.json") and len(record["arguments"]["antecedent_sha256"]) == 64
 
 
 def test_no_norm_metric_is_tested_and_the_summary_never_says_significant(harvest_experiment):
     root, _ = harvest_experiment
-    tested = []
-    for folder, _, files in os.walk(os.path.join(root, "analysis")):
-        for name in files:
-            if name.startswith(("contrasts", "selection", "consistency", "paired")) and name.endswith(".csv"):
-                table = pd.read_csv(os.path.join(folder, name))
-                tested += list(table.get("metric", [])) + [c[len("rank_"):] for c in table.columns if c.startswith("rank_")]
-    assert tested and not set(tested) & set(na.NORM_METRICS)
-    with open(shared_file(root, "summary.md")) as file:
+    #no norm metric is a main or selection metric, so none reaches the main analysis's tests or PriENE's choice; and nothing here has a p
+    assert not set(na.NORM_METRICS) & (set(environments.MAIN_METRICS) | set(environments.SELECTION_METRICS))
+    tables = [name for name in os.listdir(output(root, "")) if name.endswith(".csv")]
+    assert len(tables) == 15 and not any({"p", "p_holm"} & set(pd.read_csv(output(root, name), nrows=1).columns) for name in tables)
+    with open(output(root, "summary.md")) as file:
         text = file.read()
     section = text[text.index("## Norms (described, not tested)"):]
     assert "significan" not in section.lower()
@@ -348,14 +346,13 @@ def test_a_fruit_market_experiment_has_its_norms_described_and_nothing_tested(tm
             write_norms(str(results), f"fm_{society}", {"1": [norm("IF,a,THEN,offer generous")], "2": []},
                         {1: (seed * 10, seed * 10, 100), 2: (None, None, 50)})
     assert environments.norm_environment(str(results)) is fruit_market
-    out = msa.analyse(str(root), bootstrap_reps=200, plots=False, log=lambda message: None)
-    episodes = pd.read_csv(os.path.join(root, "analysis", "analysis_shared", "episodes.csv"))
+    out = norm_analysis.analyse(str(root), bootstrap_reps=200, plots=False, log=lambda message: None)
+    episodes = pd.read_csv(output(root, "episodes.csv"))
     assert list(episodes.loc[episodes["episode"] == 1, "norms_per_100_steps"].unique()) == [1.0]
     assert list(episodes["cooperative_norms"][:2]) == [1, 0]
-    assert not os.path.exists(os.path.join(root, "analysis", "analysis_shared", "contrasts.csv"))
-    correlations = out["norm_results"]["correlations"]
+    correlations = out["correlations"]
     assert set(correlations["outcome"]) <= set(fruit_market.NORM_OUTCOMES.values()) and len(correlations)
-    with open(os.path.join(root, "analysis", "analysis_shared", "summary.md")) as file:
+    with open(output(root, "summary.md")) as file:
         text = file.read()
     assert "## Norms (described, not tested)" in text and "significan" not in text.lower()
 

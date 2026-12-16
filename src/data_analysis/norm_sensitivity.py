@@ -50,7 +50,7 @@ import pandas as pd
 
 from src.data_analysis import environments
 from src.data_analysis import multiseed_analysis as msa
-from src.data_analysis import norm_analysis as na
+from src.data_analysis.shared import norms as na
 from src.run_record import read_run_record, read_status
 
 OUT = os.path.join("analysis", "norm_sensitivity")

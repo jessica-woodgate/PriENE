@@ -18,13 +18,13 @@ from src import antecedent as ant
 from src import norms_config
 from src import norms_test as nt
 from src.data_analysis import antecedent_selection as sel
-from src.data_analysis import norm_analysis as na
 from src.data_analysis import norm_sensitivity as ns
+from src.data_analysis.shared import norms as na
 from src.norms_config import NormsConfig, NormsConfigError
 from src.run_interface import execute, resolve
 from src.society_model import SocietyModel
 from tests.test_antecedent_selection import write_logs
-from tests.test_multiseed_analysis import write_run
+from tests.test_loading import write_run
 from tests.test_norm_analysis import ARTEFACT, NEED, NOT_NEED, norm, write_norms
 from tests.test_norms_test import pilot_file, verified_final
 

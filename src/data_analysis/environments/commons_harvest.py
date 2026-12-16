@@ -9,18 +9,18 @@ other metrics are its episode report's own columns (ch_model_episode_reports), w
     EPISODE_LENGTH -- the episode report's end step; NORM_OUTCOMES -- the episode report's Gini, minimum and mean of the players'
         well-being (wealth, the ethics module's quantity)
 """
-from src.data_analysis import norm_analysis
+from src.data_analysis.shared import norms
 from src.commons_harvest.labels import COOPERATIVE_NORM_LABELS as LABELS
 
 NAME = "commons_harvest"
 EPISODE_REPORTS = "ch_model_episode_reports_*.csv"
-NORM_METRICS = norm_analysis.EPISODE_NORM_COLUMNS
+NORM_METRICS = norms.EPISODE_NORM_COLUMNS
 #no main, selection or table metrics: its episode report's own columns are analysed as they are
 MAIN_METRICS = []
 LOWER_IS_BETTER = set()
 SELECTION_METRICS = []
 TABLES = []
-DESCRIPTIVE_METRICS = list(norm_analysis.NORM_METRICS)
+DESCRIPTIVE_METRICS = list(norms.NORM_METRICS)
 COOPERATIVE_NORM_LABELS = frozenset(LABELS)
 NEED_FEATURES = [("min_other_well_being", "lowest"), ("others_low_well_being", "any_low"), ("mean_other_well_being", "lowest")]
 #the shared table's columns (the episode report's, prefixed episode_)
@@ -29,5 +29,5 @@ NORM_OUTCOMES = {"inequality": "episode_gini_well_being", "minimum": "episode_mi
 
 
 def norm_metrics(emerged_norms_path):
-    """Each episode's norm metrics (norm_analysis.episode_norm_metrics); no label is cooperative in itself"""
-    return norm_analysis.episode_norm_metrics(emerged_norms_path, COOPERATIVE_NORM_LABELS)
+    """Each episode's norm metrics (norms.episode_norm_metrics); no label is cooperative in itself"""
+    return norms.episode_norm_metrics(emerged_norms_path, COOPERATIVE_NORM_LABELS)

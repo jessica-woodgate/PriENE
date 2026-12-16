@@ -17,18 +17,18 @@ An environment that needs metrics its episode reports don't have declares them i
         calculation's metrics from one agent report ({"shared", "episodes", "agents", "days", "checks"}, harvest.calculation_tables)
 and is listed in ENVIRONMENTS. Fruit Market has no agent-report metrics: its test runs report their own episode metrics
 (fm_model_episode_reports), which the shared analysis takes as they are, as one calculation (DEFAULT_CALCULATION) that has all of them.
-Every environment gives its norms (docs/norms_analysis.md, Steps 4-7; the shared code is src/data_analysis/norm_analysis.py):
+Every environment gives its norms (docs/norms_analysis.md, Steps 4-7; the shared code is src/data_analysis/shared/norms.py):
     NAME, EPISODE_REPORTS -- its name (as an antecedent artefact records it) and its test runs' episode reports, by which a results
         folder's environment is known (norm_environment)
     norm_metrics(emerged_norms_path), NORM_METRICS -- each episode's norm metrics, and their columns
-    COOPERATIVE_NORM_LABELS, NEED_FEATURES, EPISODE_LENGTH, NORM_OUTCOMES -- see norm_analysis.py
+    COOPERATIVE_NORM_LABELS, NEED_FEATURES, EPISODE_LENGTH, NORM_OUTCOMES -- see shared/norms.py
 Every norm metric is descriptive (DESCRIPTIVE_METRICS), never a main or selection metric.
 """
 import glob
 import os
 
-from src.data_analysis import norm_analysis
 from src.data_analysis.environments import commons_harvest, fruit_market, harvest
+from src.data_analysis.shared import norms
 
 ENVIRONMENTS = [harvest, fruit_market, commons_harvest]
 #every environment's episode reports, one row per episode (harvest's, and Fruit Market's fm_); a training run's are named
@@ -48,9 +48,9 @@ SELECTION_METRICS = _every("SELECTION_METRICS")
 NORM_METRICS = _every("NORM_METRICS")
 TABLES = [table for environment in ENVIRONMENTS for table in environment.TABLES]
 DESCRIPTIVE_METRICS = _every("DESCRIPTIVE_METRICS")
-#metrics whose run value isn't a mean over its episodes (the cooperative proportion, a ratio of sums: norm_analysis), left out of the
+#metrics whose run value isn't a mean over its episodes (the cooperative proportion, a ratio of sums: shared/norms.py), left out of the
 #episodes' long table and computed per run instead
-RUN_LEVEL_METRICS = norm_analysis.RUN_LEVEL_METRICS
+RUN_LEVEL_METRICS = norms.RUN_LEVEL_METRICS
 #the ways of computing the metrics: every environment's (harvest's); an experiment whose reports no environment computes (Fruit
 #Market's) has one, DEFAULT_CALCULATION, with every metric its episode reports give
 DEFAULT_CALCULATION = "reported"

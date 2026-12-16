@@ -105,7 +105,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.data_analysis import environments, norm_analysis
+from src.data_analysis import environments
+from src.data_analysis.shared import norm_plots, norms as norm_analysis
 from src.run_record import RUN_FILE, read_run_record, read_status, results_folders
 
 #each environment's main metrics (environments/: harvest's M1-M4 of each variable and M5; no norm metric), which of them are better lower,
@@ -927,7 +928,7 @@ def analyse_norms(shared, locations, tables, folder, classifier=None, plots=True
                             (emergence, "emergence_summary.csv")]:
             write(table, name)
         if plots:
-            norm_analysis.emergence_plots(across, out)
+            norm_plots.emergence_plots(across, out)
     # Step 6: content and need-based classes
     runs = norm_runs(folder)
     content = norm_analysis.norm_content(runs, classifier)
@@ -949,7 +950,7 @@ def analyse_norms(shared, locations, tables, folder, classifier=None, plots=True
         correlations = norm_analysis.norm_outcome_correlations(wide, environment.NORM_OUTCOMES)
         write(correlations, "norm_outcomes.csv")
         if plots and len(correlations):
-            norm_analysis.norm_outcome_plots(wide, correlations, environment.NORM_OUTCOMES, out)
+            norm_plots.norm_outcome_plots(wide, correlations, environment.NORM_OUTCOMES, out)
         episodes = shared["table"]
         outcome_table = tables["episodes"].get(environments.ORIGINAL_CALCULATION)
         if outcome_table is not None and len(outcome_table):
