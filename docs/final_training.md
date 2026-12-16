@@ -111,10 +111,8 @@ recorded checksum (changed, added or missing since training was verified).
       README.md, run.yaml, training_config.yaml, manifest.json, status.md
       train/<society>/seed_<s>/                    run.json, status.json, run.log, checkpoint/, reports/
       test/<condition>/<society>/train_seed_<s>/   run.json, status.json, run.log, reports/
-      analysis/                                    analysis_shared/, analysis_<calculation>/ (one per way of computing the
-                                                   metrics), analysis_legacy/, and their comparison (summary.md);
-                                                   in harvest_final these are in analysis/analysis_1/, beside the second
-                                                   analysis in analysis/analysis_2/ (docs/data_analysis.md)
+      analysis/analysis_2/                         the analysis (docs/data_analysis.md); harvest_final also has an earlier
+                                                   version's results, in analysis/analysis_1/
       jobs/                                        job scripts, jobs/logs/, jobs/runner_logs/
 
 Every output is in one place: a run given `--run-folder` writes its checkpoint only to its `checkpoint/` and its reports only to its

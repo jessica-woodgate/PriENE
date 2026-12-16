@@ -89,7 +89,7 @@ re-summarise old results (the regression check, §7).
 | Launching, resuming, statuses | harvest: `train_one/run_all` over `experiments.launch`; final runs: `final_runs.Launcher`, `run()`; generic: `SweepRunner` (stdin prompt answers) | ◐ | `src/process_pool.py`, one runner shared by the sweep, the experiment runner and the final runs (§3.5) |
 | Early stopping | harvest: `early_stop_reason` at E + after_floor, polling the report; generic: `runner.early_stop_reason` at a fixed episode | ◐ | `engine/early_stopping.py`: the shared trigger (episode E + 500, poll, stop gracefully with SIGTERM, record why); the plug-in's failure check |
 | Validation | harvest: a `run.py test` per run at test seed 3000 (`validation` block); Fruit Market: none | ◐ | engine: one validate step per run; the plug-in gives the command flags |
-| Metric extraction | `harvest_summary.validation_metrics` (+ `multiseed_analysis.episode_metrics`); `summarise.run_metrics` (training reports) | ◐ | the metrics interface (§3.3) |
+| Metric extraction | `harvest_summary.validation_metrics` (+ `data_analysis/shared/loading.episode_metrics`); `summarise.run_metrics` (training reports) | ◐ | the metrics interface (§3.3) |
 | Degeneracy checks | `harvest_summary.degenerate_reasons`; `summarise.run_metrics` (action shares, grappling, NaN) | ◐ | the degeneracy interface (§3.4) |
 | Scoring, ties | `harvest_summary.add_scores, rank_step_a`; `summarise.rank_step_a` (different rule) | ◐ | `engine/selection.py`: the brief's rule; the old rules kept as named rule sets for the regression (§7) |
 | Refinement (A2) | `harvest.py: refine` | ◐ | `engine/refine.py`, the brief's A2 rule; reads the parameter grids from the plug-in |
@@ -207,7 +207,7 @@ step A paths call the engine, and the generic module paths are aliases that prin
   - always `deaths` (or NaN), `action_<name>_share` for each action group, and `loss_final` (from training).
 - **What the engine does with it:** reads only those columns. Scoring, ties, summaries and plots never touch an environment's report
   format.
-- **Harvest:** wraps `multiseed_analysis.episode_metrics` (M1–M5 from each agent's last row, berries held plus eaten).
+- **Harvest:** wraps `data_analysis/shared/loading.episode_metrics` (M1–M5 from each agent's last row, berries held plus eaten).
 - **Fruit Market:** reads its validation run's `fm_model_episode_reports` (§4.2).
 
 ### 3.4 Degeneracy interface

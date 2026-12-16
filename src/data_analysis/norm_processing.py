@@ -150,7 +150,7 @@ class NormProcessing():
             mean_adoption -- the mean number of agents holding a norm
             mean_fitness_per_holder -- the mean over norms of fitness / adoption
         The last four are missing in an episode in which no norm emerged: it has no proportion, so it counts neither as 0% nor as 100%
-        (docs/norms_analysis.md, Step 4). A run's proportion is the ratio of its summed counts, which multiseed_analysis computes
+        (docs/norms_analysis.md, Step 4). A run's proportion is the ratio of its summed counts, which norm_analysis computes
         """
         rows = []
         for episode, rules in data.items():
