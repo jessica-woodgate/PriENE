@@ -1672,6 +1672,8 @@ Covers Step 3's minimum number of living agents, `norm_window_end` and the per-e
 
 ### Phase 4: NormProcessing (14 December 2026)
 
+**On 16 December 2026 the single-run analysis was removed** (`run.py graphs`, `DataAnalysis`, `SocietyAnalysis`, `NormProcessing`, `HARVEST_NORMS` with `is_ignored`; git tag `pre-analysis-cleanup`). `merge_episode_norms` stays, and `norms.episode_norm_metrics` gives each episode's counts. The rest of this section is the record of how it was.
+
 Covers Step 4's Summary statistics, and the part of Step 5's code changes that retires the norm significance tests and central tendencies from the single-run analysis (`run.py graphs`). Only analysis code changes. Runs, their outputs, training, the DQN and the Bayesian norms module are untouched, and the norms files read are the same as before. `NormProcessing` stays environment-independent: it is given `is_cooperative` and `is_ignored`, as before (Harvest's `HARVEST_NORMS`).
 
 **What was built** (`src/data_analysis/norm_processing.py`)

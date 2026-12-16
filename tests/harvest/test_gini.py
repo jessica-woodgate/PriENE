@@ -1,13 +1,8 @@
 import types
 
-import matplotlib
-matplotlib.use("Agg")  # headless-safe backend, must be set before data_analysis imports pyplot
-
-import pandas as pd
 import pytest
 
 from src.harvest.model import HarvestModel
-from src.data_analysis.environments.harvest import DataAnalysis
 
 
 def make_model_stub(berries_consumed_values):
@@ -44,15 +39,9 @@ def test_the_one_gini_gives_the_known_values(values, expected_gini):
 
 
 def test_every_gini_is_the_shared_one():
-    #the models, the paper's analysis and harvest's M1 all use src/inequality.py's (there were four)
+    #the models and harvest's M1 all use src/inequality.py's (there were four)
     from src import inequality
     from src.data_analysis.environments import harvest
     from src.fruit_market import model as fruit_market_model
     from src.harvest import model as harvest_model
     assert harvest.gini is fruit_market_model.gini is harvest_model.gini is inequality.gini
-
-
-@pytest.mark.parametrize("values,expected_gini", GINI_CASES)
-def test_data_analysis_calculate_gini(values, expected_gini):
-    da = DataAnalysis(num_agents=len(values), filepath="")
-    assert da._calculate_gini(pd.Series(values)) == pytest.approx(expected_gini)
