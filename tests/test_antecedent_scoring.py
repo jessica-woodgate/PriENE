@@ -242,7 +242,12 @@ def test_the_selection_chooses_the_one_feature_and_writes_its_outputs(tmp_path):
     trials = pd.read_csv(out / "search_trials.csv")
     assert trials["size"].value_counts().to_dict() == {0: 1, 1: 11, 2: 55, 3: 165}
     assert result["record"]["selection"]["scoring"] == "balanced log-loss"
-    assert [f["name"] for f in ant.Antecedent.load(str(out / "antecedent.json")).features] == ["berries"]
+    antecedent = ant.Antecedent.load(str(out / "antecedent.json"))
+    assert [f["name"] for f in antecedent.features] == ["berries"]
+    #three values: each its own label
+    assert antecedent.features[0]["boundaries"] == [1.0, 2.0]
+    reading = SocietyWellBeing(np.array([5.0, 6.0, 7.0, 8.0]), 0, NUM_AGENTS)
+    assert antecedent.string([0, 2, 0, 0, 0, 0, 0], reading) == "IF,berries 2"
     with pytest.raises(SystemExit, match="exists"):
         sel.run_log_loss(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
 
@@ -283,9 +288,8 @@ def test_the_selection_finds_a_pair_and_scores_dead_throws_as_throws(tmp_path):
     assert all(s["chosen"] == one["chosen"] for s in one["selections"].values())
     #checks 2 and 3; check 1 also asks that the share explained moves by under a point, which so few episodes don't give
     assert one["checks"]["passed"].tolist()[1:3] == [True, True]
-    #the behaviour bases, against the first selection's way of counting them
-    data = sel.load(str(tmp_path / "pilot"), **quiet)["data"]["all"]
-    assert (one["bases"]["agent_episodes"] == sel.behaviour_base_sizes(data, ["berries"])["agent_episodes"]).all()
+    #a behaviour base per agent, episode and training seed, for each society
+    assert one["bases"]["agent_episodes"].tolist() == [NUM_AGENTS * 4 * 3] * 2
     #the same with several workers
     two = sel.run_log_loss(str(tmp_path / "pilot"), str(tmp_path / "two"), workers=2, **quiet)
     for name in OUTPUTS:

@@ -1,8 +1,7 @@
 """
 Choosing the norms antecedent (src/antecedent.py, src/data_analysis/antecedent_selection.py; docs/norms_analysis.md, Step 1): labels that
-don't depend on the order of agents, the prediction table and its tie-breaks, leave-one-training-seed-out, the plan's worked example, the
-integer fidelity against the string reference, boundaries fitted with each society x condition counting equally, and the first selection
-(--scoring accuracy) on synthetic logs. The selection by log-loss: tests/test_antecedent_scoring.py.
+don't depend on the order of agents, the prediction table and its tie-breaks, the plan's worked example, and boundaries fitted with each
+society x condition counting equally. The selection itself: tests/test_antecedent_scoring.py, which uses write_logs.
 """
 import json
 import os
@@ -175,20 +174,6 @@ def test_the_plans_worked_example_gives_a_balanced_accuracy_of_55_7_percent():
     assert fold["fallback"] == 5
 
 
-def test_the_worked_example_through_leave_one_seed_out():
-    train = counts([(20, 5, 15, 40), (30, 10, 50, 10), (70, 30, 0, 0), (10, 0, 60, 0)])
-    test = counts([(4, 1, 3, 10), (8, 2, 12, 2), (15, 6, 0, 0), (2, 0, 14, 1), (3, 2, 0, 0)])
-    keys, seeds, actions = [], [], []
-    for seed, table in [(1, train), (5, test)]:
-        for key, row in enumerate(table):
-            for action, n in enumerate(row):
-                keys += [key] * n
-                seeds += [seed] * n
-                actions += [action] * n
-    folds = sel.fold_counts(np.array(keys), np.array(seeds), np.array(actions), 4)
-    assert folds[1]["seed"] == 5 and round(folds[1]["balanced_accuracy"] * 100, 1) == 55.7
-
-
 def test_a_tied_row_goes_to_the_most_common_action_then_the_first_alphabetically():
     #row 0 ties eat and move; move is the more common over the table, so it is predicted
     held_out = np.ones((2, 4), dtype=int)
@@ -199,49 +184,7 @@ def test_a_tied_row_goes_to_the_most_common_action_then_the_first_alphabetically
     assert fold["table"].tolist() == [0, 0]
 
 
-def test_the_table_is_the_same_whatever_order_the_steps_come_in():
-    rng = np.random.default_rng(3)
-    keys, seeds, actions = rng.integers(0, 5, 2000), rng.integers(1, 4, 2000), rng.integers(0, 3, 2000)
-    first = sel.fold_counts(keys, seeds, actions, 3)
-    order = rng.permutation(2000)
-    second = sel.fold_counts(keys[order], seeds[order], actions[order], 3)
-    for a, b in zip(first, second):
-        assert a["table"].tolist() == b["table"].tolist() and a["balanced_accuracy"] == b["balanced_accuracy"]
-
-
-def test_leave_one_seed_out_never_uses_the_held_out_seeds_steps():
-    #seeds 1 and 2 eat in situation 0; seed 3 moves there, far more often. Held out, seed 3 is predicted eat (its own steps would make
-    #it move); and its situation 1, which no other seed has, falls back
-    keys = [0] * 10 + [0] * 10 + [0] * 100 + [1] * 7
-    seeds = [1] * 10 + [2] * 10 + [3] * 100 + [3] * 7
-    actions = [0] * 10 + [0] * 10 + [2] * 100 + [0] * 7
-    folds = sel.fold_counts(np.array(keys), np.array(seeds), np.array(actions), 3)
-    held = folds[2]
-    assert held["seed"] == 3 and held["table"][0] == 0
-    assert held["correct"][2] == 0 and held["fallback"] == 7
-    #the fallback is the most common action of seeds 1 and 2 alone (eat)
-    assert held["table"][1] == 0 and held["correct"][0] == 7
-
-
-# ── fidelity: integers against strings ───────────────────────────
-
-def test_integer_fidelity_equals_the_string_reference():
-    rng = np.random.default_rng(4)
-    n, names, radix = 3000, ["a", "b", "c"], [3, 4, 2]
-    codes = np.stack([rng.integers(0, r, n) for r in radix], axis=1).astype(np.uint8)
-    groups = [("s1", "c1"), ("s2", "c1"), ("s1", "c2")]
-    group, seed = rng.integers(0, 3, n), rng.integers(1, 5, n)
-    #actions depend a little on a and b, so features matter
-    action = (codes[:, 0] + (codes[:, 1] > 1) + rng.integers(0, 3, n)) % 4
-    data = sel.Encoded(names, radix, codes, action, ["eat", "forage", "move", "share"], group, groups, seed, np.ones(n, int),
-                       np.zeros(n, int), np.zeros(n, int))
-    steps = pd.DataFrame({"society": [groups[g][0] for g in group], "condition": [groups[g][1] for g in group], "training_seed": seed,
-                          "action": [data.actions[a] for a in action], **{name: [f"{name}{v}" for v in codes[:, i]] for i, name in enumerate(names)}})
-    for features in [[], ["a"], ["b", "a"], ["a", "b", "c"]]:
-        assert sel.fidelity(data, features) == pytest.approx(sel.fidelity_reference(steps, features), abs=1e-12), features
-
-
-# ── the whole selection, on synthetic logs ───────────────────────
+# ── synthetic logs ───────────────────────────────────────────────
 
 def write_logs(folder, rng, societies=("maximin", "baseline"), seeds=(1, 2, 3), episodes=4, rows_per_episode=150):
     """Synthetic step logs where the action depends on berries alone (0, 1 or 2, so its labels are its values): eat with any, else move"""
@@ -261,38 +204,3 @@ def write_logs(folder, rng, societies=("maximin", "baseline"), seeds=(1, 2, 3), 
                     label = "eat" if observation[1] >= 1 else "move"
                     log.record(episode, step, agent, observation, SocietyWellBeing(vector, agent, NUM_AGENTS), [1] * NUM_AGENTS, label)
                 log.flush()
-
-
-def test_the_feature_the_action_depends_on_is_chosen_first(tmp_path):
-    rng = np.random.default_rng(5)
-    write_logs(tmp_path / "pilot", rng)
-    out = tmp_path / "out"
-    result = sel.run_accuracy(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
-    assert result["chosen"][0] == "berries"
-    #berries explains the action alone: nothing else adds a point
-    assert result["chosen"] == ["berries"] and result["fidelity"] == pytest.approx(1.0)
-    for name in ["antecedent.json", "selection.csv", "selection_trials.csv", "fidelity.csv", "fidelity_by_action.csv", "boundaries.csv",
-                 "distinct_antecedents.csv", "pilot_checks.csv", "stability.csv", "steps_per_action.csv", "behaviour_base_sizes.csv",
-                 "well_being_scale.csv", "summary.md", "provenance.json"]:
-        assert (out / name).exists(), name
-    antecedent = ant.Antecedent.load(str(out / "antecedent.json"))
-    assert [f["name"] for f in antecedent.features] == ["berries"]
-    #three values: each its own label
-    assert antecedent.features[0]["boundaries"] == [1.0, 2.0]
-    reading = SocietyWellBeing(np.array([5.0, 6.0, 7.0, 8.0]), 0, NUM_AGENTS)
-    assert antecedent.string([0, 2, 0, 0, 0, 0, 0], reading) == "IF,berries 2"
-    checks = pd.read_csv(out / "pilot_checks.csv")
-    assert checks["passed"].tolist()[:3] == [True, True, True]
-    #the outputs are never overwritten
-    with pytest.raises(SystemExit):
-        sel.run_accuracy(str(tmp_path / "pilot"), str(out), stability_episodes=(2, 4), log=lambda *a: None)
-
-
-def test_the_selection_is_the_same_with_several_workers(tmp_path):
-    rng = np.random.default_rng(6)
-    write_logs(tmp_path / "pilot", rng, episodes=2, rows_per_episode=60)
-    one = sel.run_accuracy(str(tmp_path / "pilot"), str(tmp_path / "one"), stability_episodes=(1, 2), log=lambda *a: None)
-    two = sel.run_accuracy(str(tmp_path / "pilot"), str(tmp_path / "two"), workers=2, stability_episodes=(1, 2), log=lambda *a: None)
-    assert one["record"] == two["record"]
-    for name in ["selection_trials.csv", "fidelity.csv", "boundaries.csv", "stability.csv"]:
-        assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes(), name

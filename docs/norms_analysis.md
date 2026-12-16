@@ -2023,7 +2023,7 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 
 ### Antecedent selection, second version (15 December 2026)
 
-Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which wrote `<pilot>/analysis/throw_rate_diagnostic/`; the script was removed on 16 December 2026 and is at the git tag `pre-analysis-cleanup`, and its results are kept). Phase 1's notes above describe the first selection, which still runs with `--scoring accuracy`. No norms config was changed: pinning the new artefacts is still to be decided.
+Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which wrote `<pilot>/analysis/throw_rate_diagnostic/`; the script was removed on 16 December 2026 and is at the git tag `pre-analysis-cleanup`, and its results are kept). Phase 1's notes above describe the first selection. Its code (`run_accuracy`, `--scoring accuracy`) was removed on 16 December 2026, and is at the same tag; its results stay in `<pilot>/analysis/antecedent_selection/`. No norms config was changed: pinning the new artefacts is still to be decided.
 
 **What changed**
 
@@ -2049,7 +2049,6 @@ Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_r
 python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8      # writes analysis/antecedent_selection_v2/
 python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 \
     --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2/antecedent.json --buckets 4
-python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --scoring accuracy --out <folder>
 ```
 
 The files are listed in the script's docstring.
