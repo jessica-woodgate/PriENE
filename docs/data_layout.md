@@ -2,7 +2,8 @@
 
 Everything a run writes is in `runs/`, under the environment it belongs to (harvest or Fruit Market), in a folder named
 `<environment>_<purpose>`. The archive (results and checkpoints kept from before) is in `archive_data/`. Hand-written inputs (training
-configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. Only `configs/` and `archive_data/` are in git.
+configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. `configs/` and `archive_data/` are in git; of
+`runs/`, only the sweeps' `summary.md` files and harvest_final's `analysis/analysis_2/` are.
 
 ```
 runs/

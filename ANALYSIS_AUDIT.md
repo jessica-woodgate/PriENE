@@ -1,7 +1,8 @@
 # Analysis code audit
 
-**Status: Checkpoint 1 answered on 16 Dec 2026; work is on the branch `refactor/analysis-consolidation`.** Sections 1–6 are the audit as
-written before any change, at commit `2b5303e8`. The decisions below replace sections 4 and 5 where they differ.
+**Status: Checkpoint 2, 16 Dec 2026. The work is done, on the branch `refactor/analysis-consolidation` (not merged or pushed).** First
+come the decisions, then the result. Sections 1–6 are the audit as written before any change, at commit `2b5303e8`: their file names
+and line numbers are the old ones.
 
 ## Decisions at Checkpoint 1
 
@@ -18,6 +19,91 @@ written before any change, at commit `2b5303e8`. The decisions below replace sec
 4. **`legacy_analysis.py` is deleted;** the paper's supplement won't use it.
 5. **Fruit Market and Commons Harvest have no main metrics for now.**
 6. Not answered, so nothing is deleted: `run.py graphs` and its classes, `--scoring accuracy`, `throw_rate_diagnostic.py`.
+
+## Checkpoint 2: the result
+
+### How to run each analysis
+
+All are `python -m src.data_analysis.<command>`, from the project's folder.
+
+| Analysis | Command | Writes, in the experiment's `analysis/` |
+|---|---|---|
+| Main analysis | `multiseed_analysis configs/experiments/harvest_final.yaml --workers 8` (about 6 min) | `analysis_2/` |
+| Paper's tables and figures | `paper_outputs configs/experiments/harvest_final.yaml` | `analysis_2/analysis_episode_mean/latex/paper/` |
+| Norms | `norm_analysis runs/harvest/harvest_norms_final --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json --workers 8` | `analysis_norms/` |
+| Check on PriENE's choice | `aggregation_voting runs/harvest/harvest_final` | `analysis_2/analysis_voting_check/` |
+| Norm experiments' checks | `norms_reproduction`, `norm_sensitivity` (as before) | `reproduction/`, `norm_sensitivity/` |
+| Tests' false-positive rates | `analysis_null_simulation` | prints them |
+
+`--out` writes anywhere else.
+
+### What changed
+
+- **`multiseed_analysis` is the `analysis_2` method,** and computes what `analysis_2` used to read from `analysis_1`. `descriptive_analysis`
+  is merged into it.
+- **PriENE is chosen on 8 votes,** as decided. The plan (`docs/data_analysis.md`, *Deviations*) records the change.
+- **Norms have a command of their own,** which works for every environment. `multiseed_analysis` works for an environment that declares main
+  metrics, and stops with a message for Fruit Market and Commons Harvest.
+- **The paper's scripts are in `paper_outputs`,** which takes PriENE's identity, the degrees of freedom and the standard errors from the
+  analysis rather than fixing or working them out. It also makes `table_borda.tex`, which had no generator.
+- **Removed:** `legacy_analysis`, `descriptive_analysis`, and from `multiseed_analysis` the other ways of computing the metrics, mixed models
+  (now in the simulation), learning curves and summaries. `git show pre-analysis-cleanup:<file>` recovers any of it.
+- One copy each of the functions listed in section 2.3 that the kept analyses use. `src/data_analysis` went from 8,688 to 7,193 lines.
+
+### Final structure
+
+```
+src/data_analysis/
+  multiseed_analysis.py, paper_outputs.py, norm_analysis.py          the analyses
+  aggregation_voting.py, norms_reproduction.py, norm_sensitivity.py, analysis_null_simulation.py     checks
+  antecedent_selection.py, antecedent_scoring.py                     upstream of the norm experiments
+  run_manifest.py                                                    lists an experiment's files
+  shared/         loading, statistics, selection, step_metrics, tables, plotting, norms, norm_plots, societies, provenance
+  environments/   what is specific to harvest, fruit_market and commons_harvest
+  society_analysis.py, norm_processing.py (its class), throw_rate_diagnostic.py      not decided (below)
+```
+
+### Verification
+
+The baseline is every command in section 1, run from the tag on the full data. The new results come from commit `b46da1b7`, with nothing
+uncommitted.
+
+| What | Result |
+|---|---|
+| `analysis_2`, figures and tables | 543 files byte-identical, all 504 PNGs among them. The 32 PDFs differ in bytes and weren't compared further; they are the same figures as PNGs |
+| `analysis_2`, numbers | within 6e-15 (relative): the last digit, as values aren't written to CSV and read back any more |
+| `analysis_2`, intended differences | PriENE's rows for `all_conditions` (veto → optimist), the columns recording the votes, the README, the list of checks |
+| Numbers that came from `analysis_1` | identical (160,000 episode rows; all run means and tests), apart from the same `all_conditions` rows |
+| Norms | all 132 tables and figures identical; `episodes.csv` has extra columns |
+| Reproduction and sensitivity checks | identical |
+| Simulation | p values within 3e-15 |
+| Paper's comparison and significance tables | identical. The box plots' numbers are too. The Borda and Condorcet tables now have 8 votes, as decided |
+| Test suite | 1,909 passed, 2 expected failures |
+
+### Results: where they are
+
+- **The new results are in `analysis_2_new/`, beside `analysis_2/`.** `analysis_2/` (in git) is still the version of 15 Dec 2026, with
+  the 12-vote choice, because overwriting results wasn't approved. The documents describe the new version.
+- `analysis_2/analysis_episode_mean/latex/paper/` still has the original paper scripts and previews. The voting tables there are out of date.
+- `analysis_1/` and `harvest_norms_final/analysis/` are untouched.
+
+### Flagged, not changed
+
+1. **PriENE's choice is not stable over training seeds.** With each seed on its own, the chosen aggregation is chosen in 0 to 2 of the 5
+   (0 in basic_noseasons), and majoritarian in up to 4. This was nearly the same with 12 votes. The paper should say so.
+2. **`all_conditions` is a tie,** settled by a standardised advantage of +0.02 against −0.02.
+3. **Significance is corrected over different sets of pairs** (section 6, point 1): unchanged.
+4. **The paper's M5 is the analysis's M6** ("all agents survive"): unchanged.
+5. **The paper's box plots and tables cover `harvest_final`'s scenarios only;** `paper_outputs` names them.
+6. Section 6's points 2 and 3 are resolved. Point 5 is too for `analysis_2_new/`, but still holds for the older folders.
+
+### Still to decide
+
+1. Replace `analysis_2/` with `analysis_2_new/`?
+2. Delete `run.py graphs` and its classes (`DataAnalysis`, `society_analysis.py`, `NormProcessing`)? It tests episodes as if they were
+   independent. Deleting it also removes about 110 reference hashes.
+3. Delete `antecedent_selection --scoring accuracy`? It reproduces the superseded first selection.
+4. Delete `throw_rate_diagnostic.py`? It has done its job, but `docs/norms_analysis.md` cites it.
 
 Short names used below: `msa` = `src/data_analysis/multiseed_analysis.py`, `desc` = `src/data_analysis/descriptive_analysis.py`. Other
 files without a path are in `src/data_analysis/`.
