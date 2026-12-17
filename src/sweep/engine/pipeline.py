@@ -1,6 +1,7 @@
 """
 The learning-parameter sweep's pipeline (docs/learning_sweep.md): A1 (a Latin hypercube over the coarse parameters, c00 today's values),
-then A2 (made from A1's winner), then the chosen learning parameters written to configs/training/<environment>_learning.yaml. The same
+then A2 (made from A1's winner), then (for a sweep file with a screen block) S, its candidates screened on every ethics society (§16),
+then the chosen learning parameters written to configs/training/<environment>_learning.yaml (S's winner: to the screen's final). The same
 for every environment; its plug-in (src/sweep/environments/) gives the rest. This module runs the steps, freezes the sweep, keeps its
 state and writes the final values; the parts are configurations.py (each step's configurations), runs.py (their runs) and summary.py
 (results, rankings and summaries). It is the engine's entry point: what the command line and tests use is importable from here.
@@ -18,8 +19,9 @@ from ... import freezing
 from ... import training_config as tc
 from ...run_record import _read_json, _write_json
 from . import SweepError
-from .configurations import (Configuration, PARAMETERS, REPO, STEPS, a1_configurations, base_parts, changes, config_id,
-                             describe, reference, refine, step_configurations, step_folder, training_config, write_configurations)
+from .configurations import (Configuration, PARAMETERS, REPO, SCREEN, STEPS, a1_configurations, base_parts, changes, config_id,
+                             describe, reference, refine, step_configurations, step_folder, sweep_steps, training_config,
+                             write_configurations)
 from .configurations import steps as environment_steps
 from .runs import (Run, early_stop_reason, expand, pending, run_runs, runs_of, train, train_state, validate,
                    validation_state, POLL_SECONDS)
@@ -28,8 +30,8 @@ from .summary import collect, finished, rank_step, summarise_step, winner, write
 
 #the engine's entry point: these, and the parts' names the command line and tests use
 __all__ = ["run", "run_step", "record_step", "read_state", "write_state", "freeze_or_check", "chosen_values", "write_final",
-           "Configuration", "PARAMETERS", "STEPS", "a1_configurations", "base_parts", "changes", "config_id", "describe", "reference",
-           "refine", "step_configurations", "step_folder", "environment_steps", "training_config", "Run", "early_stop_reason", "expand", "pending", "runs_of",
+           "Configuration", "PARAMETERS", "SCREEN", "STEPS", "a1_configurations", "base_parts", "changes", "config_id", "describe", "reference",
+           "refine", "step_configurations", "step_folder", "environment_steps", "sweep_steps", "training_config", "Run", "early_stop_reason", "expand", "pending", "runs_of",
            "train", "train_state", "validate", "validation_state", "DONE", "NOT_CONVERGED", "STOPPED_EARLY", "collect", "finished",
            "rank_step", "summarise_step", "winner", "write_pipeline_summary"]
 
@@ -43,10 +45,11 @@ def run_step(spec, step, configurations, workers=1, log=print, poll_seconds=POLL
 def run(spec, workers=1, steps=None, log=print, poll_seconds=POLL_SECONDS, popen=None, allow_dirty=False, allow_changed=False,
         repo=REPO, plots=True):
     """Run or resume the pipeline: each step's runs, its summary and winner; A2 from A1's winner, A3 (if the environment has one) from
-    A2's ranking. steps: those to run (default: the environment's). Returns the pipeline state"""
+    A2's ranking, S (if the sweep file has a screen block) from the configurations it names. steps: those to run (default: the sweep's).
+    Returns the pipeline state"""
     freeze_or_check(spec, allow_dirty, allow_changed, repo)
     state = read_state(spec)
-    for step in steps or environment_steps(spec["environment"]):
+    for step in steps or sweep_steps(spec):
         configurations = step_configurations(spec, step, state)
         run_step(spec, step, configurations, workers, log, poll_seconds, popen)
         results, best = record_step(spec, step, configurations, state, plots)
@@ -64,7 +67,7 @@ def run(spec, workers=1, steps=None, log=print, poll_seconds=POLL_SECONDS, popen
 def record_step(spec, step, configurations, state, plots=True):
     """A step summarised and its state (finished, winner) recorded, as run() and --summarise do: the next step is made from it.
     Returns (results, the winner's label or None)"""
-    results, ranking = summarise_step(spec, step, configurations, reference(step), plots)
+    results, ranking = summarise_step(spec, step, configurations, reference(step, spec), plots)
     best = winner(ranking) if finished(results) else None
     state["steps"][step] = {"finished": finished(results), "winner": config_id(best), "winner_label": best, "summarised": _now()}
     write_state(spec, state)
@@ -132,7 +135,7 @@ def freeze_or_check(spec, allow_dirty=False, allow_changed=False, repo=REPO):
 def chosen_values(spec, label=None):
     """A configuration's values from its label (A1:c03, A2:c05, or c05 for the last step summarised); default: the last step's winner"""
     state = read_state(spec)
-    all_steps = environment_steps(spec["environment"])
+    all_steps = sweep_steps(spec)
     if label is None:
         for step in reversed(all_steps):
             info = state["steps"].get(step)
@@ -155,12 +158,14 @@ def chosen_values(spec, label=None):
 
 
 def write_final(spec, label=None, out=None, force=False, repo=REPO):
-    """The chosen learning parameters (only those) to configs/training/<environment>_learning.yaml, with where they came from"""
+    """The chosen learning parameters (only those) to configs/training/<environment>_learning.yaml (S's winner: to the screen's final, if
+    it names one), with where they came from"""
     environment = spec["environment"]
-    out = out or os.path.join(tc.CONFIG_DIR, f"{environment.name}_learning.yaml")
+    label, values = chosen_values(spec, label)
+    screened = label.startswith(f"{SCREEN}:") and spec.get("screen") and spec["screen"].get("final")
+    out = out or (tc.repo_path(spec["screen"]["final"]) if screened else os.path.join(tc.CONFIG_DIR, f"{environment.name}_learning.yaml"))
     if os.path.exists(out) and not force:
         raise SweepError(f"{out} exists: pass --force to replace it")
-    label, values = chosen_values(spec, label)
     learning, _, _ = tc.split(training_config(environment, values))
     learning["max_training_episodes"] = None
     commit = freezing.git_state(repo)[0]

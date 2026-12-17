@@ -447,6 +447,128 @@ def test_the_command_line_status_reads_the_run_folders(tmp_path):
     assert any("training stopped_early" in line for line in lines) or all("training done" in line for line in lines[1:9])
 
 
+# --- step S, the screen (docs/learning_sweep.md §16) ---
+
+#S's ethics validations by candidate: (days lived, berries carried) in each cell, default (150, 2). good lives longer everywhere; broken's
+#egalitarian societies at f = 2 collapse (both seeds); weak's veto at f = 1 lives a little shorter and carries nothing, so it scores low
+#without failing
+SCREEN_DAYS = {"ref": {}, "good": {"*": (160, 2)}, "broken": {"egalitarian_f2": (60, 2)}, "weak": {"veto_f1": (125, 0)}}
+
+
+class ScreenRun(FakeRun):
+    """run.py stood in for in step S: training as FakeRun's; a baseline validation lives as FakeRun's do, by the learning rate, with one
+    death an episode; an ethics society's as SCREEN_DAYS says"""
+    def __init__(self, command, **kwargs):
+        if command[2] == "train":
+            super().__init__(command, **kwargs)
+            return
+        FakeRun.launched.append(command)
+        self.folder, self.terminated, self.returncode = option(command, "--run-folder"), False, 0
+        rate = tc.load(option(command, "--training-config")).learning_rate
+        society = option(command, "--agent-type")
+        if society == "baseline":
+            fake_validation(self.folder, days=min(199, 100 + int(rate * 3e4)), episodes=3, deceased=1)
+            return
+        parts = self.folder.split(os.sep)
+        candidate, cell = parts[parts.index("S") + 1].removeprefix("config_"), parts[parts.index("S") + 2]
+        cells = SCREEN_DAYS[candidate]
+        days, carried = cells.get(cell, cells.get("*", (150, 2)))
+        fake_validation(self.folder, days=days, carried=carried, episodes=3, deceased=1)
+
+
+def screen_file(tmp_path, final, **changes):
+    screen = {"societies": ["egalitarian", "veto"], "sanctions": [1, 2], "reference": "ref", "final": final,
+              "candidates": {"ref": {"from": "A1:c00"}, "good": {"from": "A1:c00", "learning_rate": 2e-4},
+                             "broken": {"from": "A1:c00", "learning_rate": 3e-4}, "weak": {"from": "A1:c00", "learning_rate": 4e-4}}}
+    screen.update(changes)
+    return sweep_file(tmp_path, screen=screen)
+
+
+def test_step_s_screens_the_candidates_on_every_society_at_every_f_and_chooses_a_balanced_one(tmp_path):
+    repo = git_repo(tmp_path)
+    final = str(tmp_path / "harvest_isambard_S.yaml")
+    spec = sweep_spec.load(screen_file(tmp_path, final))
+    assert pipeline.sweep_steps(spec) == ["A1", "A2", "S"]
+    state = pipeline.run(spec, poll_seconds=0, popen=ScreenRun, repo=repo, plots=False, log=lambda *a: None)
+    folder = os.path.join(spec["folder"], "S")
+    assert state["steps"]["S"]["finished"] and state["steps"]["S"]["winner_label"] == "good"
+    #runs: each ethics society at each f; a candidate the same as an earlier configuration reuses its baseline runs, the others train their own
+    assert os.path.isdir(os.path.join(folder, "config_good", "egalitarian_f2", "seed_201", "train"))
+    assert os.path.isdir(os.path.join(folder, "config_good", "baseline", "seed_202", "validate"))
+    assert not os.path.exists(os.path.join(folder, "config_ref", "baseline"))
+    config = tc.load(os.path.join(folder, "config_good", "training_config_f2.yaml"))
+    assert config.sanction == 2.0 and config.learning_rate == 2e-4
+    trained = [c for c in FakeRun.launched if c[2] == "train" and "/S/config_good/veto_f1/" in option(c, "--run-folder")]
+    assert len(trained) == 2 and all(option(c, "--agent-type") == "veto" for c in trained)
+    assert all(option(c, "--training-config").endswith("config_good/training_config_f1.yaml") for c in trained)
+    #the late collapses fail; hoarding (the berries carried at death) doesn't; balance excludes broken and weak, whatever their mean score
+    results = pd.read_csv(os.path.join(folder, "sweep_results.csv"))
+    failed = results[results["failure"].fillna("") != ""]
+    assert set(zip(failed["label"], failed["cell"])) == {("broken", "egalitarian_f2")}
+    assert failed["failure"].str.contains("collapsed late").all()
+    ranking = pd.read_csv(os.path.join(folder, "ranking.csv")).set_index("label")
+    assert "egalitarian_f2 lost 2 seeds" in ranking.at["broken", "excluded"]
+    assert "veto_f1 scored 0.833" in ranking.at["weak", "excluded"] and ranking.at["weak", "worst"] == "veto_f1"
+    assert ranking.at["good", "rank"] == 1 and ranking.at["ref", "rank"] == 2
+    assert ranking.at["good", "score"] == pytest.approx((1 + 160 / 150) / 2)
+    cells = pd.read_csv(os.path.join(folder, "cells.csv"))
+    assert len(cells) == 4 * 4 and set(cells["cell"]) == {"egalitarian_f1", "egalitarian_f2", "veto_f1", "veto_f2"}
+    assert "collapsed late" in open(os.path.join(folder, "summary.md")).read()
+    #write-final: S's winner, to the screen's final
+    assert pipeline.write_final(spec, repo=repo) == final
+    assert yaml.safe_load(open(final))["learning_rate"] == 2e-4 and pipeline.chosen_values(spec)[0] == "S:good"
+
+
+def test_step_s_fails_a_candidate_whose_baseline_fails_and_stops_when_even_the_best_fails_too_often(tmp_path):
+    from src.sweep.engine import selection
+    rules = dict(sweep_spec.SCREEN_SELECTION)
+    settings = {"survival": "M5_robustness", "deaths": "validation_deceased", "not_failures": ["hoards"]}
+    rows = []
+    for label, failing in [("ref", 5), ("a", 5), ("b", 6)]:
+        for seed in (1, 2, 3):
+            rows.append({"label": label, "seed": seed, "society": "baseline", "sanction": None, "cell": "baseline", "stopped": False,
+                         "validated": True, "converged": label != "ref" or seed != 1, "degenerate": "", "M4_total": 40.0,
+                         "M5_robustness": 150.0, "validation_deceased": 1.0, "episodes": 100})
+            for k, cell in enumerate(["egalitarian_f1", "veto_f1", "average_f1"]):
+                fails = (seed - 1) * 3 + k < failing
+                rows.append({"label": label, "seed": seed, "society": cell.split("_")[0], "sanction": 1, "cell": cell, "stopped": False,
+                             "validated": True, "converged": not fails, "degenerate": "", "M4_total": 40.0, "M5_robustness": 150.0,
+                             "validation_deceased": 1.0, "episodes": 100})
+    _, _, ranking = selection.screen(pd.DataFrame(rows), "ref", ["M4_total", "M5_robustness"], settings, rules)
+    ranking = ranking.set_index("label")
+    #ref's baseline stopped at its cap; every candidate fails 5 or 6 ethics runs, more than 4 for even the best: nothing is chosen
+    assert "baseline: 1 failed" in ranking.at["ref", "excluded"]
+    assert "nothing chosen" in ranking.at["a", "excluded"] and ranking["rank"].isna().all()
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"societies": ["baseline"]}, "ethics types"),
+    ({"sanctions": [0]}, "positive"),
+    ({"reference": "other"}, "isn't one of the candidates"),
+    ({"candidates": {"ref": {"from": "A1:c00", "sanction": 2}}}, "can't set"),
+    ({"candidates": {"Ref": {"from": "A1:c00"}}}, "lower-case"),
+    ({"selection": {"collapse": 0.5}}, "selection can only change"),
+])
+def test_a_screen_block_refuses_other_societies_sanctions_and_parameters(tmp_path, changes, message):
+    with pytest.raises(SweepError, match=message):
+        sweep_spec.load(screen_file(tmp_path, "final.yaml", **changes))
+
+
+def test_step_s_job_scripts_are_by_candidate_and_society_without_the_runs_it_reuses(tmp_path):
+    from src.sweep.engine import cli
+    repo = git_repo(tmp_path)
+    path = screen_file(tmp_path, str(tmp_path / "final.yaml"))
+    spec = sweep_spec.load(path)
+    pipeline.run(spec, steps=["A1", "A2"], poll_seconds=0, popen=ScreenRun, repo=repo, plots=False, log=lambda *a: None)
+    assert cli.main(cli_args(sweep_file=path, list=True), log=lambda *a: None, repo=repo) == 0
+    jobs = os.listdir(os.path.join(spec["folder"], "jobs"))
+    assert "S_config_good_egalitarian.sh" in jobs and "S_config_good_baseline.sh" in jobs and "S_config_ref_baseline.sh" not in jobs
+    text = open(os.path.join(spec["folder"], "jobs", "S_config_good_egalitarian.sh")).read()
+    steps = [line for line in text.splitlines() if line.startswith("srun ")]
+    assert len(steps) == 4 and all("--run S/config_good/egalitarian_f" in line for line in steps)
+    subprocess.run(["bash", "-n", os.path.join(spec["folder"], "jobs", "S_config_good_egalitarian.sh")], check=True)
+
+
 # --- freezing ---
 
 def test_a_started_sweep_refuses_to_go_on_with_a_changed_sweep_file_unless_allowed_and_recorded(tmp_path):

@@ -348,11 +348,14 @@ sweep.add_argument("--harvest", action="store_true", help="Sweep harvest's learn
 sweep.add_argument("--fruit-market", action="store_true", help="Sweep Fruit Market's learning parameters")
 sweep.add_argument("--commons-harvest", action="store_true", help="Sweep Commons Harvest's learning parameters")
 sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
-sweep.add_argument("--step", choices=["A1", "A2", "A3"], default=None, help="Run only this step (A3: Fruit Market's and Commons Harvest's confirmation)")
+sweep.add_argument("--step", choices=["A1", "A2", "A3", "S"], default=None,
+                   help="Run only this step (A3: Fruit Market's and Commons Harvest's confirmation; S: the screen on ethics societies, "
+                        "for a sweep file with a screen block)")
 sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
 sweep.add_argument("--dry-run", action="store_true", help="Only say what would run (train and test: the summary and the resolved YAML)")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
-sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
+sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml "
+                   "(step S's winner: to the sweep file's screen final)")
 sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig), or a run's folder or run.json, to run it again; sweep "
                                                    "--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
 sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")

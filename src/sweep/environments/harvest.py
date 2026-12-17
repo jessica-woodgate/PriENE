@@ -98,6 +98,9 @@ class Harvest(Environment):
     reported_metrics = ["M1_inequality", "M2_minimum", "M3_maximum"]
     thresholds = {"max_action_share": DEGENERATE["max_action_share"]}
     degenerate_limits = {name: value for name, value in DEGENERATE.items() if name != "max_action_share"}
+    #step S: a late collapse is judged by days lived; deaths by validation_deceased (validation_metrics); hoarding is reported, not a
+    #failure (docs/learning_sweep.md §D.7, kept in §16)
+    screen = {"survival": "M5_robustness", "deaths": "validation_deceased", "not_failures": ["hoards"]}
 
     def measure_random_policy(self):
         """

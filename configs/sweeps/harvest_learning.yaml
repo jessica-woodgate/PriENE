@@ -7,3 +7,23 @@ name: learning
 search: {method: latin_hypercube, configurations: 16, sampling_seed: 0}
 seeds: [201, 202, 203]
 validation_base_seed: 3000
+# Step S, the screen (docs/learning_sweep.md §16, added 17 Dec 2026): the candidates trained on every ethics society at f = 1 and 2 (the
+# values the calibration's stage 3 trains with) and on the baseline society, to choose one set of learning parameters for every society.
+# Isambard 3's candidate list (rebuilt from Appendix D's, §D.7.2, around A1:c04, which this sweep chose there): c04 at its learning rate,
+# half and a quarter of it, c04 with harvest_final's exploration length, and harvest_final's values (A1:c00) as the reference.
+# The sweep was frozen on Isambard 3 before this block was added: go on there with --allow-changed (recorded in its manifest).
+#   python run.py sweep --harvest --dry-run            # S: 219 runs to do
+#   python run.py sweep --harvest --list --allow-changed --account <a> --setup <file>   # jobs/S_config_<id>_<society>.sh
+#   python run.py sweep --harvest --summarise
+#   python run.py sweep --harvest --write-final        # S's winner, to configs/training/harvest_isambard_S.yaml
+screen:
+  societies: [utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+  sanctions: [1, 2]
+  reference: ref
+  candidates:
+    ref: {from: "A1:c00"}                                    # harvest_final's values: lr 1e-4, E 4,606, interval 50, buffer 100,000
+    c04: {from: "A1:c04"}                                    # the sweep's choice: lr 6.77e-4, E 2,000, interval 100, buffer 25,000
+    c04_lr050: {from: "A1:c04", learning_rate: 0.000339}     # c04 at half its learning rate
+    c04_lr025: {from: "A1:c04", learning_rate: 0.000169}     # c04 at a quarter of its learning rate
+    c04_e4606: {from: "A1:c04", exploration_episodes: 4606}  # c04 with harvest_final's exploration length
+  final: configs/training/harvest_isambard_S.yaml

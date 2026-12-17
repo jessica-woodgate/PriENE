@@ -4,6 +4,7 @@ measures and metrics, and any degenerate reasons), scored and ranked (selection.
 summary.
 
     <step>/sweep_results.csv, ranking.csv, summary.md, curves/
+    S/cells.csv                           step S's: one row per candidate and cell (an ethics society at one f)
     summary.md                            the sweep's: each step's state and best
 """
 import math
@@ -11,7 +12,7 @@ import os
 import pandas as pd
 from ...run_record import _read_json
 from . import degeneracy, metrics, selection
-from .configurations import PARAMETERS, changes, describe, step_folder, steps
+from .configurations import PARAMETERS, SCREEN, changes, describe, step_folder, sweep_steps
 from .report import markdown_table
 from .runs import runs_of, train_state, validation_state
 from .states import DONE, STOPPED_EARLY
@@ -31,7 +32,9 @@ def collect(spec, step, configurations):
         final = FINAL_EPISODES if budget.get("until_converged") else max(1, budget["episodes"] // 5)
         #a budgeted run stops at its budget, never by converging
         converged = metrics.learning(run.train_folder) == metrics.CONVERGED if budget.get("until_converged") else False
-        row = {"label": run.label, "config_id": run.config_id, "step": run.step, "seed": run.seed, "training": state,
+        #step S's runs: which society, at which f
+        cell = {"society": run.agent_type, "sanction": run.sanction, "cell": run.cell} if step == SCREEN else {}
+        row = {"label": run.label, "config_id": run.config_id, "step": run.step, **cell, "seed": run.seed, "training": state,
                "reason": status.get("reason") if state == STOPPED_EARLY else None, **describe(environment, run.values),
                "changes": changes(environment, run.values), "stopped": state == STOPPED_EARLY,
                **metrics.training_measures(run.train_folder, final, converged, environment.report_prefix)}
@@ -61,11 +64,21 @@ def rank_step(spec, results, reference):
 
 def summarise_step(spec, step, configurations, reference, plots=True):
     results = collect(spec, step, configurations)
-    scored, ranking = rank_step(spec, results, reference)
     folder = step_folder(spec, step)
+    if step == SCREEN:
+        environment = spec["environment"]
+        scored, cells, ranking = selection.screen(results, reference, environment.primary_metrics, environment.screen,
+                                                  spec["screen"]["selection"], carried=PARAMETERS)
+        cells.to_csv(os.path.join(folder, "cells.csv"), index=False)
+    else:
+        scored, ranking = rank_step(spec, results, reference)
+        cells = None
     scored.to_csv(os.path.join(folder, "sweep_results.csv"), index=False)
     ranking.to_csv(os.path.join(folder, "ranking.csv"), index=False)
-    write_step_summary(spec, step, scored, ranking, reference)
+    if step == SCREEN:
+        write_screen_summary(spec, scored, cells, ranking, reference)
+    else:
+        write_step_summary(spec, step, scored, ranking, reference)
     if plots:
         plot_curves(spec, step, configurations)
     return scored, ranking
@@ -105,6 +118,40 @@ def write_step_summary(spec, step, results, ranking, reference):
         file.write("\n".join(lines) + "\n")
 
 
+def write_screen_summary(spec, results, cells, ranking, reference):
+    """Step S's summary: the ranking, each candidate's score by cell, and every failed run"""
+    environment, screen = spec["environment"], spec["screen"]
+    rules = screen["selection"]
+    best = winner(ranking)
+    sources = [f"{r['id']} = {r['from']}" + (" (its baseline runs reused)" if r.get("baseline_from") else "")
+               for r in _read_json(os.path.join(step_folder(spec, SCREEN), "configurations.json")) or []]
+    lines = [f"# {environment.name} learning-parameter sweep {spec['name']}, step {SCREEN} (the screen)", "",
+             f"Candidates ({', '.join(sources)}), each trained on {', '.join(screen['societies'])} at f = "
+             f"{', '.join(f'{value:g}' for value in screen['sanctions'])}, and on the baseline society; seeds {spec['seeds']}. "
+             f"{len(results)} runs: {int((results['training'] == DONE).sum())} trained, {int(results['stopped'].sum())} stopped early, "
+             f"{int(results['validated'].sum())} validated ({environment.validation_episodes} episodes at validation seed "
+             f"{spec['validation_base_seed']}).", "",
+             f"Score (docs/learning_sweep.md §16.4): in each cell (a society at one f), the mean of {', '.join(environment.primary_metrics)}, "
+             f"each relative to {reference}'s mean in that cell; a seed's score is the mean over the cells, a candidate's the mean over its "
+             f"seeds. A run fails if it stopped early, stopped at its cap, is degenerate (hoarding aside) or diverged, averages "
+             f"{rules['max_deceased']:g} deaths or more, or lives under {rules['collapse_ratio']:g} of its cell's median. A candidate is out "
+             f"if a baseline run fails, a cell loses more than {rules['max_failed_per_cell']} seed(s) or scores under "
+             f"{rules['min_cell_score']:g}, or it fails more than {rules['gate_margin']} runs more than the best; nothing is chosen if even "
+             f"the best fails more than {rules['max_fewest_failed']}. Ties (within one pooled standard error) go to the higher worst cell, "
+             "then fewer failed runs, then fewer training episodes.", "",
+             f"**{'Best: ' + best if best else 'No candidate can be chosen yet'}.**", "", "## Ranking", "", markdown_table(ranking)]
+    if len(cells):
+        by_cell = cells.pivot(index="label", columns="cell", values="score").round(3)
+        failed = cells.pivot(index="label", columns="cell", values="failed")
+        lines += ["", "## Score by cell", "", markdown_table(by_cell.reset_index()), "", "## Failed seeds by cell", "",
+                  markdown_table(failed.reset_index())]
+    failures = results[results["failure"].fillna("") != ""]
+    if len(failures):
+        lines += ["", "## Failed runs", ""] + [f"- {r['label']}/{r['cell']}/seed_{r['seed']}: {r['failure']}" for _, r in failures.iterrows()]
+    with open(os.path.join(step_folder(spec, SCREEN), "summary.md"), "w") as file:
+        file.write("\n".join(lines) + "\n")
+
+
 def plot_curves(spec, step, configurations):
     import matplotlib
     matplotlib.use("Agg")
@@ -112,27 +159,33 @@ def plot_curves(spec, step, configurations):
     folder = os.path.join(step_folder(spec, step), "curves")
     os.makedirs(folder, exist_ok=True)
     for c in configurations:
-        curves = []
+        #a figure per configuration; in step S, per candidate and cell (its seeds' curves)
+        groups = {}
         for run in runs_of(spec, step, [c]):
-            report = run.training_report()
-            if report is not None:
-                curves.append(report.set_index("episode")["mean_reward"].rolling(100, min_periods=1).mean())
-        if not curves:
-            continue
-        figure, axis = plt.subplots(figsize=(6, 3.5))
-        for curve in curves:
-            axis.plot(curve.index, curve.values, linewidth=0.8)
-        axis.set_xlabel("episode")
-        axis.set_ylabel("mean reward (100-episode average)")
-        axis.set_title(c.label)
-        figure.tight_layout()
-        figure.savefig(os.path.join(folder, f"{c.label.replace(':', '_')}.png"), dpi=100)
-        plt.close(figure)
+            groups.setdefault(run.cell if step == SCREEN else None, []).append(run)
+        for cell, group in groups.items():
+            curves = []
+            for run in group:
+                report = run.training_report()
+                if report is not None:
+                    curves.append(report.set_index("episode")["mean_reward"].rolling(100, min_periods=1).mean())
+            if not curves:
+                continue
+            name = c.label if cell is None else f"{c.label} {cell}"
+            figure, axis = plt.subplots(figsize=(6, 3.5))
+            for curve in curves:
+                axis.plot(curve.index, curve.values, linewidth=0.8)
+            axis.set_xlabel("episode")
+            axis.set_ylabel("mean reward (100-episode average)")
+            axis.set_title(name)
+            figure.tight_layout()
+            figure.savefig(os.path.join(folder, f"{name.replace(':', '_').replace(' ', '_')}.png"), dpi=100)
+            plt.close(figure)
 
 
 def write_pipeline_summary(spec, state):
     lines = [f"# {spec['environment'].name} learning-parameter sweep {spec['name']}", ""]
-    for step in steps(spec["environment"]):
+    for step in sweep_steps(spec):
         info = state["steps"].get(step)
         lines.append(f"- {step}: " + ("not started" if info is None else
                                       f"{'finished' if info['finished'] else 'in progress'}; best {info.get('winner_label') or '-'} "

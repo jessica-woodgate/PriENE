@@ -75,8 +75,9 @@ def fake_training(folder, episodes=600, deceased=1.0, reward=-2.0, loss=0.1, con
     write_status(folder, status)
 
 
-def fake_validation(folder, days=100, eat=True, sanction_share=0.0, carried=0, episodes=3):
-    """A validation of 4 agents that all live days days, eating every 4th day (eat) and ending with 10 berries eaten each"""
+def fake_validation(folder, days=100, eat=True, sanction_share=0.0, carried=0, episodes=3, deceased=None):
+    """A validation of 4 agents that all live days days, eating every 4th day (eat) and ending with 10 berries eaten each; deceased: the
+    episode report's deaths (default: all 4 if they die before day 200)"""
     sanction = sanction_share / (1 - sanction_share)
     rows = [{"agent_id": agent, "episode": episode, "day": day, "berries": carried, "berries_consumed": round(10 * day / days),
              "action": 1 if eat and day % 4 == 0 else 0, "reward": 1 + sanction, "ethics_sanction": sanction}
@@ -84,7 +85,8 @@ def fake_validation(folder, days=100, eat=True, sanction_share=0.0, carried=0, e
     results = os.path.join(folder, "data", "results", "current_run")
     os.makedirs(results, exist_ok=True)
     pd.DataFrame(rows).to_csv(os.path.join(results, "agent_reports_basic_baseline.csv"), index=False)
-    pd.DataFrame({"episode": range(1, episodes + 1), "deceased": 4 if days < 200 else 0, "mean_reward": 1.0}).to_csv(
+    deaths = (4 if days < 200 else 0) if deceased is None else deceased
+    pd.DataFrame({"episode": range(1, episodes + 1), "deceased": deaths, "mean_reward": 1.0}).to_csv(
         os.path.join(results, "model_episode_reports_basic_baseline.csv"), index=False)
     write_status(folder, "complete")
 

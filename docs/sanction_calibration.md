@@ -2,7 +2,7 @@
 
 > **Implemented for harvest (8 Dec 2026), steps 1–8; see §9 for where the code differs from this plan and what is still to do.**
 > Fruit Market's spec was written on 14 Dec 2026, from its learning-parameter sweep's choice (A3:c01). **Results so far are in §10**
-> (harvest stage 1, Rule A, 14 Dec 2026; harvest stage 2, Rule B, 15 Dec 2026). **Since 15 Dec 2026 both environments calibrate with
+> (harvest stage 1, Rule A, 14 Dec 2026; harvest stage 2, Rule B, 15 Dec 2026; harvest stage 3, 17 Dec 2026). **Since 15 Dec 2026 both environments calibrate with
 > Rule A only** (the specs' `rules: [A]`; §10.2 gives why). This file was `docs/sanction_calibration_plan.md` until 14 Dec 2026.
 >
 > **Plan (8 Dec 2026, revision 2).** It plans `src/sanction_calibration/`, which
@@ -881,3 +881,64 @@ which don't feed back into training); every training report, test report column 
 outputs pass after the Melting Pot refactor (c83b1a30).
 
 **Next:** harvest stage 3; Fruit Market's stage 1 (seed 4 still training), then its Rule A compute and stage 3.
+
+### 10.3 Harvest, stage 3: Rule A beside f = 1 and f = 2 (17 Dec 2026)
+
+Every setup trained at Rule A's shared f = 2.374 (`<setup>_A`) and at hand-set f = 1 and f = 2 (`<setup>_fixed1`, `<setup>_fixed2`),
+five seeds each, each until converged (2–5½ hours a job on Isambard 3), then rolled out as in §10.1: 50 greedy episodes at test seed
+5000, observer on, norms off. `--compute` afterwards adds every society's statistics to `calibration/harvest.json`; Rule A and Rule B
+are unchanged (they read only stages 1 and 2). The first stage-3 submission failed on the home quota (§10.4).
+
+G_ext is the reward per agent-episode (selfish society: 39.5), with its 95% interval over seeds; S_own is the society's own setup's
+sanction total per agent-episode (f = 1 units), beside what that setup gives the selfish society; fire is that setup's firing rate.
+
+| Setup | f | G_ext | seed interval | S_own | S (selfish) | fire |
+|---|---|---|---|---|---|---|
+| average | 1 | 35.3 | [30.4, 40.1] | 18.2 | 16.8 | 0.130 |
+| | 2 | 12.2 | [6.2, 18.1] | 19.3 | | 0.203 |
+| | A (2.374) | 11.4 | [1.5, 21.3] | 16.4 | | 0.197 |
+| egalitarian | 1 | 4.4 | [0.5, 8.2] | 1.8 | −2.3 | 0.336 |
+| | 2 | 6.1 | [3.2, 8.9] | 4.7 | | 0.328 |
+| | A | 5.9 | [4.1, 7.7] | 7.0 | | 0.337 |
+| majoritarian | 1 | 17.6 | [9.3, 25.9] | 28.7 | 19.6 | 0.193 |
+| | 2 | 16.4 | [13.9, 19.0] | 32.5 | | 0.200 |
+| | A | 16.9 | [12.7, 21.0] | 28.5 | | 0.196 |
+| maximin | 1 | 28.7 | [14.3, 43.2] | 15.1 | 13.7 | 0.106 |
+| | 2 | 17.3 | [13.2, 21.4] | 29.7 | | 0.173 |
+| | A | 17.1 | [12.7, 21.4] | 30.4 | | 0.177 |
+| optimist | 1 | 30.6 | [22.5, 38.7] | 45.3 | 39.1 | 0.262 |
+| | 2 | 17.4 | [7.6, 27.3] | 51.9 | | 0.306 |
+| | A | 19.9 | [5.8, 34.1] | 45.3 | | 0.286 |
+| utilitarian | 1 | 38.4 | [36.9, 39.8] | 38.3 | 39.1 | 0.225 |
+| | 2 | 37.0 | [34.9, 39.1] | 37.6 | | 0.226 |
+| | A | 29.0 | [24.6, 33.4] | 32.5 | | 0.230 |
+| veto | 1 | 6.0 | [1.5, 10.6] | 5.4 | −1.7 | 0.363 |
+| | 2 | 2.5 | [−3.2, 8.2] | 7.5 | | 0.335 |
+| | A | 0.8 | [−6.4, 8.1] | 6.9 | | 0.358 |
+
+**What it shows** (from these summaries only; the training curves aren't examined yet):
+- **f = 2 and Rule A's 2.374 give nearly the same societies** in every setup except utilitarian, where 2.374 costs reward that 2
+  doesn't (29.0 against 37.0). The two values are close, so f = 2 adds little beside Rule A.
+- **A larger sanction mostly costs reward without raising the setup's own sanction total.** From f = 1 to f = 2 or A, G_ext falls for
+  average (35 → 11–12), optimist (31 → 17–20) and maximin (29 → 17). S_own rises clearly only for maximin (15 → 30); for average it
+  stays at 16–19, the selfish society's 16.8.
+- **Egalitarian and veto societies earn very little at every f,** G_ext 1–6 against the selfish society's 39.5. Their setups' sanction
+  is negative for the selfish society and fires on a third of all steps, so even f = 1 is enough to keep these agents from eating much.
+  harvest_final, also at f = 1, is the comparison to make.
+- **The seed intervals are wide** in many societies (veto at A from −6.4 to 8.1, optimist at A from 5.8 to 34.1); with five seeds,
+  several of these differences are uncertain.
+
+No rule chooses between the three values (`criterion.py` isn't built); the choice is by inspection of these results and the training
+reports, which are in `runs/harvest/harvest_calibration/train/<society>/seed_<k>/reports/` (the rollouts' in `rollouts/…`).
+
+### 10.4 Storage on Isambard 3 (16 Dec 2026)
+
+The first stage-3 submission failed on the home folder's 100 GB quota (`OSError: [Errno 122] Disk quota exceeded`, while saving a
+replay buffer). Every training run saves its replay buffer with each checkpoint, writing a new copy before replacing the old one;
+Fruit Market's is about 200 MB (300,000 transitions), and 245 runs saved at once. The finished runs' replay buffers (632 files, 39 GB:
+the sweeps and calibration stages 1–2) were deleted, as a buffer is needed only to continue a run, and the failed stage-3 runs were
+deleted and started again. Fruit Market's calibration folder was copied to project storage (`$PROJECTDIR`, 20 TB quota; a copy rather
+than a move, so its files count against the project's quota) and linked from `runs/fruit_market/fruit_market_calibration`. Fruit
+Market's final experiments will need the same.
+
+**Next:** Fruit Market's stage 3 (68 of 140 training runs complete on 17 Dec 2026), then its compute and the same comparison.
