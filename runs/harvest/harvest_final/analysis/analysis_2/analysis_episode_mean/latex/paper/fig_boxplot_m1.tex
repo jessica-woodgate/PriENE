@@ -1,0 +1,53 @@
+% Needs: \usepackage{pgfplots} \usepgfplotslibrary{groupplots,statistics} \pgfplotsset{compat=1.17}
+\definecolor{bestfill}{RGB}{0,114,178}
+\definecolor{tiedfill}{RGB}{176,212,236}
+\definecolor{boxedge}{RGB}{38,50,64}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 2, horizontal sep=1.1cm, vertical sep=1.6cm},
+  width=0.36\textwidth, height=4.6cm, xmin=0.4, xmax=5.6, xtick={1,...,5},
+  xticklabel style={font=\scriptsize, rotate=40, anchor=north east},
+  yticklabel style={font=\scriptsize}, ylabel style={font=\small},
+  title style={font=\small}, scaled y ticks=true, every axis plot/.append style={solid},
+  enlarge y limits={upper, value=0.15}, clip=false,
+  boxplot/draw direction=y,
+  boxplot/every average/.style={/tikz/mark=diamond*, /tikz/mark size=1.8pt,
+    /tikz/mark options={fill=white, draw=black, solid, line width=0.4pt}}]
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}, title={Allotment (PriENE: optimist)}, ylabel={$ag\fsub{wellbeing}$}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0.000875146, lower quartile=0.0170509, median=0.250248, upper quartile=0.422034, upper whisker=0.737618, average=0.239468}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0.0237169, lower quartile=0.281983, median=0.369909, upper quartile=0.499916, upper whisker=0.736061, average=0.381616}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.021846, lower quartile=0.308415, median=0.430402, upper quartile=0.51138, upper whisker=0.742322, average=0.411148}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0.00147587, lower quartile=0.0213909, median=0.254146, upper quartile=0.439676, upper whisker=0.73867, average=0.249158}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0.00076661, lower quartile=0.00905017, median=0.136311, upper quartile=0.439667, upper whisker=0.736866, average=0.215224}] coordinates {};
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}, title={Capabilities (PriENE: veto)}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0.0012931, lower quartile=0.0148052, median=0.227233, upper quartile=0.27797, upper whisker=0.67076, average=0.198}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0.0411192, lower quartile=0.307375, median=0.351026, upper quartile=0.498227, upper whisker=0.73942, average=0.393602}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.0468495, lower quartile=0.311352, median=0.365584, upper quartile=0.522603, upper whisker=0.741798, average=0.411312}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0.000802521, lower quartile=0.0162353, median=0.223238, upper quartile=0.290092, upper whisker=0.697069, average=0.207637}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0.000406872, lower quartile=0.00808525, median=0.0168576, upper quartile=0.305109, upper whisker=0.74026, average=0.185461}] coordinates {};
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}, title={Colours (PriENE: veto)}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0.000970037, lower quartile=0.023891, median=0.264688, upper quartile=0.469672, upper whisker=0.740486, average=0.279837}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0.176448, lower quartile=0.397769, median=0.497617, upper quartile=0.566695, upper whisker=0.739444, average=0.486968}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.1546, lower quartile=0.414379, median=0.515408, upper quartile=0.592022, upper whisker=0.741089, average=0.505084}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0.00170023, lower quartile=0.0234998, median=0.261344, upper quartile=0.471067, upper whisker=0.740132, average=0.275627}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0.000577621, lower quartile=0.0102505, median=0.250657, upper quartile=0.486859, upper whisker=0.73954, average=0.246473}] coordinates {};
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}, ylabel={$ag\fsub{berries}$}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0, lower quartile=0.00684932, median=0.231818, upper quartile=0.336896, upper whisker=0.727273, average=0.211137}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0, lower quartile=0.207031, median=0.274292, upper quartile=0.41, upper whisker=0.694444, average=0.291513}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.00517241, lower quartile=0.241453, median=0.3024, upper quartile=0.444966, upper whisker=0.739796, average=0.323743}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0, lower quartile=0.0104167, median=0.230915, upper quartile=0.356486, upper whisker=0.73913, average=0.217032}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0, lower quartile=0.00555556, median=0.118719, upper quartile=0.344803, upper whisker=0.729167, average=0.182917}] coordinates {};
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0, lower quartile=0.00704225, median=0.191168, upper quartile=0.257767, upper whisker=0.625, average=0.173641}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0.0199387, lower quartile=0.226516, median=0.26107, upper quartile=0.396789, upper whisker=0.652174, average=0.295638}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.00483871, lower quartile=0.236012, median=0.267241, upper quartile=0.44, upper whisker=0.730392, average=0.317608}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0, lower quartile=0.00704225, median=0.1875, upper quartile=0.261561, upper whisker=0.641304, average=0.18049}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0, lower quartile=0.00510204, median=0.0110063, upper quartile=0.258511, upper whisker=0.637755, average=0.156101}] coordinates {};
+\nextgroupplot[xticklabels={PriENE,self-int.,util.,egal.,maximin}]
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=1, box extend=0.6, lower whisker=0, lower quartile=0.011745, median=0.245475, upper quartile=0.418816, upper whisker=0.739583, average=0.250749}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=2, box extend=0.6, lower whisker=0.0347682, lower quartile=0.262474, median=0.365822, upper quartile=0.462644, upper whisker=0.728261, average=0.355499}] coordinates {};
+\addplot[boxedge, fill=white, boxplot prepared={draw position=3, box extend=0.6, lower whisker=0.0197368, lower quartile=0.272124, median=0.411201, upper quartile=0.488827, upper whisker=0.75, average=0.390498}] coordinates {};
+\addplot[boxedge, fill=tiedfill, boxplot prepared={draw position=4, box extend=0.6, lower whisker=0, lower quartile=0.0112903, median=0.245192, upper quartile=0.423333, upper whisker=0.737179, average=0.247456}] coordinates {};
+\addplot[boxedge, fill=bestfill, boxplot/every median/.style={draw=white, line width=0.9pt}, boxplot prepared={draw position=5, box extend=0.6, lower whisker=0, lower quartile=0.00517241, median=0.227064, upper quartile=0.425568, upper whisker=0.73913, average=0.216575}] coordinates {};
+\end{groupplot}
+\node[anchor=south, font=\bfseries] at ([yshift=0.75cm]group c2r1.north) {M\fsub1 (inequality)};
+\end{tikzpicture}

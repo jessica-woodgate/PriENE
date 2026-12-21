@@ -2,7 +2,8 @@
 
 Everything a run writes is in `runs/`, under the environment it belongs to (harvest or Fruit Market), in a folder named
 `<environment>_<purpose>`. The archive (results and checkpoints kept from before) is in `archive_data/`. Hand-written inputs (training
-configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. Only `configs/` and `archive_data/` are in git.
+configs, experiment and sweep files, `seeds.yaml`) are in `configs/`. `configs/` and `archive_data/` are in git; of
+`runs/`, only the sweeps' `summary.md` files and harvest_final's `analysis/analysis_2/` are.
 
 ```
 runs/
@@ -11,7 +12,6 @@ runs/
     harvest_reward_trials/          the reward trials (configs/experiments/harvest_reward_trials_*.yaml)
     harvest_sweep_<name>/           a learning-parameter sweep (python run.py sweep --harvest), e.g. harvest_sweep_learning/
     harvest_adhoc/                  direct run.py train/test runs, given neither --output-root nor --run-folder
-    harvest_graphs/<run>/<condition>/   python run.py graphs
   fruit_market/
     fruit_market_adhoc/, fruit_market_sweep_<name>/, fruit_market_environment_check/
 archive_data/

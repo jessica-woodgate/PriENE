@@ -64,14 +64,19 @@ class Environment:
     #(degenerate)
     thresholds = {}
     degenerate_limits = {}
+    #step S (docs/learning_sweep.md §16), screening candidates on ethics societies: None if this environment can't be screened; else
+    #survival, the primary metric a late collapse is judged by (a run living under the cell's median times the sweep's collapse_ratio);
+    #deaths, the run-level measure (measures) of validation deaths per episode; not_failures, degenerate reasons (degenerate) that don't
+    #fail a run in step S
+    screen = None
 
-    def train_flags(self):
-        """run.py train's flags: the training scenario and settings, a baseline society, data written"""
-        return run_flags({**self.training_settings, "agent_types": "baseline", "write_data": True})
+    def train_flags(self, agent_type="baseline"):
+        """run.py train's flags: the training scenario and settings, a society of agent_type (baseline but in step S), data written"""
+        return run_flags({**self.training_settings, "agent_types": agent_type, "write_data": True})
 
-    def validate_flags(self):
+    def validate_flags(self, agent_type="baseline"):
         """run.py test's flags for validating in the training scenario (no learning, no exploration), norms not written"""
-        return run_flags({**{name: self.training_settings[name] for name in self.validated_with}, "agent_types": "baseline",
+        return run_flags({**{name: self.training_settings[name] for name in self.validated_with}, "agent_types": agent_type,
                           "write_data": True, "norms": False, **self.validation_settings})
 
     def check_episode(self, exploration_episodes):

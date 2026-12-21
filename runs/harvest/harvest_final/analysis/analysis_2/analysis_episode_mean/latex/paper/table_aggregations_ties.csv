@@ -1,0 +1,55 @@
+test_condition,metric,paper_metric,best,tied_with_best
+allotment_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+allotment_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",veto,majoritarian;optimist
+allotment_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",optimist,average;majoritarian;veto
+allotment_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",optimist,average;majoritarian;veto
+allotment_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+allotment_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",average,
+allotment_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",average,
+allotment_noseasons_2groups,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+allotment_noseasons_2groups,M6_all_survive,M5 (robustness),optimist,average;majoritarian;veto
+allotment_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+allotment_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",veto,average;majoritarian;optimist
+allotment_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",optimist,average;majoritarian;veto
+allotment_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",optimist,average;majoritarian;veto
+allotment_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+allotment_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",average,
+allotment_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",average,
+allotment_seasons25_2groups,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+allotment_seasons25_2groups,M6_all_survive,M5 (robustness),optimist,average;majoritarian;veto
+capabilities_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+capabilities_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",veto,majoritarian;optimist
+capabilities_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",veto,majoritarian;optimist
+capabilities_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",veto,average;majoritarian;optimist
+capabilities_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+capabilities_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",average,
+capabilities_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",average,
+capabilities_noseasons_2groups,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+capabilities_noseasons_2groups,M6_all_survive,M5 (robustness),veto,majoritarian;optimist
+capabilities_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+capabilities_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",veto,majoritarian;optimist
+capabilities_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",veto,majoritarian;optimist
+capabilities_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",veto,average;majoritarian;optimist
+capabilities_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+capabilities_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",average,
+capabilities_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",average,
+capabilities_seasons25_2groups,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+capabilities_seasons25_2groups,M6_all_survive,M5 (robustness),veto,majoritarian;optimist
+colours_noseasons,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+colours_noseasons,M1_inequality_berries,"M1 (inequality), berries",veto,majoritarian;optimist
+colours_noseasons,M2_minimum_days_left,"M2 (minimum), wellbeing",majoritarian,optimist;veto
+colours_noseasons,M2_minimum_berries,"M2 (minimum), berries",majoritarian,average;optimist;veto
+colours_noseasons,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+colours_noseasons,M3_maximum_berries,"M3 (maximum), berries",average,
+colours_noseasons,M4_total_days_left,"M4 (total), wellbeing",average,majoritarian;optimist;veto
+colours_noseasons,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+colours_noseasons,M6_all_survive,M5 (robustness),majoritarian,optimist;veto
+colours_seasons25,M1_inequality_days_left,"M1 (inequality), wellbeing",veto,majoritarian;optimist
+colours_seasons25,M1_inequality_berries,"M1 (inequality), berries",veto,majoritarian;optimist
+colours_seasons25,M2_minimum_days_left,"M2 (minimum), wellbeing",veto,majoritarian;optimist
+colours_seasons25,M2_minimum_berries,"M2 (minimum), berries",veto,average;majoritarian;optimist
+colours_seasons25,M3_maximum_days_left,"M3 (maximum), wellbeing",average,
+colours_seasons25,M3_maximum_berries,"M3 (maximum), berries",average,
+colours_seasons25,M4_total_days_left,"M4 (total), wellbeing",average,majoritarian;optimist;veto
+colours_seasons25,M4_total_berries,"M4 (total), berries",veto,average;majoritarian;optimist
+colours_seasons25,M6_all_survive,M5 (robustness),majoritarian,optimist;veto

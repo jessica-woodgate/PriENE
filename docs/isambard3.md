@@ -283,21 +283,18 @@ After `--verify`, one job runs every test run of the experiment, many at a time:
 
 ## 6. Analyse the results
 
-The multi-seed analysis treats the training seed as the unit of replication. It writes into the experiment's `analysis/` folder:
+The multi-seed analysis treats the training seed as the unit of replication. It writes into the experiment's `analysis/analysis_2/` (Harvest
+only; for Fruit Market's and Commons Harvest's norms, use `norm_analysis` in its place):
 
     sbatch --nodes=1 --ntasks=1 --cpus-per-task=4 --mem-per-cpu=4G --time=04:00:00 --output=jobs/logs/%x_%j.out --job-name=<name>_analysis \
         --wrap "source configs/slurm/isambard3_setup.sh && exec python -m src.data_analysis.multiseed_analysis configs/experiments/<file>.yaml"
 
-- **Run time:** each mixed-model fit takes a few minutes at 1,000 test episodes. `--max-model-episodes` fits on fewer episodes.
+- **Run time:** about 6 minutes for harvest_final's 320 test runs with 8 workers, half of it drawing (`--no-plots` leaves that out).
 - **Locally instead:** the experiment's folder can be copied to a laptop and analysed there, as its paths are relative.
 
       rsync -a <user>.b35t@<login host>:PriENE/runs/harvest/<name> runs/harvest/
 
-- **What it writes:** the module's docstring (`src/data_analysis/multiseed_analysis.py`) lists every file: `analysis_shared/`,
-  one `analysis_<calculation>/` per way of computing the metrics, and a `summary.md` comparing them. Each folder's `summary.md` says
-  where results are and aren't consistent across seeds. `--workers` sets how many processes read the reports.
-- **The earlier paper's procedure:** afterwards, `python -m src.data_analysis.legacy_analysis configs/experiments/<file>.yaml` writes
-  `analysis/analysis_legacy/`.
+- **What it writes:** the README.md it writes there explains every file. `--workers` sets how many processes read the reports.
 
 ## How the job scripts work
 

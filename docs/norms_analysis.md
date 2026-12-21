@@ -35,7 +35,7 @@ The method has seven steps. Step 1 runs on pilot data before the final test runs
 2. **Track behaviours (final test phase).** Record each (antecedent, action) pair an agent uses, with a fitness that is computed when read, so it is never out of date. When the behaviour base passes `n_max_behaviours`, clipping keeps the fittest behaviours.
 3. **Detect emergence (final test phase).** At each step after day 3, a behaviour held by at least 90% of at least 3 living agents is an emerged norm for that episode. It stays in the norm base for the rest of the episode, even if agents later lose it. Each norm also records how many steps it was actively held: used recently by at least 90% of living agents.
 4. **Summarise (analysis phase).** Compute per-episode norm metrics, then per-run (per training seed) metrics. The cooperative proportion (cooperative norms ÷ all norms) has no value in an episode where no norm emerged, so it is computed per run, by pooling the run's episodes (Step 4). Two further cooperative metrics have a value in every episode.
-5. **Describe across training seeds (analysis phase).** Summarise each norm metric per run and across training seeds with `multiseed_analysis`'s descriptive outputs (run means, intervals, consistency counts), including how quickly norms emerge. No significance tests.
+5. **Describe across training seeds (analysis phase).** Summarise each norm metric per run and across training seeds with `norm_analysis`'s outputs (run means, intervals, consistency counts), including how quickly norms emerge. No significance tests.
 6. **Describe content (analysis phase).** Report which norms emerged, how often, in how many training seeds, and whether cooperative norms are conditioned on need: whether agents share when another agent is in need, rather than whatever others' well-being (Step 6).
 7. **Link norms to outcomes (analysis phase).** Describe how norm metrics go together with M1–M5 across runs. This is association, not cause.
 
@@ -48,7 +48,7 @@ The work runs in four phases. Each step of the method belongs to one phase, and 
 | 1. Training | DQN training for each society × training seed (already done) | training episodes | one trained network per society × training seed | — |
 | 2. Pilot | Every trained network tested in every test condition with step logging on, on the **pilot test seed** (200 episodes per network; see Step 1, How many pilot episodes) | pilot test episodes | logs of observations, own well-being, living others and actions | 1A–1E: choose the antecedent post hoc from these logs |
 | 3. Final test | `harvest_final`'s tests re-run on the new norm code: every trained network tested in every test condition on the **final test seed**, with the fixed antecedent, fitness and emergence rule; plus the sensitivity runs on a subset | final test episodes | behaviour bases, norm bases, episode reports | 2–3: track behaviours, detect emergence; Sensitivity checks |
-| 4. Analysis | `NormProcessing` and `multiseed_analysis` on the final test reports | final test episodes | norm metrics, summaries across training seeds, norm content, links to outcomes | 4–7 |
+| 4. Analysis | `norm_analysis` on the final test reports | final test episodes | norm metrics, summaries across training seeds, norm content, links to outcomes | 4–7 |
 
 Three kinds of seed are involved:
 
@@ -766,23 +766,23 @@ The norm-base totals are sums over holding agents of each agent's cumulative val
 
 *Phase: analysis. Uses the final test runs' reports.*
 
-Summarise every norm metric per run and across training seeds with `multiseed_analysis`'s descriptive outputs, and retire the episode-level tests for norms. No norm metric is significance-tested.
+Summarise every norm metric per run and across training seeds with `norm_analysis`'s outputs, and retire the episode-level tests for norms. No norm metric is significance-tested.
 
 ### Why descriptive, and why still per training seed
 
 - **Descriptive:** norms summarise behaviour; the paper's claims about outcomes rest on M1–M5, which are tested. Leaving norms untested also avoids adding many more comparisons to correct for with only 5 training seeds.
 - **Per training seed:** a description of a society still needs the right spread. Pooling every episode would show the spread between episodes of a few networks and make differences between societies look more certain than they are. The spread that matters is between trained networks, so summaries are built from run means.
-- **Not the paper's procedure:** the paper's ANOVA, Tukey tests and Cohen's d over episodes (Fig. 3) treat every episode as independent. `analysis_null_simulation` and `legacy_analysis` show this finds differences that are not there. Its p-values for norms are not reported.
+- **Not the paper's procedure:** the paper's ANOVA, Tukey tests and Cohen's d over episodes (Fig. 3) treat every episode as independent. `analysis_null_simulation` shows this finds differences that are not there. Its p-values for norms are not reported.
 
 ### What to report for each norm metric
 
-All of these already exist in `multiseed_analysis` for descriptive metrics:
+`norm_analysis` writes them, in `analysis/analysis_norms/`:
 
 | Output | What it shows | File |
 | --- | --- | --- |
 | Run means | each society × training seed × condition's mean over test episodes | `per_seed.csv` |
 | Mean and median of run means, with 95% t-interval and bootstrap interval across training seeds | where a society lies and how much its trained networks vary | `across_seeds.csv` |
-| Consistency counts | in how many training seeds society A's run mean exceeds society B's | `consistency.csv` |
+| Consistency counts | in how many training seeds society A's run mean exceeds society B's | `norm_consistency.csv` |
 | Box plots with run means overlaid | episode spread and network spread together | `boxplots/` |
 
 Describe differences in words with these, without "significant": for example, "PriENE had more cooperative norms per episode than utilitarian in all 5 training seeds (mean 2.1 vs 0.4; intervals do not overlap)".
@@ -811,7 +811,7 @@ Do the same for the first norm of any kind. Per norm, `mean_first_day_held` (Ste
 - `multiseed_analysis`: add the run-level ratio-of-sums step beside `per_seed` (Step 4); add emergence curves (`emergence_curves.csv` and a plot per condition).
 - Stop using `NormProcessing._calculate_norms_central_tendency` and the `SocietyAnalysis` / `DataAnalysis` significance tests for norms. Keep `SocietyAnalysis` only for plots of a single run.
 
-Optionally run `legacy_analysis` on the norm metrics, so the supplement shows which of the paper's norm conclusions depended on treating episodes as independent.
+(The optional comparison with the paper's procedure, `legacy_analysis`, was dropped on 16 December 2026: the supplement doesn't use it.)
 
 ## Step 6: Descriptive analysis of norm content
 
@@ -1066,7 +1066,7 @@ The main risks are confounding with episode length, clipping removing behaviours
 | Bounded and discrete metrics | `any_cooperative` run means are proportions near 0 or 1; counts are small integers, so means can hide skew. | Report medians of run means and show each run's value (dots on the box plots). |
 | Bucket boundaries | Tertile boundaries decide which situations share a string, and so which norms emerge. | Fit them once on pooled pilot data and keep them fixed; sensitivity check with quartiles. |
 | Antecedent chosen on the same data | If features are chosen on the episodes used for results, the antecedent fits those episodes best. | Choose on the pilot test seed; fix the antecedent before the final test seed's runs (Order of work). |
-| Comparability with the paper | The new antecedent and fitness change which norms emerge, so numbers will not match the paper's. | State the change; run `legacy_analysis` for the procedural comparison. |
+| Comparability with the paper | The new antecedent and fitness change which norms emerge, so numbers will not match the paper's. | State the change. |
 | Selecting PriENE on norm metrics | If norm metrics entered `SELECTION_METRICS`, PriENE would be chosen partly for its norms and then described as having better norms. | Keep selection on M1–M5. |
 | Norm–outcome links read as cause | Societies differ in many ways at once, and episode length and survival push norms and outcomes together. | Describe as association; show within-society patterns beside the pooled correlation (Step 7). |
 | Censored emergence times | Episodes where nothing emerged have no first step; dropping them or using the episode length distorts timing. | Emergence curves censored at `norm_window_end` (Step 5). |
@@ -1672,6 +1672,8 @@ Covers Step 3's minimum number of living agents, `norm_window_end` and the per-e
 
 ### Phase 4: NormProcessing (14 December 2026)
 
+**On 16 December 2026 the single-run analysis was removed** (`run.py graphs`, `DataAnalysis`, `SocietyAnalysis`, `NormProcessing`, `HARVEST_NORMS` with `is_ignored`; git tag `pre-analysis-cleanup`). `merge_episode_norms` stays, and `norms.episode_norm_metrics` gives each episode's counts. The rest of this section is the record of how it was.
+
 Covers Step 4's Summary statistics, and the part of Step 5's code changes that retires the norm significance tests and central tendencies from the single-run analysis (`run.py graphs`). Only analysis code changes. Runs, their outputs, training, the DQN and the Bayesian norms module are untouched, and the norms files read are the same as before. `NormProcessing` stays environment-independent: it is given `is_cooperative` and `is_ignored`, as before (Harvest's `HARVEST_NORMS`).
 
 **What was built** (`src/data_analysis/norm_processing.py`)
@@ -1741,6 +1743,8 @@ Covers Step 4's Summary statistics, and the part of Step 5's code changes that r
 
 ### Phase 5: analysis (14 December 2026)
 
+**Since 16 December 2026 the norm analysis is a command of its own**, and this section is the record of how it was first built, as a part of `multiseed_analysis`. Where it says `src/data_analysis/norm_analysis.py`, read `src/data_analysis/shared/norms.py` and `norm_plots.py`; for `analyse_norms`, `analyse_location` and `analysis_shared/`, read `norm_analysis.analyse` and `analysis_norms/`; for `multiseed_analysis` in the commands, `norm_analysis`. The results are the same, and nothing of the norms is in `multiseed_analysis`'s. `TABLES`, `legacy_analysis` and `tests/test_metric_calculations.py` no longer exist (git tag `pre-analysis-cleanup`).
+
 Covers Steps 4–7 in the multi-seed analysis (`src/data_analysis/multiseed_analysis.py`). No norm metric is significance-tested. Only analysis code changes: runs, training, the DQN, its observation, the reward and the Bayesian norms module are untouched, so checkpoints load and test as before. The norm analysis is environment-independent (`src/data_analysis/norm_analysis.py`). Each environment's analysis module gives only its labels, need features, episode-length column and outcomes.
 
 **What was built**
@@ -1806,7 +1810,7 @@ Covers Steps 4–7 in the multi-seed analysis (`src/data_analysis/multiseed_anal
 **Commands**
 
 ```
-python -m src.data_analysis.multiseed_analysis <experiment folder or file> [--antecedent <antecedent.json>]
+python -m src.data_analysis.norm_analysis <experiment folder or file> [--antecedent <antecedent.json>]
 ```
 
 `<antecedent.json>` is the artefact the runs' norms config named (Phase 1's selection output). Without it, everything but the need-based classification is written.
@@ -1979,7 +1983,7 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 - **The quartile alternative keeps the main features.** The plan says "a second antecedent artefact, fitted on the same pilot logs". The features are not chosen again, so only the boundaries change, as one-at-a-time requires. Choosing again under quartiles would also change the features.
 - **The SHA-256s are left to fill in.** The artefacts don't exist until the pilot is analysed. `norms_test` refuses the configs until the hashes are given.
 - **`harvest_norms_final.yaml` is written but must not be frozen yet.** Its runs would be the final ones, and the norm code isn't final: the burn-in, `hold_window`, `steps_held`, `days_active` and the norm fields are still open.
-- **`multiseed_analysis` is given the experiment's folder.** It reads `final_training` experiment files but not `norms_test` ones, so it can't list missing planned runs for them.
+- **`norm_analysis` is given the experiment's folder.** It reads `final_training` experiment files but not `norms_test` ones, so it can't list missing planned runs for them.
 
 **Not done in this phase**
 
@@ -2019,7 +2023,7 @@ python run.py test ... --norms-config configs/norms/<file>.yaml                 
 
 ### Antecedent selection, second version (15 December 2026)
 
-Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which writes `<pilot>/analysis/throw_rate_diagnostic/`). Phase 1's notes above describe the first selection, which still runs with `--scoring accuracy`. No norms config was changed: pinning the new artefacts is still to be decided.
+Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_rate_diagnostic.py`, which wrote `<pilot>/analysis/throw_rate_diagnostic/`; the script was removed on 16 December 2026 and is at the git tag `pre-analysis-cleanup`, and its results are kept). Phase 1's notes above describe the first selection. Its code (`run_accuracy`, `--scoring accuracy`) was removed on 16 December 2026, and is at the same tag; its results stay in `<pilot>/analysis/antecedent_selection/`. No norms config was changed: pinning the new artefacts is still to be decided.
 
 **What changed**
 
@@ -2045,7 +2049,6 @@ Changes Step 1 B–E after the throw-rate diagnostic (`src/data_analysis/throw_r
 python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8      # writes analysis/antecedent_selection_v2/
 python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 \
     --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2/antecedent.json --buckets 4
-python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --scoring accuracy --out <folder>
 ```
 
 The files are listed in the script's docstring.

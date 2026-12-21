@@ -1,0 +1,255 @@
+% ======================================================================
+% Appendix: results with per-step metrics (step_metric_mean)
+% Needs: \usepackage{booktabs,longtable,multirow,graphicx} and \usepackage[table]{xcolor}
+% Uses the paper's \fsub macro.
+% Numbers generated from analysis_2/analysis_step_metric_mean/step_metrics_by_seed.csv
+% ======================================================================
+\section{PriENE Compared with Individual Principles: Per-Step Metrics}\label{app:step_metric_mean}
+
+Section~\ref{sec:results} computes each metric once per test episode, over the whole episode, and averages the episodes of a training run (episode mean). Here we repeat the comparison of Section~\ref{sec:results} with the metrics computed at each step instead (step\_metric\_mean). In every test episode, M\fsub1--M\fsub4 are computed across the agents alive at each step; at each step they are averaged over the run's 500 test episodes still running at that step, and then over the five training seeds, giving 200 values per society, metric, and scenario. M\fsub5 (robustness) is, at each step, the share of a run's episodes in which all four agents are still alive, so its mean over the 200 steps reflects how long episodes keep every agent alive, rather than only whether all agents survive to day 200. At each step, $ag\fsub{wellbeing}$ is an agent's days left to live (Equation~\ref{eq:wellbeing}) and $ag\fsub{berries}$ is the berries it holds plus those it has eaten so far, so the values are on a per-step scale and are not comparable in magnitude with Table~\ref{tab:priene_vs_principles_no_seasons}.
+
+\paragraph{Evaluation design.} The same PriENE aggregation is used as in Section~\ref{sec:results} (optimist in allotment, veto in capabilities and colours), so that the two analyses compare the same societies. The unit of replication is again the trained run: each run's 200 per-step values are averaged into one run mean, giving five run means per society and scenario. The 200 steps of a run are not independent and are never tested on their own. Significance uses the same linear model with society effects and seed blocks ($\mathit{df}=28$) and the same Holm--Bonferroni corrections as Section~\ref{sec:results}: over the 16 comparisons of the four aggregation mechanisms with the four principles for the PriENE comparisons, and over the 10 pairs of the five societies shown for the shading of the best society. The effect size is the difference of means divided by the pooled within-run standard deviation of the per-step values. This is the per-step counterpart of the per-episode standard deviation used in Section~\ref{sec:results}. Because the per-step standard deviation mostly reflects how a metric changes over an episode, effect sizes are not comparable across metrics or with Section~\ref{sec:results}. In particular, M\fsub1 of $ag\fsub{wellbeing}$ changes little from step to step, so its effect sizes are large.
+
+\paragraph{Reading per-step metrics.} M\fsub1--M\fsub4 are computed among the agents still alive at each step. When the worst-off agents die, they leave the minimum, so a society whose weakest agents die early can have a high M\fsub2 (minimum experience). Late steps describe only the agents and episodes that survive that long. M\fsub2 should therefore be read alongside M\fsub5 (robustness).
+
+\subsection{Results}
+
+Table~\ref{tab:step_priene_vs_principles_no_seasons} reports means, medians, and effect sizes for scenarios without seasons; Table~\ref{tab:step_priene_vs_principles_seasons} reports them for scenarios with seasons; and Table~\ref{tab:step_priene_vs_principles_significance} gives the Holm-corrected $p$-values for all six scenarios. Overall, the per-step metrics agree with the episode metrics on M\fsub1, M\fsub3, M\fsub4, and M\fsub5. The main difference is on M\fsub2 (minimum experience), where PriENE no longer improves on self-interested and utilitarian societies. Against self-interested societies, PriENE is significantly better in 21 of 54 comparisons and significantly worse in 18. Against utilitarian societies, PriENE is significantly better in 24 and worse in 22. Against egalitarian societies, PriENE is significantly better in 4 of 54 comparisons and never worse. Against maximin societies, PriENE is significantly better in 3 and worse in 4.
+
+\paragraph{M\fsub1 (inequality).} In all six scenarios, PriENE societies have significantly lower inequality than self-interested and utilitarian societies, for both $ag\fsub{wellbeing}$ ($d=-2.82$ to $-3.63$) and $ag\fsub{berries}$ ($d=-0.32$ to $-0.44$). Unlike the episode metrics, PriENE has the lowest mean inequality of all five societies in allotment, with and without seasons. In allotment, it has significantly lower inequality than egalitarian societies for both variables ($d=-0.85$ and $-0.87$ for $ag\fsub{wellbeing}$; $d=-0.10$ for $ag\fsub{berries}$). In allotment without seasons, it also has significantly lower inequality of $ag\fsub{wellbeing}$ than maximin societies ($d=-0.37$). In capabilities and colours, maximin has the lowest mean inequality. The difference from PriENE is significant only for $ag\fsub{berries}$ in capabilities, with a negligible effect ($d=+0.05$).
+
+\paragraph{M\fsub2 (minimum experience).} Among living agents, the worst-off agent's experience is similar in every society; for $ag\fsub{berries}$, all five societies are within one berry of each other. Utilitarian societies have the highest mean in every scenario, but most differences are not significant. PriENE has significantly lower minimum experience than utilitarian societies in capabilities without seasons and in both colours scenarios. It is also significantly lower than self-interested societies in colours with seasons. All of these effects are small or negligible ($d=-0.03$ to $-0.36$). No comparison with egalitarian or maximin societies is significant. Self-interested and utilitarian societies keep all agents alive in far fewer episodes (M\fsub5 below), so their per-step minimum is taken over fewer and better-off survivors. These results therefore do not contradict the higher episode-level minimum experience of PriENE societies in Section~\ref{sec:results}.
+
+\paragraph{M\fsub3 (maximum experience).} As with the episode metrics, maximum experience is significantly higher in self-interested and utilitarian societies than in PriENE societies, in every scenario and for both variables ($d=-0.13$ to $-1.16$). PriENE, egalitarian, and maximin societies have almost the same maximum ($|d| \leq 0.09$), and none of these comparisons is significant.
+
+\paragraph{M\fsub4 (total).} As with the episode metrics, $ag\fsub{wellbeing}$ and $ag\fsub{berries}$ point in different directions. PriENE societies hold and eat significantly more berries in total than utilitarian societies in all six scenarios ($d=+0.18$ to $+0.37$). They also do so more than self-interested societies in capabilities and colours ($d=+0.14$ to $+0.29$). Total $ag\fsub{wellbeing}$ is significantly lower than in self-interested and utilitarian societies in allotment and capabilities ($d=-0.23$ to $-0.46$), but not in colours. PriENE has significantly higher total $ag\fsub{wellbeing}$ than maximin in allotment, with and without seasons ($d=+0.14$ and $+0.13$). No M\fsub4 comparison with egalitarian societies is significant.
+
+\paragraph{M\fsub5 (robustness).} All four agents stay alive for longer in PriENE societies than in utilitarian societies in every scenario ($d=+1.13$ to $+2.06$). PriENE also does better than self-interested societies in every scenario except allotment with seasons ($d=+0.88$ to $+1.89$ where significant). PriENE and egalitarian societies do not differ. Maximin keeps all agents alive longest in every scenario, but, as with the episode metrics, the difference from PriENE is significant only in the colours scenarios ($d=-0.95$ and $-0.72$).
+
+\paragraph{Summary.} The per-step analysis supports the main conclusions of Section~\ref{sec:results}. PriENE reduces inequality and keeps all agents alive for longer than self-interested and utilitarian societies, at the cost of lower maximum individual experience. PriENE is mostly indistinguishable from egalitarian and maximin societies. The per-step metrics additionally show PriENE with significantly lower inequality than egalitarian societies in allotment. Minimum experience among living agents does not separate the societies, because societies in which more agents die are measured over their survivors only.
+
+
+\begin{table}[tbp]
+\centering
+\caption{Per-step metrics (step\_metric\_mean): the selected PriENE (optimist in Allotment, veto in Capabilities and Colours) against the individual principles, in the scenarios without seasons (with seasons: Table~\ref{tab:step_priene_vs_principles_seasons}). Means and medians are over the per-step values of every training run (5 training seeds $\times$ 200 steps, pooled), where each per-step value is the metric among the agents alive at that step, averaged over the run's 500 test episodes still running at that step. Effect: (PriENE $-$ society) divided by the pooled within-run SD of the per-step values, so a positive value means PriENE's is higher (for M\fsub1, where lower is better, that is worse). \textbf{Bold}: the best mean in the row. Shaded: the best, and every society not significantly different from it (run means over the 200 steps, one per training run; Holm-corrected $p \geq 0.05$ over the 10 pairs of the five societies shown). M\fsub5 (robustness) is the share of episodes in which all four agents are still alive, averaged over the 200 steps, so it has no median. M\fsub1 is a Gini coefficient: lower is better.}\label{tab:step_priene_vs_principles_no_seasons}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{PriENE} & \multicolumn{3}{c}{Self-interested} & \multicolumn{3}{c}{Utilitarian} & \multicolumn{3}{c}{Egalitarian} & \multicolumn{3}{c}{Maximin} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14} \cmidrule(lr){15-17}
+Metric & Variable & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect \\
+\midrule
+\multicolumn{17}{l}{\textbf{Allotment} (PriENE: optimist)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}\textbf{0.073} & 0.062 & -- & 0.147 & 0.146 & $-3.00$ & 0.148 & 0.145 & $-3.03$ & 0.094 & 0.083 & $-0.85$ & 0.082 & 0.075 & $-0.37$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{0.030} & 0.012 & -- & 0.050 & 0.034 & $-0.35$ & 0.053 & 0.035 & $-0.39$ & 0.036 & 0.016 & $-0.10$ & \cellcolor{gray!20}0.031 & 0.014 & $-0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}23.8 & 24.1 & -- & \cellcolor{gray!20}23.3 & 23.1 & $+0.04$ & \cellcolor{gray!20}\textbf{25.0} & 24.8 & $-0.11$ & \cellcolor{gray!20}22.3 & 22.6 & $+0.14$ & \cellcolor{gray!20}22.1 & 22.3 & $+0.16$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}19.4 & 19.5 & -- & \cellcolor{gray!20}19.3 & 19.3 & $+0.01$ & \cellcolor{gray!20}\textbf{19.6} & 19.6 & $-0.02$ & \cellcolor{gray!20}19.1 & 19.2 & $+0.02$ & \cellcolor{gray!20}19.1 & 19.1 & $+0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 30.0 & 30.0 & -- & \cellcolor{gray!20}41.0 & 40.9 & $-0.85$ & \cellcolor{gray!20}\textbf{42.5} & 42.2 & $-0.97$ & 30.3 & 30.3 & $-0.02$ & 28.8 & 28.7 & $+0.09$ \\*
+ & $ag\fsub{berries}$ & 20.4 & 20.4 & -- & \cellcolor{gray!20}22.2 & 22.2 & $-0.16$ & \cellcolor{gray!20}\textbf{22.5} & 22.5 & $-0.18$ & 20.5 & 20.5 & $-0.00$ & 20.2 & 20.2 & $+0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 77.8 & 78.6 & -- & \cellcolor{gray!20}\textbf{84.9} & 85.1 & $-0.28$ & \cellcolor{gray!20}84.4 & 84.3 & $-0.26$ & 74.8 & 75.6 & $+0.11$ & 74.3 & 75.2 & $+0.14$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}59.6 & 60.2 & -- & 55.9 & 56.7 & $+0.12$ & 53.7 & 54.5 & $+0.19$ & \cellcolor{gray!20}58.5 & 58.9 & $+0.04$ & \cellcolor{gray!20}\textbf{60.0} & 60.9 & $-0.01$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.446 &  & -- & 0.266 &  & $+1.06$ & 0.210 &  & $+1.38$ & \cellcolor{gray!20}0.445 &  & $+0.01$ & \cellcolor{gray!20}\textbf{0.572} &  & $-0.74$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Capabilities} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.086 & 0.076 & -- & 0.155 & 0.153 & $-2.86$ & 0.156 & 0.155 & $-2.91$ & \cellcolor{gray!20}0.090 & 0.081 & $-0.15$ & \cellcolor{gray!20}\textbf{0.081} & 0.078 & $+0.22$ \\*
+ & $ag\fsub{berries}$ & 0.035 & 0.015 & -- & 0.058 & 0.042 & $-0.40$ & 0.060 & 0.043 & $-0.44$ & 0.035 & 0.016 & $-0.01$ & \cellcolor{gray!20}\textbf{0.031} & 0.016 & $+0.05$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 23.3 & 23.7 & -- & \cellcolor{gray!20}25.5 & 25.4 & $-0.19$ & \cellcolor{gray!20}\textbf{26.7} & 26.5 & $-0.30$ & 23.1 & 23.5 & $+0.02$ & 23.6 & 23.6 & $-0.02$ \\*
+ & $ag\fsub{berries}$ & 19.3 & 19.4 & -- & \cellcolor{gray!20}19.7 & 19.7 & $-0.03$ & \cellcolor{gray!20}\textbf{19.9} & 19.9 & $-0.05$ & 19.3 & 19.3 & $+0.00$ & 19.4 & 19.4 & $-0.00$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 31.5 & 31.8 & -- & \cellcolor{gray!20}48.0 & 48.2 & $-1.09$ & \cellcolor{gray!20}\textbf{49.1} & 49.4 & $-1.16$ & 31.5 & 31.8 & $-0.00$ & 31.0 & 30.9 & $+0.04$ \\*
+ & $ag\fsub{berries}$ & 20.7 & 20.7 & -- & \cellcolor{gray!20}23.4 & 23.4 & $-0.23$ & \cellcolor{gray!20}\textbf{23.6} & 23.7 & $-0.24$ & 20.7 & 20.7 & $-0.00$ & 20.6 & 20.6 & $+0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 85.8 & 86.7 & -- & \cellcolor{gray!20}\textbf{100.3} & 99.5 & $-0.46$ & \cellcolor{gray!20}99.1 & 98.6 & $-0.42$ & 83.7 & 84.4 & $+0.06$ & 83.3 & 83.9 & $+0.08$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{64.0} & 64.4 & -- & 58.9 & 59.3 & $+0.15$ & 57.3 & 57.7 & $+0.20$ & \cellcolor{gray!20}63.0 & 63.5 & $+0.03$ & \cellcolor{gray!20}63.9 & 64.6 & $+0.00$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.517 &  & -- & 0.207 &  & $+1.89$ & 0.180 &  & $+2.06$ & \cellcolor{gray!20}0.523 &  & $-0.04$ & \cellcolor{gray!20}\textbf{0.633} &  & $-0.71$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Colours} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.096 & 0.086 & -- & 0.198 & 0.204 & $-3.63$ & 0.194 & 0.199 & $-3.48$ & \cellcolor{gray!20}0.098 & 0.088 & $-0.05$ & \cellcolor{gray!20}\textbf{0.090} & 0.085 & $+0.25$ \\*
+ & $ag\fsub{berries}$ & 0.035 & 0.015 & -- & 0.059 & 0.044 & $-0.39$ & 0.058 & 0.042 & $-0.39$ & 0.035 & 0.016 & $-0.00$ & \cellcolor{gray!20}\textbf{0.032} & 0.015 & $+0.04$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 18.2 & 18.5 & -- & \cellcolor{gray!20}18.6 & 18.2 & $-0.05$ & \cellcolor{gray!20}\textbf{20.0} & 19.8 & $-0.22$ & 17.9 & 18.3 & $+0.03$ & \cellcolor{gray!20}19.0 & 19.1 & $-0.10$ \\*
+ & $ag\fsub{berries}$ & 18.4 & 18.5 & -- & \cellcolor{gray!20}18.5 & 18.5 & $-0.01$ & \cellcolor{gray!20}\textbf{18.8} & 18.7 & $-0.03$ & 18.4 & 18.5 & $+0.00$ & \cellcolor{gray!20}18.6 & 18.6 & $-0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 25.4 & 25.6 & -- & \cellcolor{gray!20}\textbf{38.6} & 38.3 & $-1.14$ & \cellcolor{gray!20}37.6 & 37.3 & $-1.05$ & 25.1 & 25.4 & $+0.03$ & 25.5 & 25.6 & $-0.01$ \\*
+ & $ag\fsub{berries}$ & 19.6 & 19.7 & -- & \cellcolor{gray!20}\textbf{21.9} & 21.8 & $-0.19$ & \cellcolor{gray!20}21.7 & 21.6 & $-0.18$ & 19.6 & 19.7 & $+0.00$ & 19.7 & 19.7 & $-0.00$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}62.3 & 62.0 & -- & \cellcolor{gray!20}\textbf{65.7} & 65.2 & $-0.17$ & \cellcolor{gray!20}61.4 & 60.9 & $+0.04$ & \cellcolor{gray!20}61.7 & 61.5 & $+0.03$ & \cellcolor{gray!20}64.2 & 64.2 & $-0.09$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}55.0 & 55.0 & -- & 47.9 & 48.9 & $+0.25$ & 44.4 & 45.5 & $+0.37$ & \cellcolor{gray!20}55.0 & 54.9 & $+0.00$ & \cellcolor{gray!20}\textbf{57.4} & 57.4 & $-0.08$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 0.347 &  & -- & 0.200 &  & $+0.88$ & 0.151 &  & $+1.17$ & 0.376 &  & $-0.18$ & \cellcolor{gray!20}\textbf{0.505} &  & $-0.95$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{Per-step metrics (step\_metric\_mean): the selected PriENE against the individual principles, in the scenarios with seasons (without seasons: Table~\ref{tab:step_priene_vs_principles_no_seasons}). Means and medians are over the per-step values of every training run (5 training seeds $\times$ 200 steps, pooled), where each per-step value is the metric among the agents alive at that step, averaged over the run's 500 test episodes still running at that step. Effect: (PriENE $-$ society) divided by the pooled within-run SD of the per-step values, so a positive value means PriENE's is higher (for M\fsub1, where lower is better, that is worse). \textbf{Bold}: the best mean in the row. Shaded: the best, and every society not significantly different from it (run means over the 200 steps, one per training run; Holm-corrected $p \geq 0.05$ over the 10 pairs of the five societies shown). M\fsub5 (robustness) is the share of episodes in which all four agents are still alive, averaged over the 200 steps, so it has no median. M\fsub1 is a Gini coefficient: lower is better.}\label{tab:step_priene_vs_principles_seasons}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{PriENE} & \multicolumn{3}{c}{Self-interested} & \multicolumn{3}{c}{Utilitarian} & \multicolumn{3}{c}{Egalitarian} & \multicolumn{3}{c}{Maximin} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14} \cmidrule(lr){15-17}
+Metric & Variable & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect \\
+\midrule
+\multicolumn{17}{l}{\textbf{Allotment} (PriENE: optimist)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}\textbf{0.074} & 0.065 & -- & 0.143 & 0.143 & $-2.87$ & 0.142 & 0.140 & $-2.85$ & 0.095 & 0.086 & $-0.87$ & 0.084 & 0.077 & $-0.39$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{0.030} & 0.012 & -- & 0.048 & 0.033 & $-0.32$ & 0.050 & 0.032 & $-0.36$ & 0.035 & 0.017 & $-0.10$ & \cellcolor{gray!20}0.031 & 0.014 & $-0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}23.9 & 24.0 & -- & \cellcolor{gray!20}23.2 & 22.7 & $+0.07$ & \cellcolor{gray!20}\textbf{24.9} & 24.5 & $-0.10$ & \cellcolor{gray!20}22.4 & 22.7 & $+0.14$ & \cellcolor{gray!20}22.5 & 22.3 & $+0.14$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}19.4 & 19.4 & -- & \cellcolor{gray!20}19.3 & 19.2 & $+0.01$ & \cellcolor{gray!20}\textbf{19.6} & 19.5 & $-0.01$ & \cellcolor{gray!20}19.2 & 19.2 & $+0.02$ & \cellcolor{gray!20}19.2 & 19.2 & $+0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 29.7 & 29.5 & -- & \cellcolor{gray!20}38.7 & 38.5 & $-0.73$ & \cellcolor{gray!20}\textbf{40.3} & 40.1 & $-0.86$ & 30.0 & 30.1 & $-0.02$ & 28.8 & 28.4 & $+0.08$ \\*
+ & $ag\fsub{berries}$ & 20.4 & 20.3 & -- & \cellcolor{gray!20}21.9 & 21.8 & $-0.13$ & \cellcolor{gray!20}\textbf{22.1} & 22.1 & $-0.15$ & 20.4 & 20.4 & $-0.00$ & 20.2 & 20.2 & $+0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 73.6 & 73.9 & -- & \cellcolor{gray!20}78.8 & 78.4 & $-0.23$ & \cellcolor{gray!20}\textbf{79.1} & 78.9 & $-0.25$ & 71.1 & 72.0 & $+0.11$ & 70.8 & 71.1 & $+0.13$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{56.4} & 57.1 & -- & \cellcolor{gray!20}53.1 & 54.1 & $+0.12$ & 51.2 & 52.2 & $+0.18$ & \cellcolor{gray!20}55.2 & 56.1 & $+0.04$ & \cellcolor{gray!20}56.4 & 57.4 & $+0.00$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.416 &  & -- & 0.283 &  & $+0.78$ & 0.221 &  & $+1.14$ & \cellcolor{gray!20}0.409 &  & $+0.04$ & \cellcolor{gray!20}\textbf{0.514} &  & $-0.57$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Capabilities} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.087 & 0.077 & -- & 0.154 & 0.154 & $-2.82$ & 0.157 & 0.157 & $-2.96$ & \cellcolor{gray!20}0.090 & 0.081 & $-0.13$ & \cellcolor{gray!20}\textbf{0.082} & 0.080 & $+0.20$ \\*
+ & $ag\fsub{berries}$ & 0.035 & 0.015 & -- & 0.057 & 0.042 & $-0.38$ & 0.059 & 0.043 & $-0.42$ & 0.035 & 0.016 & $-0.01$ & \cellcolor{gray!20}\textbf{0.032} & 0.017 & $+0.05$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 24.4 & 24.6 & -- & \cellcolor{gray!20}25.7 & 25.3 & $-0.10$ & \cellcolor{gray!20}\textbf{27.1} & 26.8 & $-0.23$ & 24.2 & 24.8 & $+0.02$ & \cellcolor{gray!20}24.9 & 24.6 & $-0.04$ \\*
+ & $ag\fsub{berries}$ & 19.5 & 19.5 & -- & \cellcolor{gray!20}19.7 & 19.6 & $-0.02$ & \cellcolor{gray!20}\textbf{19.9} & 19.9 & $-0.04$ & 19.4 & 19.5 & $+0.00$ & \cellcolor{gray!20}19.6 & 19.5 & $-0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 32.2 & 32.3 & -- & \cellcolor{gray!20}46.4 & 46.7 & $-0.94$ & \cellcolor{gray!20}\textbf{47.6} & 47.9 & $-1.02$ & 32.1 & 32.4 & $+0.01$ & 31.7 & 31.2 & $+0.03$ \\*
+ & $ag\fsub{berries}$ & 20.8 & 20.8 & -- & \cellcolor{gray!20}23.1 & 23.2 & $-0.20$ & \cellcolor{gray!20}\textbf{23.4} & 23.4 & $-0.21$ & 20.8 & 20.8 & $+0.00$ & 20.7 & 20.7 & $+0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 82.3 & 82.9 & -- & \cellcolor{gray!20}\textbf{93.9} & 93.6 & $-0.40$ & \cellcolor{gray!20}92.2 & 91.8 & $-0.34$ & 80.6 & 81.4 & $+0.06$ & 79.6 & 79.2 & $+0.09$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}\textbf{60.2} & 60.8 & -- & 55.8 & 56.5 & $+0.14$ & 53.9 & 54.7 & $+0.20$ & \cellcolor{gray!20}59.1 & 59.8 & $+0.03$ & \cellcolor{gray!20}59.6 & 60.3 & $+0.02$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \cellcolor{gray!20}0.456 &  & -- & 0.195 &  & $+1.58$ & 0.173 &  & $+1.72$ & \cellcolor{gray!20}0.460 &  & $-0.03$ & \cellcolor{gray!20}\textbf{0.555} &  & $-0.60$ \\
+\midrule
+\multicolumn{17}{l}{\textbf{Colours} (PriENE: veto)} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}0.098 & 0.089 & -- & 0.191 & 0.197 & $-3.41$ & 0.191 & 0.196 & $-3.43$ & \cellcolor{gray!20}0.100 & 0.089 & $-0.06$ & \cellcolor{gray!20}\textbf{0.091} & 0.086 & $+0.25$ \\*
+ & $ag\fsub{berries}$ & 0.035 & 0.015 & -- & 0.057 & 0.042 & $-0.37$ & 0.058 & 0.042 & $-0.39$ & 0.035 & 0.015 & $-0.01$ & \cellcolor{gray!20}\textbf{0.032} & 0.015 & $+0.04$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 18.4 & 18.5 & -- & \cellcolor{gray!20}20.9 & 20.7 & $-0.28$ & \cellcolor{gray!20}\textbf{21.6} & 21.1 & $-0.36$ & 18.2 & 18.7 & $+0.02$ & 19.7 & 19.6 & $-0.15$ \\*
+ & $ag\fsub{berries}$ & 18.5 & 18.6 & -- & \cellcolor{gray!20}18.9 & 18.9 & $-0.04$ & \cellcolor{gray!20}\textbf{19.0} & 19.0 & $-0.05$ & 18.5 & 18.5 & $+0.00$ & 18.7 & 18.7 & $-0.02$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 24.9 & 25.0 & -- & \cellcolor{gray!20}\textbf{38.0} & 37.6 & $-1.13$ & \cellcolor{gray!20}37.4 & 37.1 & $-1.08$ & 24.9 & 25.1 & $+0.00$ & 25.5 & 25.4 & $-0.05$ \\*
+ & $ag\fsub{berries}$ & 19.6 & 19.6 & -- & \cellcolor{gray!20}\textbf{21.7} & 21.7 & $-0.19$ & \cellcolor{gray!20}21.7 & 21.6 & $-0.18$ & 19.6 & 19.6 & $+0.00$ & 19.7 & 19.6 & $-0.01$ \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \cellcolor{gray!20}58.3 & 57.8 & -- & \cellcolor{gray!20}\textbf{62.1} & 61.1 & $-0.21$ & \cellcolor{gray!20}59.3 & 58.5 & $-0.05$ & 58.0 & 57.5 & $+0.02$ & \cellcolor{gray!20}59.8 & 59.1 & $-0.08$ \\*
+ & $ag\fsub{berries}$ & \cellcolor{gray!20}51.7 & 51.6 & -- & 43.9 & 44.9 & $+0.29$ & 41.8 & 42.9 & $+0.37$ & \cellcolor{gray!20}51.7 & 51.4 & $+0.00$ & \cellcolor{gray!20}\textbf{53.1} & 53.0 & $-0.05$ \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 0.336 &  & -- & 0.183 &  & $+0.90$ & 0.143 &  & $+1.13$ & 0.339 &  & $-0.02$ & \cellcolor{gray!20}\textbf{0.459} &  & $-0.72$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{small}
+\setlength{\LTcapwidth}{\linewidth}
+\begin{longtable}{llrrrr}
+\caption{Per-step metrics (step\_metric\_mean): significance of the differences between PriENE and each individual principle. Holm-corrected $p$-values. Each training run's per-step values are first averaged over the 200 steps, giving one run mean per training run (5 per society). Each test compares two societies' run means with a $t$-test whose error term comes from all eight societies and the five training seeds as blocks ($\mathit{df}=28$); the Holm correction is over the 16 comparisons of each of the four aggregation mechanisms with each of the four principles, in each scenario and for each metric and variable, of which the four of the selected aggregation mechanism are shown. \textbf{Bold}: $p < 0.05$. Which society is higher is given by the means in Tables~\ref{tab:step_priene_vs_principles_no_seasons} and~\ref{tab:step_priene_vs_principles_seasons}. Self-int.: self-interested.}\label{tab:step_priene_vs_principles_significance}\\
+\toprule
+Metric & Variable & \shortstack{PriENE\\vs self-int.} & \shortstack{PriENE\\vs util.} & \shortstack{PriENE\\vs egal.} & \shortstack{PriENE\\vs maximin} \\
+\midrule
+\endfirsthead
+\multicolumn{6}{l}{\emph{Table \ref{tab:step_priene_vs_principles_significance}, continued}}\\
+\toprule
+Metric & Variable & \shortstack{PriENE\\vs self-int.} & \shortstack{PriENE\\vs util.} & \shortstack{PriENE\\vs egal.} & \shortstack{PriENE\\vs maximin} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{6}{l}{\textbf{Allotment, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & \textbf{$<$0.001} & \textbf{0.048} \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & 1.000 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & 1.000 & 1.000 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.054 & \textbf{0.020} \\*
+ & $ag\fsub{berries}$ & 0.086 & \textbf{0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \textbf{0.014} & \textbf{$<$0.001} & 1.000 & 0.103 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Allotment, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.072 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & 1.000 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & 1.000 & 1.000 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.070 & \textbf{0.037} \\*
+ & $ag\fsub{berries}$ & 0.182 & \textbf{0.006} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 0.072 & \textbf{0.002} & 1.000 & 0.237 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Capabilities, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.938 & 0.598 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.566 & \textbf{0.017} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 0.574 & \textbf{0.044} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & 0.574 & \textbf{0.044} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.130 & 0.065 \\*
+ & $ag\fsub{berries}$ & \textbf{0.020} & \textbf{0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 0.196 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Capabilities, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.889 & 0.718 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.794 & \textbf{0.036} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & 0.075 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.075 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.456 & 0.092 \\*
+ & $ag\fsub{berries}$ & \textbf{0.020} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 0.173 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Colours, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.758 & 0.233 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.919 & 0.050 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{0.020} & 1.000 & 0.903 \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{0.020} & 1.000 & 0.903 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.938 & 1.000 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{0.019} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \textbf{0.028} & \textbf{0.003} & 1.000 & \textbf{0.017} \\
+\midrule
+\multicolumn{6}{l}{\textbf{Colours, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 0.691 & 0.230 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 0.054 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 0.138 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 0.138 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.102 & 1.000 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & \textbf{$<$0.001} & \textbf{$<$0.001} & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & \textbf{0.006} & \textbf{$<$0.001} & 1.000 & \textbf{0.027} \\
+\end{longtable}
+\end{small}

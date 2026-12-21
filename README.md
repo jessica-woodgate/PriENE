@@ -37,14 +37,14 @@ To run on Isambard 3, follow `docs/isambard3.md` step by step.
 ## Usage
 
 ```bash
-python run.py {train,test,graphs,experiments,sweep} [options]
+python run.py {train,test,experiments,sweep,calibrate} [options]
 ```
 
 - `train`: train the norm-learning agents.
 - `test`: evaluate trained agents, without learning or exploring.
-- `graphs`: plots and per-run statistics of your latest direct test runs, one run per agent type.
 - `experiments`: run every run of an experiment file (see [Experiments and analysis](#experiments-and-analysis)).
 - `sweep`: run a learning-parameter sweep (see [Learning-parameter sweeps](#learning-parameter-sweeps)).
+- `calibrate`: run the sanction calibration (`docs/sanction_calibration.md`).
 
 `python run.py --help` lists every option.
 
@@ -283,26 +283,24 @@ The paper's final experiment (`configs/experiments/harvest_final.yaml`) is froze
 - 8 societies, each trained in basic with seeds 1–5;
 - tested in basic, colours, capabilities and allotment, with seasons off and on, at test seed 4000.
 
-The analysis writes into the experiment's `analysis/` folder, once per way of computing the metrics (`docs/data_analysis.md`, *Other
-ways of computing the metrics*): `analysis_shared/` holds the metrics every way shares, `analysis_<calculation>/` each way's own
-(`analysis_agent_totals/` is the original), and `analysis_legacy/` the earlier paper's procedure
-(`python -m src.data_analysis.legacy_analysis <experiment file>`). It covers:
-- per-seed and across-seed summaries;
-- mixed models;
-- paired tests;
-- consistency across seeds;
-- norms;
-- learning curves;
-- plots and the paper's tables;
-- with `--aggregations`, PriENE chosen in each way of computing the metrics, and how the verdicts change (`analysis/summary.md`).
+The analysis (`docs/data_analysis.md`) writes into the experiment's `analysis/analysis_2/`, whose `README.md` explains every file:
+- which aggregation is PriENE in each condition: a Borda count over M1–M4 of the agents' well-being and of their berries, and the share of episodes
+  in which every agent survives;
+- tests between the societies, on the training runs' means, and tables of the aggregations and of PriENE against the principles;
+- each test episode's metrics as box plots, and what happens at every step as line graphs.
 
-`harvest_final` has two analyses: the one above is in `analysis/analysis_1/` (the scripts use that folder where it exists), and a second,
-mostly descriptive one is in `analysis/analysis_2/`: the metrics at every step, and box plots and comparison tables of the episode
-metrics with health added (`docs/data_analysis.md`, *The second analysis*):
+It needs an environment with main metrics, which only Harvest has so far, at least two aggregation societies to choose PriENE from, and
+individual-principle societies to compare it with. The other analyses are commands of their own:
 
-```bash
-python -m src.data_analysis.descriptive_analysis configs/experiments/harvest_final.yaml
-```
+| Command (`python -m src.data_analysis.<name> <experiment>`) | What it makes |
+|---|---|
+| `paper_outputs` | the paper's LaTeX tables and figures, from the analysis's results (harvest_final) |
+| `norm_analysis` | the emerged norms, described (any environment; `docs/norms_analysis.md`), in `analysis/analysis_norms/` |
+| `norm_sensitivity`, `norms_reproduction` | the norm experiments' sensitivity and reproduction checks |
+| `aggregation_voting` | a check on PriENE's choice by other voting methods |
+| `analysis_null_simulation` (no experiment) | how often each kind of test finds a difference that isn't there |
+
+What they share is in `src/data_analysis/shared/`, and what is specific to an environment in `src/data_analysis/environments/`.
 
 ## Testing
 

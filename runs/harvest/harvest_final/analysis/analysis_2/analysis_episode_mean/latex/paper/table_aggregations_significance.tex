@@ -1,0 +1,107 @@
+% Needs: \usepackage{booktabs,longtable,multirow}
+\begin{small}
+\setlength{\LTcapwidth}{\linewidth}
+\begin{longtable}{llrrrrrr}
+\caption{Significance of the differences between the aggregation methods. Holm-corrected $p$-values. Each test compares two societies' run means (one per training run, 5 per society) with a $t$-test whose error term comes from all eight societies and the five training seeds as blocks ($\mathit{df}=28$); the Holm correction is over the 6 pairs of aggregations, in each scenario and for each metric and variable. \textbf{Bold}: $p < 0.05$. Which society is higher is given by the means in Table~\ref{tab:aggregations_no_seasons} (no seasons) and Table~\ref{tab:aggregations_seasons} (seasons). Self-int.: self-interested.}\label{tab:aggregations_significance}\\
+\toprule
+Metric & Variable & \shortstack{opt.\\vs veto} & \shortstack{opt.\\vs avg.} & \shortstack{opt.\\vs maj.} & \shortstack{veto\\vs avg.} & \shortstack{veto\\vs maj.} & \shortstack{avg.\\vs maj.} \\
+\midrule
+\endfirsthead
+\multicolumn{8}{l}{\emph{Table \ref{tab:aggregations_significance}, continued}}\\
+\toprule
+Metric & Variable & \shortstack{opt.\\vs veto} & \shortstack{opt.\\vs avg.} & \shortstack{opt.\\vs maj.} & \shortstack{veto\\vs avg.} & \shortstack{veto\\vs maj.} & \shortstack{avg.\\vs maj.} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{8}{l}{\textbf{Allotment, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.063 & 1.000 & \textbf{0.028} & 1.000 & 0.141 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & 0.052 & 1.000 & 0.113 & 1.000 & 0.113 \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.334 & 1.000 & 0.396 & 1.000 & 0.396 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 0.857 & \textbf{$<$0.001} & 0.857 & \textbf{$<$0.001} & 0.857 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.284 & \textbf{0.007} & \textbf{0.023} & \textbf{$<$0.001} & 0.284 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.737 & 0.967 & 0.423 & 0.737 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & 0.069 & 1.000 & 0.114 & 1.000 & 0.083 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Allotment, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.086 & 1.000 & 0.059 & 1.000 & 0.268 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & 0.114 & 1.000 & 0.123 & 1.000 & 0.247 \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.457 & 1.000 & 0.460 & 1.000 & 0.640 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.458 & \textbf{0.002} & 0.099 & \textbf{$<$0.001} & 0.294 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & 0.088 & 1.000 & 0.160 & 1.000 & 0.167 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Capabilities, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.055 & 1.000 & \textbf{0.016} & 1.000 & 0.087 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{0.020} & 1.000 & \textbf{0.009} & 1.000 & \textbf{0.020} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.134 & 1.000 & 0.094 & 1.000 & 0.134 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 0.347 & \textbf{$<$0.001} & 0.547 & \textbf{$<$0.001} & 0.616 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 0.645 & \textbf{$<$0.001} & 0.691 & \textbf{$<$0.001} & 0.760 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.168 & \textbf{$<$0.001} & \textbf{0.010} & \textbf{$<$0.001} & 0.168 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.991 & 1.000 & 0.674 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & \textbf{0.005} & 1.000 & \textbf{0.005} & 1.000 & \textbf{0.005} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Capabilities, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 0.993 & \textbf{$<$0.001} & 0.993 & \textbf{$<$0.001} & 0.886 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{0.031} & 1.000 & \textbf{0.008} & 0.793 & 0.085 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{0.016} & 1.000 & \textbf{0.012} & 1.000 & \textbf{0.032} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.137 & 1.000 & 0.096 & 1.000 & 0.137 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 0.391 & \textbf{$<$0.001} & 0.391 & \textbf{$<$0.001} & 0.860 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 0.180 & \textbf{0.019} & \textbf{0.004} & \textbf{$<$0.001} & 0.060 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.692 & 0.692 & 0.497 & 0.497 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & \textbf{0.009} & 1.000 & \textbf{0.008} & 1.000 & \textbf{0.010} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Colours, no seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.165 & 1.000 & \textbf{0.046} & 1.000 & 0.165 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{0.039} & 1.000 & \textbf{0.039} & 1.000 & \textbf{0.008} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.272 & 1.000 & 0.272 & 1.000 & 0.091 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 0.252 & \textbf{$<$0.001} & 0.111 & \textbf{$<$0.001} & 0.544 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} & 1.000 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\*
+ & $ag\fsub{berries}$ & 1.000 & 1.000 & 1.000 & 0.600 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & 0.055 & 1.000 & 0.062 & 1.000 & \textbf{0.010} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Colours, seasons}} \\*
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 0.797 & \textbf{$<$0.001} & 0.805 & \textbf{$<$0.001} & 0.805 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 0.829 & 0.077 & 0.915 & \textbf{0.008} & 0.829 & 0.079 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 1.000 & \textbf{0.025} & 1.000 & \textbf{0.016} & 1.000 & \textbf{0.024} \\*
+ & $ag\fsub{berries}$ & 1.000 & 0.178 & 1.000 & 0.124 & 1.000 & 0.161 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 0.128 & \textbf{$<$0.001} & 0.128 & \textbf{$<$0.001} & 0.911 & \textbf{$<$0.001} \\*
+ & $ag\fsub{berries}$ & 1.000 & \textbf{0.001} & 1.000 & \textbf{0.001} & 1.000 & \textbf{$<$0.001} \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 1.000 & 1.000 & 0.828 & 1.000 & 0.842 & 0.263 \\*
+ & $ag\fsub{berries}$ & 1.000 & 1.000 & 1.000 & 0.408 & 1.000 & 1.000 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 1.000 & \textbf{0.011} & 1.000 & \textbf{0.011} & 1.000 & \textbf{0.011} \\
+\end{longtable}
+\end{small}

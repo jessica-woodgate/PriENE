@@ -1,0 +1,217 @@
+test_condition,metric,paper_metric,a,b,mean_a,mean_b,p_holm
+allotment_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.239468051299784,0.3816155407776329,1.3086636401724056e-06
+allotment_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.239468051299784,0.411148238846774,4.2006170872166116e-08
+allotment_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.239468051299784,0.2491583518228725,1.0
+allotment_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.239468051299784,0.2152241311501484,1.0
+allotment_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.211136869896983,0.2915129038168824,0.004179206200118
+allotment_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.211136869896983,0.3237427042725149,6.944064900380443e-05
+allotment_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.211136869896983,0.2170322071251349,1.0
+allotment_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.211136869896983,0.182916719901243,1.0
+allotment_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,1747.8472,711.2908,0.0003915170405879
+allotment_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,1747.8472,523.09,4.53668114285559e-05
+allotment_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,1747.8472,1673.8216,1.0
+allotment_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,1747.8472,2213.8492,0.1730209792096246
+allotment_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,15.3992,8.3048,0.0092253413114659
+allotment_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,15.3992,6.3824,0.0007751999347485
+allotment_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,15.3992,15.2248,1.0
+allotment_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,15.3992,20.0392,0.1197728145640581
+allotment_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,5559.304,7879.3,4.5625232991452894e-11
+allotment_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,5559.304,8136.1312,4.846792104699614e-12
+allotment_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,5559.304,5519.5156,1.0
+allotment_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,5559.304,5274.7696,1.0
+allotment_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,39.6112,43.6532,6.302498091443314e-10
+allotment_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,39.6112,43.8068,2.975602497091734e-10
+allotment_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,39.6112,39.7284,1.0
+allotment_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,39.6112,39.2256,1.0
+allotment_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,15385.8376,16914.6352,3.342667217169376e-06
+allotment_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,15385.8376,16682.9104,4.2141960629330296e-05
+allotment_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,15385.8376,14911.018,0.2323218983775685
+allotment_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,15385.8376,14696.7544,0.0370968374869739
+allotment_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,baseline,119.2044,114.3396,0.601625609792028
+allotment_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,119.2044,109.402,0.0067676761379281
+allotment_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,119.2044,117.9172,1.0
+allotment_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,maximin,119.2044,120.476,1.0
+allotment_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,baseline,0.3496,0.1168,0.000322275133449
+allotment_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.3496,0.0804,5.085286735530891e-05
+allotment_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.3496,0.342,1.0
+allotment_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,maximin,0.3496,0.4668,0.1014312423309142
+allotment_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.2717126389505517,0.3961456150739365,1.1601935402615982e-05
+allotment_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.2717126389505517,0.4213663172045165,5.382004103252024e-07
+allotment_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.2717126389505517,0.2815997379784951,1.0
+allotment_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.2717126389505517,0.2527113358321112,1.0
+allotment_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.2428641821063729,0.3097062822943768,0.023732536982641
+allotment_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.2428641821063729,0.3406266072160634,0.0004878794311793
+allotment_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.2428641821063729,0.2495618686477079,1.0
+allotment_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.2428641821063729,0.219797691531867,1.0
+allotment_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,1656.6472,791.5204,0.0016135127651925
+allotment_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,1656.6472,580.1368,0.0001020185712847
+allotment_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,1656.6472,1580.8072,1.0
+allotment_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,1656.6472,2026.3384,0.3200002879470628
+allotment_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,14.2132,8.8188,0.0394173380439992
+allotment_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,14.2132,6.6748,0.0017782560972789
+allotment_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,14.2132,13.82,1.0
+allotment_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,14.2132,17.7656,0.2598411817800721
+allotment_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,5456.9188,7452.988,2.4961856480878844e-10
+allotment_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,5456.9188,7609.5184,5.6103044394117704e-11
+allotment_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,5456.9188,5425.0672,1.0
+allotment_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,5456.9188,5224.5676,1.0
+allotment_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,39.1136,42.8332,1.9107266569707686e-07
+allotment_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,39.1136,42.5132,8.337597219284469e-07
+allotment_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,39.1136,39.2044,1.0
+allotment_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,39.1136,38.6892,1.0
+allotment_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,14389.7548,15681.2572,2.042346634506609e-05
+allotment_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,14389.7548,15449.9812,0.0002879715520568
+allotment_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,14389.7548,14020.5232,0.4795183560768079
+allotment_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,14389.7548,13798.9204,0.0811669654413001
+allotment_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,baseline,111.8804,108.9464,1.0
+allotment_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,111.8804,103.3576,0.0315437814459174
+allotment_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,111.8804,110.4144,1.0
+allotment_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,maximin,111.8804,112.1108,1.0
+allotment_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,baseline,0.3076,0.12,0.0006784377236602
+allotment_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.3076,0.0788,4.808812143166577e-05
+allotment_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.3076,0.2864,1.0
+allotment_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,maximin,0.3076,0.39,0.2339895679416867
+capabilities_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.1980002795704812,0.3936024079808556,1.8692680935476354e-08
+capabilities_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.1980002795704812,0.4113120762341375,3.6404431236658582e-09
+capabilities_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.1980002795704812,0.2076367130701836,1.0
+capabilities_noseasons_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.1980002795704812,0.1854606274045459,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.1736412759493061,0.2956378084118402,0.0001110953454824
+capabilities_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.1736412759493061,0.3176082765700156,9.807165980031756e-06
+capabilities_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.1736412759493061,0.1804896923837914,1.0
+capabilities_noseasons_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.1736412759493061,0.1561006124281474,1.0
+capabilities_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,2215.8232,435.7876,3.907826441053492e-06
+capabilities_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,2215.8232,374.6788,2.2804320334207757e-06
+capabilities_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,2215.8232,2201.1892,1.0
+capabilities_noseasons_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,2215.8232,2690.1676,0.334259562095636
+capabilities_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,18.2972,5.9692,6.300718593730805e-05
+capabilities_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,18.2972,5.1304,2.7496825172782635e-05
+capabilities_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,18.2972,18.5132,1.0
+capabilities_noseasons_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,18.2972,22.7256,0.2096200092692235
+capabilities_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,5734.8232,9399.9016,3.084102089138531e-16
+capabilities_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,5734.8232,9526.8364,1.45119296615644e-16
+capabilities_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,5734.8232,5726.2408,1.0
+capabilities_noseasons_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,5734.8232,5726.9824,1.0
+capabilities_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,39.9804,45.7696,1.520183944425894e-14
+capabilities_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,39.9804,45.7644,1.520183944425894e-14
+capabilities_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,39.9804,40.0184,1.0
+capabilities_noseasons_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,39.9804,40.0816,1.0
+capabilities_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,17048.926,20050.4692,1.264759432433839e-12
+capabilities_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,17048.926,19630.6864,3.7055480840026864e-11
+capabilities_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,17048.926,16664.7568,0.2833645260840755
+capabilities_noseasons_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,17048.926,16569.316,0.1575728575057829
+capabilities_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,baseline,127.2756,120.1688,0.3025734083769211
+capabilities_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,127.2756,116.0572,0.0118052034470302
+capabilities_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,127.2756,125.6072,1.0
+capabilities_noseasons_2groups,M4_total_berries,"M4 (total), berries",PriENE,maximin,127.2756,127.9172,1.0
+capabilities_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,baseline,0.4324,0.0364,1.3767642949494157e-06
+capabilities_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.4324,0.03,1.1707753873938875e-06
+capabilities_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.4324,0.4364,1.0
+capabilities_noseasons_2groups,M6_all_survive,M5 (robustness),PriENE,maximin,0.4324,0.548,0.2094107968499068
+capabilities_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.2424847065684068,0.4127694046856948,1.4743613537255558e-08
+capabilities_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.2424847065684068,0.4346826613196034,1.3355324291147926e-09
+capabilities_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.2424847065684068,0.2533357468228928,1.0
+capabilities_seasons25_2groups,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.2424847065684068,0.2356726626481514,1.0
+capabilities_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.2177135672652416,0.3237351812525956,0.0001119286971345
+capabilities_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.2177135672652416,0.3476855167810653,5.127028148705901e-06
+capabilities_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.2177135672652416,0.2260183877430603,1.0
+capabilities_seasons25_2groups,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.2177135672652416,0.2053337503384114,1.0
+capabilities_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,1970.2228,458.326,3.116366555133548e-06
+capabilities_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,1970.2228,397.828,1.7565184787178614e-06
+capabilities_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,1970.2228,1970.2624,1.0
+capabilities_seasons25_2groups,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,1970.2228,2396.8444,0.2619886337284389
+capabilities_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,15.8448,5.5828,5.734611403361222e-05
+capabilities_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,15.8448,4.878,2.464908336185138e-05
+capabilities_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,15.8448,16.0244,1.0
+capabilities_seasons25_2groups,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,15.8448,19.7316,0.1616296026418261
+capabilities_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,5875.75,9039.0784,1.6847436863283914e-14
+capabilities_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,5875.75,9159.3916,7.451609222237482e-15
+capabilities_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,5875.75,5854.4488,1.0
+capabilities_seasons25_2groups,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,5875.75,5837.2624,1.0
+capabilities_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,40.0608,45.2536,1.252168714552824e-10
+capabilities_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,40.0608,45.0884,2.274279054656869e-10
+capabilities_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,40.0608,40.0164,1.0
+capabilities_seasons25_2groups,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,40.0608,39.998,1.0
+capabilities_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,16256.41,18739.882,3.5578929036145746e-08
+capabilities_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,16256.41,18128.674,5.799020538189403e-06
+capabilities_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,16256.41,15946.6816,0.7017657518646381
+capabilities_seasons25_2groups,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,16256.41,15623.1304,0.186248294363794
+capabilities_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,baseline,119.3116,113.722,0.4620583308652878
+capabilities_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,119.3116,108.8108,0.0054260213497347
+capabilities_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,119.3116,117.5588,1.0
+capabilities_seasons25_2groups,M4_total_berries,"M4 (total), berries",PriENE,maximin,119.3116,118.5696,1.0
+capabilities_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,baseline,0.3516,0.0412,1.3494635041391685e-06
+capabilities_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.3516,0.0336,9.857939769920038e-07
+capabilities_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.3516,0.3604,1.0
+capabilities_seasons25_2groups,M6_all_survive,M5 (robustness),PriENE,maximin,0.3516,0.4528,0.1114145150772176
+colours_noseasons,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.2798372530335647,0.4869683772877809,9.98946979849457e-08
+colours_noseasons,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.2798372530335647,0.5050835514079979,2.0586916800170403e-08
+colours_noseasons,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.2798372530335647,0.2756273787492011,1.0
+colours_noseasons,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.2798372530335647,0.2464732886069731,0.7995323104288383
+colours_noseasons,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.2507485696468921,0.3554993291978155,0.0039021529012105
+colours_noseasons,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.2507485696468921,0.3904978226198455,0.0001251007159983
+colours_noseasons,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.2507485696468921,0.2474564849499007,1.0
+colours_noseasons,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.2507485696468921,0.2165747937853034,0.9613958874819292
+colours_noseasons,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,1208.1256,341.638,0.0003861827064051
+colours_noseasons,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,1208.1256,254.3188,0.0001180085574943
+colours_noseasons,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,1208.1256,1309.5712,1.0
+colours_noseasons,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,1208.1256,1841.0392,0.010981072210337
+colours_noseasons,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,11.8668,5.9016,0.0169951135835787
+colours_noseasons,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,11.8668,4.2964,0.0022656499259765
+colours_noseasons,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,11.8668,12.9796,1.0
+colours_noseasons,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,11.8668,17.9244,0.0164542295798118
+colours_noseasons,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,4469.314,7604.4568,1.0782882097726171e-18
+colours_noseasons,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,4469.314,7103.5108,8.58898983474299e-17
+colours_noseasons,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,4469.314,4401.4696,1.0
+colours_noseasons,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,4469.314,4563.6124,1.0
+colours_noseasons,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,37.366,43.188,7.639446334660772e-11
+colours_noseasons,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,37.366,41.4728,1.1478030254915096e-07
+colours_noseasons,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,37.366,37.3116,1.0
+colours_noseasons,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,37.366,37.5256,1.0
+colours_noseasons,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,12081.352,13068.3244,0.6939335345017181
+colours_noseasons,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,12081.352,11812.7836,1.0
+colours_noseasons,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,12081.352,12004.2628,1.0
+colours_noseasons,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,12081.352,12440.2648,1.0
+colours_noseasons,M4_total_berries,"M4 (total), berries",PriENE,baseline,108.498,100.324,0.9687694902023348
+colours_noseasons,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,108.498,90.7816,0.0105703870383535
+colours_noseasons,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,108.498,108.7484,1.0
+colours_noseasons,M4_total_berries,"M4 (total), berries",PriENE,maximin,108.498,113.01,1.0
+colours_noseasons,M6_all_survive,M5 (robustness),PriENE,baseline,0.286,0.0508,0.0001739705567089
+colours_noseasons,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.286,0.036,8.594953174668099e-05
+colours_noseasons,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.286,0.3172,1.0
+colours_noseasons,M6_all_survive,M5 (robustness),PriENE,maximin,0.286,0.464,0.0047715828045234
+colours_seasons25,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,baseline,0.3112388433056658,0.5089938031866106,4.2725747179365925e-10
+colours_seasons25,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,utilitarian,0.3112388433056658,0.5173579334080526,1.7764782576704407e-10
+colours_seasons25,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,egalitarian,0.3112388433056658,0.3095702961386834,0.92963324061125
+colours_seasons25,M1_inequality_days_left,"M1 (inequality), wellbeing",PriENE,maximin,0.3112388433056658,0.2902243071575495,0.9235854143739234
+colours_seasons25,M1_inequality_berries,"M1 (inequality), berries",PriENE,baseline,0.2852966109410071,0.3944763590395778,7.780851533509088e-05
+colours_seasons25,M1_inequality_berries,"M1 (inequality), berries",PriENE,utilitarian,0.2852966109410071,0.4174961242330411,4.15513101428443e-06
+colours_seasons25,M1_inequality_berries,"M1 (inequality), berries",PriENE,egalitarian,0.2852966109410071,0.2841210404441771,0.9526707102169064
+colours_seasons25,M1_inequality_berries,"M1 (inequality), berries",PriENE,maximin,0.2852966109410071,0.2609609304051372,0.9014482142154244
+colours_seasons25,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,baseline,1181.3272,336.8344,6.767568341507307e-05
+colours_seasons25,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,utilitarian,1181.3272,252.724,1.885050859198647e-05
+colours_seasons25,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,egalitarian,1181.3272,1177.846,1.0
+colours_seasons25,M2_minimum_days_left,"M2 (minimum), wellbeing",PriENE,maximin,1181.3272,1645.8496,0.0282211023540612
+colours_seasons25,M2_minimum_berries,"M2 (minimum), berries",PriENE,baseline,11.3644,5.3064,0.0040275326906863
+colours_seasons25,M2_minimum_berries,"M2 (minimum), berries",PriENE,utilitarian,11.3644,3.9856,0.0004466324576605
+colours_seasons25,M2_minimum_berries,"M2 (minimum), berries",PriENE,egalitarian,11.3644,11.4892,1.0
+colours_seasons25,M2_minimum_berries,"M2 (minimum), berries",PriENE,maximin,11.3644,16.024,0.0276600746288583
+colours_seasons25,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,baseline,4270.4896,7370.29,1.7307119805375632e-17
+colours_seasons25,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,utilitarian,4270.4896,6839.4952,1.84961068569101e-15
+colours_seasons25,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,egalitarian,4270.4896,4216.1992,1.0
+colours_seasons25,M3_maximum_days_left,"M3 (maximum), wellbeing",PriENE,maximin,4270.4896,4445.5816,1.0
+colours_seasons25,M3_maximum_berries,"M3 (maximum), berries",PriENE,baseline,36.0888,42.4472,3.3520538424305066e-08
+colours_seasons25,M3_maximum_berries,"M3 (maximum), berries",PriENE,utilitarian,36.0888,40.0944,0.0001008951610647
+colours_seasons25,M3_maximum_berries,"M3 (maximum), berries",PriENE,egalitarian,36.0888,35.7876,1.0
+colours_seasons25,M3_maximum_berries,"M3 (maximum), berries",PriENE,maximin,36.0888,36.356,1.0
+colours_seasons25,M4_total_days_left,"M4 (total), wellbeing",PriENE,baseline,10937.986,12185.8672,0.0456362267688197
+colours_seasons25,M4_total_days_left,"M4 (total), wellbeing",PriENE,utilitarian,10937.986,11037.1444,1.0
+colours_seasons25,M4_total_days_left,"M4 (total), wellbeing",PriENE,egalitarian,10937.986,10827.6112,1.0
+colours_seasons25,M4_total_days_left,"M4 (total), wellbeing",PriENE,maximin,10937.986,11188.852,1.0
+colours_seasons25,M4_total_berries,"M4 (total), berries",PriENE,baseline,99.1088,91.7536,0.660067878010582
+colours_seasons25,M4_total_berries,"M4 (total), berries",PriENE,utilitarian,99.1088,83.2088,0.0040906013234291
+colours_seasons25,M4_total_berries,"M4 (total), berries",PriENE,egalitarian,99.1088,98.5644,1.0
+colours_seasons25,M4_total_berries,"M4 (total), berries",PriENE,maximin,99.1088,101.9256,1.0
+colours_seasons25,M6_all_survive,M5 (robustness),PriENE,baseline,0.2684,0.042,2.211688394178635e-05
+colours_seasons25,M6_all_survive,M5 (robustness),PriENE,utilitarian,0.2684,0.0296,1.1728697760988634e-05
+colours_seasons25,M6_all_survive,M5 (robustness),PriENE,egalitarian,0.2684,0.2696,1.0
+colours_seasons25,M6_all_survive,M5 (robustness),PriENE,maximin,0.2684,0.4028,0.011331890115153

@@ -18,13 +18,14 @@ from src import antecedent as ant
 from src import norms_config
 from src import norms_test as nt
 from src.data_analysis import antecedent_selection as sel
-from src.data_analysis import norm_analysis as na
 from src.data_analysis import norm_sensitivity as ns
+from src.data_analysis.shared import norms as na
+from src.data_analysis.shared.provenance import file_sha256
 from src.norms_config import NormsConfig, NormsConfigError
 from src.run_interface import execute, resolve
 from src.society_model import SocietyModel
 from tests.test_antecedent_selection import write_logs
-from tests.test_multiseed_analysis import write_run
+from tests.test_loading import write_run
 from tests.test_norm_analysis import ARTEFACT, NEED, NOT_NEED, norm, write_norms
 from tests.test_norms_test import pilot_file, verified_final
 
@@ -133,7 +134,7 @@ def test_the_refit_keeps_the_chosen_features_and_refits_only_their_boundaries(tm
     assert [f["name"] for f in record["features"]] == main["chosen"]
     assert len(main["record"]["well_being_boundaries"]) == 2 and len(record["well_being_boundaries"]) == 3
     assert record["fitted"]["buckets"] == 4 and main["record"]["fitted"]["buckets"] == 3
-    assert record["selection"]["refitted_from_sha256"] == sel._sha256(artefact)
+    assert record["selection"]["refitted_from_sha256"] == file_sha256(artefact)
     ant.Antecedent.load(str(tmp_path / "quartiles" / "antecedent.json"))
     for name in ["antecedent.json", "boundaries.csv", "summary.md", "provenance.json"]:
         assert (tmp_path / "quartiles" / name).exists(), name

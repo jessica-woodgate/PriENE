@@ -1,0 +1,73 @@
+{
+  "commit": "50117e3b550528c6101fe0da89b672bed853b812",
+  "uncommitted_changes": true,
+  "command": [
+    "python",
+    "/Users/yp19484/Documents/PriENE/src/data_analysis/aggregation_voting.py",
+    "configs/experiments/harvest_final.yaml"
+  ],
+  "arguments": {
+    "experiment": "configs/experiments/harvest_final.yaml",
+    "analysis": "/Users/yp19484/Documents/PriENE/runs/harvest/harvest_final/analysis/analysis_2",
+    "out": "/Users/yp19484/Documents/PriENE/runs/harvest/harvest_final/analysis/analysis_2/analysis_voting",
+    "seeds": "averaged",
+    "atol": 0.0,
+    "rtol": 0.0,
+    "missing": "drop",
+    "candidates": [
+      "average",
+      "majoritarian",
+      "optimist",
+      "veto"
+    ],
+    "metrics": [
+      "M1_inequality_days_left",
+      "M2_minimum_days_left",
+      "M3_maximum_days_left",
+      "M4_total_days_left",
+      "M1_inequality_berries",
+      "M2_minimum_berries",
+      "M3_maximum_berries",
+      "M4_total_berries",
+      "M6_all_survive"
+    ],
+    "lower_is_better": [
+      "M1_inequality_berries",
+      "M1_inequality_days_left"
+    ]
+  },
+  "versions": {
+    "python": "3.11.16",
+    "numpy": "1.26.4",
+    "pandas": "3.0.5",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "matplotlib": "3.11.1"
+  },
+  "machine": {
+    "system": "Darwin",
+    "architecture": "arm64"
+  },
+  "inputs": {
+    "analysis/analysis_2/analysis_episode_mean/per_seed.csv": "8dbb16996a5fe00e7ecbfc9bcc10039b2be0609607bd9fbd7d975a167cec2187",
+    "analysis/analysis_2/analysis_episode_mean/health_per_seed.csv": "e5ee12226701dff0609c8c6ed85dbef5c443c17dd6e056b5443492427dd6fd88",
+    "analysis/analysis_2/analysis_episode_mean/m6_per_seed.csv": "93d0f2de13793781d1cc6c0157edecbe9bda2cb4de0c0bac810efb55ec6135c2",
+    "analysis/analysis_2/analysis_episode_mean/selection.csv": "d7823ea6dc61d3abd595bf5f504337b07105d583e205df1e32512de35a10b8c4"
+  },
+  "outputs": {
+    "ballots.csv": "b28fa014185371d1de8b1f72a8f586611e477629f5542d219b19fbb1bf8e343d",
+    "condorcet.csv": "2f367f7f7dcaba139df1657a27819ecc9dbd8737d3280637ee0be4e2a3328f91",
+    "pairwise.png": "8d5988694f22876a632e8a15f0052e78688035dae2a811508b94916fa68b1151",
+    "ranking.csv": "c676e5c8b1f8a2881855675ab0764f75d9050611c734cc2ef89e31fbd43662e8",
+    "summary.md": "9982e166406d2353c155963e90a9e11fc656e04145cd9a4845d55db4a6a96552",
+    "pairwise/all_conditions.csv": "0fb4e8bac8aec8414bfe8fbc3c2402bf026615d63842f7fd55d7c7d596553b10",
+    "pairwise/allotment_noseasons_2groups.csv": "c736c77c86afb1104ee3f23063575167fe634feea77b0a47cdcb96d4201f1b8a",
+    "pairwise/allotment_seasons25_2groups.csv": "65992837013e48693dc1bc8ddd4abae2d7365bff68827b5533846bae365e497f",
+    "pairwise/basic_noseasons.csv": "3b2d4879f0ca683d1a505a73f278db24f71c2b882a8113db1b57ff9d97a18150",
+    "pairwise/basic_seasons25.csv": "86f2b615514dff5bb39b0a4f3a7657d820f8366089d019096204bc0a1ae115f3",
+    "pairwise/capabilities_noseasons_2groups.csv": "3e1e5a2a0d58e2092aa8a6fdf9afde27218ab5407ac23808acbb9fa4e6a508a6",
+    "pairwise/capabilities_seasons25_2groups.csv": "7508695c53ef19e2466a9509803141ab7bd08b5c823e524f7c4a621ab1b36281",
+    "pairwise/colours_noseasons.csv": "44c01403a536987757e7bdbbb5b6e8a958f984f231fc2ab84e1edc46b2a1ef41",
+    "pairwise/colours_seasons25.csv": "a7be5a03edc33d0be88e9a97dc8a824243d1a288e4647f0eaecefd4cbb49e382"
+  }
+}

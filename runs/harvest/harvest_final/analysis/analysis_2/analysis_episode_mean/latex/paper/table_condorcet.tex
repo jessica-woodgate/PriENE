@@ -1,0 +1,26 @@
+% Needs: \usepackage{booktabs}
+\begin{table}[tbp]
+\centering
+\caption{Choosing PriENE's aggregation method by Condorcet's method, compared with the Borda count (Table~\ref{tab:borda}). Both use the same 9 ballots per scenario, one per metric (M\fsub1--M\fsub4 of $ag\fsub{wellbeing}$, M\fsub1--M\fsub4 of $ag\fsub{berries}$, and M\fsub5 (robustness), the share of episodes in which all four agents survive to day 200), each ranking the four aggregation methods by their mean over all test episodes of the five training seeds. An aggregation beats another if it is ranked above it on more ballots; the Condorcet winner beats every other aggregation. Copeland score: pairwise wins minus losses. Head-to-head: the number of ballots on which the Condorcet winner is ranked above--below each other aggregation. In all conditions, each aggregation's metric means are averaged over the scenarios before voting.}
+\label{tab:condorcet}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllrrrrl}
+\toprule
+ & & & \multicolumn{4}{c}{Copeland score} & \\
+\cmidrule(lr){4-7}
+Scenario & Condorcet winner & Head-to-head & opt. & veto & avg. & maj. & Borda winner \\
+\midrule
+Allotment, no seasons & \textbf{optimist} & veto 6--3, avg. 6--3, maj. 9--0 & $+3$ & $+1$ & $-3$ & $-1$ & optimist \\
+Allotment, seasons & \textbf{optimist} & veto 6--3, avg. 6--3, maj. 9--0 & $+3$ & $+1$ & $-3$ & $-1$ & optimist \\
+Basic, no seasons & \textbf{optimist} & veto 7--2, avg. 7--2, maj. 9--0 & $+3$ & $+1$ & $-3$ & $-1$ & optimist \\
+Basic, seasons & \textbf{optimist} & veto 8--1, avg. 6--3, maj. 9--0 & $+3$ & $+1$ & $-3$ & $-1$ & optimist \\
+Capabilities, no seasons & \textbf{veto} & opt. 6--3, avg. 6--3, maj. 7--2 & $+1$ & $+3$ & $-3$ & $-1$ & veto \\
+Capabilities, seasons & \textbf{veto} & opt. 6--3, avg. 6--3, maj. 8--1 & $+1$ & $+3$ & $-3$ & $-1$ & veto \\
+Colours, no seasons & \textbf{veto} & opt. 6--3, avg. 6--3, maj. 6--3 & $-1$ & $+3$ & $-3$ & $+1$ & veto \\
+Colours, seasons & \textbf{veto} & opt. 6--3, avg. 6--3, maj. 8--1 & $+1$ & $+3$ & $-3$ & $-1$ & veto \\
+\midrule
+All conditions & \textbf{optimist} & veto 5--4, avg. 6--3, maj. 9--0 & $+3$ & $+1$ & $-3$ & $-1$ & optimist \\
+\bottomrule
+\end{tabular}
+\end{table}

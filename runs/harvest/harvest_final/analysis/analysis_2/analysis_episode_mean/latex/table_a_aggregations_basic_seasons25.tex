@@ -1,0 +1,27 @@
+\begin{table}
+\caption{basic\_seasons25: The aggregations against each other. PriENE is optimist. * significantly different from PriENE; bold: the best mean. Means and medians are over episodes (all 5 training seeds' test episodes pooled). Effect sizes and significance are over run means (one per training run): the selected PriENE's minus the society's, divided by the within-run SD of an episode, so a positive effect means PriENE's value is higher (for M1, where lower is better, that is worse). Significant: Holm-corrected p < 0.05, over the 6 pairs of aggregations. The selected PriENE has no effect size against itself. M6's mean is a share of episodes, so it has no median.}
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{optimist} & \multicolumn{3}{c}{veto} & \multicolumn{3}{c}{average} & \multicolumn{3}{c}{majoritarian} \\
+ & mean & median & effect & mean & median & effect & mean & median & effect & mean & median & effect \\
+\midrule
+M1 inequality (Gini): days left & \textbf{0.107} & 0.009 &  & 0.107 & 0.010 & -0.00 & 0.196 & 0.112 & -0.50* & 0.125 & 0.008 & -0.11 \\
+M2 minimum: days left & \textbf{6,031} & 6,946 &  & 5,932 & 6,886 & +0.02 & 4,991 & 5,818 & +0.26 & 5,511 & 6,337 & +0.14 \\
+M3 maximum: days left & 8,595 & 8,653 &  & 8,494 & 8,476 & +0.04 & \textbf{10,811} & 10,744 & -0.80* & 8,328 & 8,338 & +0.10* \\
+M4 total: days left & 30,047 & 30,286 &  & 29,460 & 29,638 & +0.05 & \textbf{30,284} & 30,295 & -0.02 & 28,362 & 28,309 & +0.16 \\
+M1 inequality (Gini): berries & \textbf{0.096} & 0.006 &  & 0.096 & 0.009 & -0.00 & 0.136 & 0.033 & -0.24 & 0.114 & 0.007 & -0.11 \\
+M2 minimum: berries & \textbf{31.7} & 41.0 &  & 31.6 & 41.0 & +0.00 & 28.2 & 39.0 & +0.18 & 29.7 & 40.0 & +0.11 \\
+M3 maximum: berries & 44.3 & 45.0 &  & 44.5 & 44.0 & -0.04 & \textbf{47.4} & 48.0 & -0.61* & 44.1 & 44.0 & +0.03 \\
+M4 total: berries & \textbf{156.9} & 165.0 &  & 156.5 & 166.0 & +0.01 & 154.5 & 162.0 & +0.07 & 152.1 & 161.0 & +0.14 \\
+M1 inequality (Gini): days alive & 0.081 & 0.000 &  & \textbf{0.078} & 0.000 & +0.02 & 0.103 & 0.000 & -0.14 & 0.096 & 0.000 & -0.11 \\
+M2 minimum: days alive & 150.6 & 200.0 &  & \textbf{151.7} & 200.0 & -0.01 & 138.4 & 200.0 & +0.15 & 143.1 & 200.0 & +0.10 \\
+M4 total: days alive & 723.3 & 800.0 &  & \textbf{726.2} & 800.0 & -0.02 & 705.6 & 800.0 & +0.12 & 707.9 & 800.0 & +0.11 \\
+M1 inequality (Gini): health & \textbf{0.109} & 0.012 &  & 0.109 & 0.011 & -0.00 & 0.202 & 0.116 & -0.52* & 0.129 & 0.009 & -0.11 \\
+M2 minimum: health & \textbf{577.4} & 668.8 &  & 569.5 & 660.4 & +0.02 & 473.2 & 543.1 & +0.27 & 532.5 & 608.2 & +0.12 \\
+M3 maximum: health & 814.2 & 820.0 &  & 798.5 & 805.3 & +0.06 & \textbf{1,033} & 1,028 & -0.81* & 794.8 & 799.0 & +0.07 \\
+M4 total: health & 2,860 & 2,898 &  & 2,794 & 2,823 & +0.06 & \textbf{2,872} & 2,840 & -0.01 & 2,705 & 2,708 & +0.14 \\
+M5 & 198.7 & 200.0 &  & 199.2 & 200.0 & -0.05 & \textbf{199.5} & 200.0 & -0.07 & 198.8 & 200.0 & -0.01 \\
+M6 share of episodes all agents survive & \textbf{0.717} &  &  & 0.716 &  & +0.00 & 0.621 &  & +0.20 & 0.668 &  & +0.12 \\
+\bottomrule
+\end{tabular}
+\end{table}

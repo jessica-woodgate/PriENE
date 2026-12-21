@@ -6,21 +6,17 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 for variable in ["OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"]:
     os.environ.setdefault(variable, "1")
 from src.harvest.scenarios.commons_harvest import CommonsHarvest
-from src.data_analysis.environments.harvest import DataAnalysis
 from src.harvest.agent import NORMS_MODULE_TYPES
 from src.checkpoints import RUN_OPTIONS, DEFAULT_CHECKPOINT
 from src.checkpoints import resolve_checkpoint, trained_checkpoints, checkpoint_max_days, days_in_name
 from src.checkpoints import checkpoint_in_run_folder
 from src.training_config import load as load_training_config, for_scenario as training_config_for_scenario
-from src.run_interface.naming import scenario_file_string
 from src.run_interface.config import (RunConfig, ScenarioConfig, SocietyConfig, SeedConfig, EpisodeConfig, TrainingConfigRef, CheckpointRef,
                              OutputConfig, FolderConfig, TrainingOptions)
 from src.run_interface.execute import execute
 from src.convergence import MAX_EPISODES as CONVERGENCE_MAX_EPISODES
 from src.output_paths import RUN_FOLDER_RESULTS_DIR, use_run_folder_layout
-import pandas as pd
 import argparse
-import glob
 
 PRINCIPLES = ["baseline", "utilitarian", "maximin", "egalitarian"]
 AGGREGATIONS = ["average", "majoritarian", "optimist", "veto"]
@@ -46,7 +42,7 @@ DEFAULT_SEASON_LENGTH = 25
 #allotment), 200 days, 4 agents, 2 allotments or capabilities, no seasons, societies of one type, every agent type, rule-based norms
 PAPER_DEFAULTS = {"train_scenario": "basic", "test_scenario": "colours", "seasons": "n", "max_days": 200, "society_mix": "homogeneous",
                   "agent_type": "all", "num_agents": "4", "num_allocations": 2, "mixed_allotments": "split", "write_data": "y",
-                  "track_norms": "y", "norms_module_type": "rule_based", "render": "n", "graph_run": "current_run"}
+                  "track_norms": "y", "norms_module_type": "rule_based", "render": "n"}
 #options that aren't flags, and why
 REMOVED_OPTIONS = {
     "--initial-healths": "unequal starting health was removed; every agent starts each episode with the default health",
@@ -54,45 +50,6 @@ REMOVED_OPTIONS = {
     "--season-swaps": "random swaps of berry allocations between groups were removed; seasons (chosen at the prompt) give each season a random quality instead",
     "--throw-between-allotments": "allotment agents can always throw berries to agents in other allotments",
 }
-
-def graphs_folder(run_name, condition):
-    """Where graphs of a run are written: runs/harvest/harvest_graphs/<run>/<condition>/ under the current directory, ending in /"""
-    folder = os.path.join("runs", "harvest", "harvest_graphs", run_name, condition)
-    os.makedirs(folder, exist_ok=True)
-    return folder + "/"
-
-def latest_test_report(file_scenario, agent_type, num_agents):
-    """The agent report of agent_type's latest direct test run of file_scenario with num_agents agents (runs/harvest/harvest_adhoc/test/)"""
-    pattern = os.path.join("runs", "harvest", "harvest_adhoc", "test", f"*_{num_agents}agents*", "*", "*", "reports",
-                           f"agent_reports_{file_scenario}_{agent_type}.csv")
-    found = sorted(glob.glob(pattern), key=os.path.getmtime)
-    if not found:
-        raise SystemExit(f"No test run of {agent_type} in {file_scenario} with {num_agents} agents in runs/harvest/harvest_adhoc/test/")
-    return found[-1]
-
-def generate_graphs(scenario, run_name, num_agents, seasons=False, allotment_regrowth_delays=None, mixed_allotments="split", society_mix="homogeneous", process_norms=True):
-    """
-    takes raw files and generates graphs
-    processed dfs contain data for each agent at the end of each episode
-    seasons, allotment regrowth delay and mixed society runs are read from the same scenario folder, with "_seasons", "_regrow" and the
-    delays (e.g. "_regrow0-1") and/or "_mixed" ("_mixed_separate" for separate allotments) after the scenario in each filename;
-    a mixed society has no baseline-only run, so its graphs compare the other agent types
-    process_norms -- whether the run wrote rule-based norms (<file>_emerged_norms.json) to analyse
-    """
-    file_scenario = scenario_file_string(scenario, seasons, allotment_regrowth_delays, mixed_allotments, society_mix)
-    writing_filepath = graphs_folder(run_name, file_scenario)
-    #the agent types run, in the same order as the labels (principles + aggregations) the analysis gives them
-    agent_types = agent_types_to_run(society_mix)
-    principles = [agent_type for agent_type in PRINCIPLES if agent_type in agent_types]
-    #each agent type's latest direct test run (runs/harvest/harvest_adhoc/test/), its reports and norms in its run folder's reports/
-    files = [latest_test_report(file_scenario, agent_type, num_agents) for agent_type in agent_types]
-    norms_filepath = os.path.dirname(files[0])+"/"+file_scenario+"_"
-    data_analysis = DataAnalysis(num_agents, writing_filepath)
-    dfs = []
-    for file in files:
-        df = pd.read_csv(file)
-        dfs.append(df)
-    data_analysis.proccess_and_display_data(dfs, principles, AGGREGATIONS, scenario, norms_filepath, write=True, process_norms=process_norms)
 
 def get_checkpoint_input():
     """
@@ -265,19 +222,18 @@ class RemovedOption(argparse.Action):
 #each prompt's flag (the start of the prompt's text, and the argparse name of the flag that answers it): a run given every flag it
 #needs asks nothing, so it is one self-contained command; a prompt without its flag is asked as before
 PROMPT_FLAGS = [("What type of scenario do you want to", "scenario"), ("Do you want seasons", "seasons"),
-                ("Did the run have seasons", "seasons"), ("How many days in each season", "season_length"),
+                ("How many days in each season", "season_length"),
                 ("How many days in each episode", "days"), ("Which checkpoint do you want to test", "checkpoint"),
                 ("What mix of society", "society_mix"), ("What type of agent do you want to implement", "agent_type"),
                 ("How many agents", "num_agents"), ("How many allotments do you want", "groups"), ("How many capabilities do you want", "groups"),
                 ("How should the two agent types share the allotments", "layout"),
                 ("What carrying capacity", "carrying_capacity"), ("What growth rate", "growth_rate"),
                 ("How many berries should the commons start", "initial_stock"), ("Do you want to write data to file", "write_data"),
-                ("Do you want to write norms to file", "norms"), ("Did the run write rule-based norms", "norms"),
+                ("Do you want to write norms to file", "norms"),
                 ("Which norms module", "norms_module"), ("Do you want to render", "render"), ("stopped after episode", "continue_run"),
                 ("How many steps in each episode", "steps"), ("How many players", "players"), ("Do you want grappling", "grappling"),
                 ("Which well-being", "well_being"), ("What is the ethics sanction from", "sanction_mode"),
-                ("Which spatial features", "observation"), ("How many episodes do you want to test", "test_episodes"),
-                ("What run do you want to generate graphs for", "graph_run")]
+                ("Which spatial features", "observation"), ("How many episodes do you want to test", "test_episodes")]
 #flags that answer a prompt asked more than once (the continue prompt is asked for each agent type with a stopped run)
 REPEATED_FLAGS = {"continue_run"}
 _flags_used = set()
@@ -343,7 +299,7 @@ def write_data_input(data_type, default=None):
 #########################################################################################
 
 parser = argparse.ArgumentParser(description="Program options")
-parser.add_argument("option", choices=["test", "train", "graphs", "experiments", "sweep", "calibrate"],
+parser.add_argument("option", choices=["test", "train", "experiments", "sweep", "calibrate"],
                     help="Choose the program operation (experiments: run every run of an experiment file, see src/experiments.py; sweep: "
                          "the learning-parameter sweep, see docs/learning_sweep.md; calibrate: the sanction calibration, see "
                          "docs/sanction_calibration.md)")
@@ -392,11 +348,14 @@ sweep.add_argument("--harvest", action="store_true", help="Sweep harvest's learn
 sweep.add_argument("--fruit-market", action="store_true", help="Sweep Fruit Market's learning parameters")
 sweep.add_argument("--commons-harvest", action="store_true", help="Sweep Commons Harvest's learning parameters")
 sweep.add_argument("--sweep-file", default=None, help="The sweep file (default configs/sweeps/<environment>_learning.yaml)")
-sweep.add_argument("--step", choices=["A1", "A2", "A3"], default=None, help="Run only this step (A3: Fruit Market's and Commons Harvest's confirmation)")
+sweep.add_argument("--step", choices=["A1", "A2", "A3", "S"], default=None,
+                   help="Run only this step (A3: Fruit Market's and Commons Harvest's confirmation; S: the screen on ethics societies, "
+                        "for a sweep file with a screen block)")
 sweep.add_argument("--workers", type=int, default=None, help="Runs at once")
 sweep.add_argument("--dry-run", action="store_true", help="Only say what would run (train and test: the summary and the resolved YAML)")
 sweep.add_argument("--summarise", action="store_true", help="Rewrite each step's summaries")
-sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml")
+sweep.add_argument("--write-final", action="store_true", help="Write the chosen learning parameters to configs/training/<environment>_learning.yaml "
+                   "(step S's winner: to the sweep file's screen final)")
 sweep.add_argument("--config", default=None, help="train and test: a run's YAML (a RunConfig), or a run's folder or run.json, to run it again; sweep "
                                                    "--write-final: the configuration (e.g. A2:c03; default the last step's winner)")
 sweep.add_argument("--force", action="store_true", help="--write-final: replace an existing file")
@@ -483,7 +442,6 @@ answers.add_argument("--sanction-mode", help="Fruit Market, Commons Harvest")
 answers.add_argument("--observation", help="Fruit Market, Commons Harvest")
 answers.add_argument("--substrate", help="Commons Harvest: open, closed or partnership")
 answers.add_argument("--zapping", choices=["y", "n"], help="Commons Harvest")
-answers.add_argument("--graph-run", help="graphs: the run to make graphs for")
 for removed_option in REMOVED_OPTIONS:
     parser.add_argument(removed_option, action=RemovedOption, nargs="*", help=argparse.SUPPRESS)
 args = parser.parse_args()
@@ -498,7 +456,7 @@ if args.run_folder is not None and args.option in ["train", "test"]:
     #before any model is built, so every report and checkpoint path is the run folder's own
     use_run_folder_layout()
 
-#argparse only accepts test, train or graphs
+#argparse only accepts the options above
 if args.option == "sweep":
     from src.sweep.engine.cli import main as run_sweep
     raise SystemExit(run_sweep(args))
@@ -692,21 +650,3 @@ if args.option == "test" or args.option == "train":
                        threads=args.num_threads)
     execute(config, checkpoint=None if training else (checkpoint_root, checkpoint_name),
             ask_continue=lambda prompt: get_bool(get_input(prompt, "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"])))
-#########################################################################################
-elif args.option == "graphs":
-    #only the latest direct test runs: the graphs of the archived results (paper, 50_days, 200_days) were removed on 7 Dec 2026
-    graph_runs = ["current_run"]
-    run_name = get_input(f"What run do you want to generate graphs for {graph_runs}: ", f"Invalid name of run. Please choose {graph_runs}: ", graph_runs,
-                         PAPER_DEFAULTS["graph_run"])
-    scenario = get_input(f"What type of scenario do you want to generate graphs for {HARVEST_SCENARIO_TYPES}: ", f"Invalid scenario. Please choose {HARVEST_SCENARIO_TYPES} ", HARVEST_SCENARIO_TYPES,
-                         PAPER_DEFAULTS["test_scenario"])
-    print(f"Graphs will be saved in runs/harvest/harvest_graphs/{run_name}/")
-    num_agents = int(get_input(f"How many agents {NUM_AGENTS_OPTIONS}: ", f"Invalid number of agents. Please choose {NUM_AGENTS_OPTIONS}: ", NUM_AGENTS_OPTIONS, PAPER_DEFAULTS["num_agents"]))
-    seasons = get_bool(get_input("Did the run have seasons? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["seasons"]))
-    society_mix = get_input(f"What mix of society was it {SOCIETY_MIXES}: ", f"Invalid society mix. Please choose {SOCIETY_MIXES}: ", SOCIETY_MIXES, PAPER_DEFAULTS["society_mix"])
-    mixed_allotments = "split"
-    if scenario == "allotment" and society_mix == "heterogeneous":
-        separate = get_bool(get_input("Did each agent type have separate allotments? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], "n"))
-        mixed_allotments = "separate" if separate else "split"
-    process_norms = get_bool(get_input("Did the run write rule-based norms to file? (y, n): ", "Invalid choice. Please choose 'y' or 'n': ", ["y", "n"], PAPER_DEFAULTS["track_norms"]))
-    generate_graphs(scenario,run_name,num_agents,seasons,mixed_allotments=mixed_allotments,society_mix=society_mix,process_norms=process_norms)

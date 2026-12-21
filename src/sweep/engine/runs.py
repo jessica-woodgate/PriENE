@@ -4,6 +4,8 @@ validation (run.py test at the validation seed, no learning, no exploration), la
 
     <step>/config_<id>/seed_<s>/train/     the training run's own folder (run.py --run-folder: run.json, status.json, checkpoint/, reports/)
     <step>/config_<id>/seed_<s>/validate/  its validation
+    S/config_<id>/<society>_f<f>/seed_<s>/ step S's runs of an ethics society at f; S/config_<id>/baseline/seed_<s>/ its baseline runs
+                                           (or, for a candidate the same as an earlier configuration, that configuration's runs)
 Commands are kept with {python}, {repo} and {sweep} for the machine running them, so a sweep folder can be copied and resumed elsewhere.
 """
 import os
@@ -11,31 +13,53 @@ import sys
 from ... import process_pool
 from ...run_record import read_status, write_status
 from . import metrics
-from .configurations import REPO, describe, step_budget
+from .configurations import REPO, SCREEN, describe, sanction_name, step_budget
 from .states import DONE, NOT_CONVERGED, SHORT_OF_BUDGET, STOPPED_EARLY
+
+BASELINE = "baseline"
 
 CHECKPOINT_EVERY = 10
 POLL_SECONDS = 60
 
 
 class Run:
-    def __init__(self, spec, step, config_id, values, seed, label=None):
+    """
+    One configuration's run with one seed: of a baseline society, or in step S of society (an ethics type, or baseline) at sanction f.
+    society None is a plain run of the baseline society (every run of A1-A3, and the earlier runs an S candidate reuses)
+    """
+    def __init__(self, spec, step, config_id, values, seed, label=None, society=None, sanction=None):
         self.spec, self.step, self.config_id, self.values, self.seed = spec, step, config_id, values, seed
         self.label = label or config_id
-        self.folder = os.path.join(spec["folder"], step, f"config_{config_id}", f"seed_{seed}")
+        self.society, self.sanction = society, sanction
+        self.folder = os.path.join(spec["folder"], step, f"config_{config_id}", *([self.cell] if society else []), f"seed_{seed}")
         self.train_folder = os.path.join(self.folder, "train")
         self.validate_folder = os.path.join(self.folder, "validate")
 
     @property
+    def cell(self):
+        """Its society and f, as step S's folders and tables name them (egalitarian_f2, baseline)"""
+        society = self.society or BASELINE
+        return society if self.sanction is None else f"{society}_{sanction_name(self.sanction)}"
+
+    @property
+    def agent_type(self):
+        return self.society or BASELINE
+
+    @property
     def name(self):
-        return f"{self.step}/config_{self.config_id}/seed_{self.seed}"
+        return os.path.relpath(self.folder, self.spec["folder"]).replace(os.sep, "/")
 
     def training_report(self):
         """Its training run's episode report so far (None before it has one)"""
         return metrics.training_report(self.train_folder, self.spec["environment"].report_prefix)
 
     def config_path(self):
-        return os.path.join(self.spec["folder"], self.step, f"config_{self.config_id}", "training_config.yaml")
+        name = "training_config.yaml" if self.sanction is None else f"training_config_{sanction_name(self.sanction)}.yaml"
+        return os.path.join(self.spec["folder"], self.step, f"config_{self.config_id}", name)
+
+    def _flags(self, flags):
+        """The plug-in's run.py flags (flags: its train_flags or validate_flags), for this run's society if it isn't baseline"""
+        return flags() if self.agent_type == BASELINE else flags(self.agent_type)
 
     @property
     def budget(self):
@@ -51,19 +75,35 @@ class Run:
         converging = (["--until-converged", "--convergence-max-episodes", str(budget["cap"])] if budget.get("until_converged") else [])
         return ["{python}", "{repo}/run.py", "train", "--run-folder", self._relative(self.train_folder), "--experiment",
                 f"{environment.name}_{self.spec['name']}", "--seed", str(self.seed), "--checkpoint-every", str(CHECKPOINT_EVERY),
-                "--num-threads", "1", "--training-config", self._relative(self.config_path()), *converging, *environment.train_flags()]
+                "--num-threads", "1", "--training-config", self._relative(self.config_path()), *converging,
+                *self._flags(environment.train_flags)]
 
     def validate_command(self):
         environment = self.spec["environment"]
         return ["{python}", "{repo}/run.py", "test", "--run-folder", self._relative(self.validate_folder), "--experiment",
                 f"{environment.name}_{self.spec['name']}", "--seed", str(self.seed), "--test-seed", str(self.spec["validation_base_seed"]),
                 "--test-episodes", str(environment.validation_episodes), "--checkpoint", self._relative(self.train_folder),
-                "--num-threads", "1", "--training-config", self._relative(self.config_path()), *environment.validate_flags()]
+                "--num-threads", "1", "--training-config", self._relative(self.config_path()), *self._flags(environment.validate_flags)]
 
 
 def runs_of(spec, step, configurations):
     """A step's runs: its own configurations', and those carried from an earlier step (their runs reused, under their earlier folder)"""
+    if step == SCREEN:
+        return [run for c in configurations for run in screen_runs(spec, c)]
     return [Run(spec, c.carried_from or step, c.id, c.values, seed, label=c.label) for c in configurations for seed in spec["seeds"]]
+
+
+def screen_runs(spec, c):
+    """An S candidate's runs: of the baseline society (an earlier configuration's, if it is the same: baseline_from), then of every
+    screened society at every f, each with every seed"""
+    seeds = spec["seeds"]
+    if c.baseline_from:
+        step, oid = c.baseline_from.split(":")
+        baseline = [Run(spec, step, oid, c.values, seed, label=c.label) for seed in seeds]
+    else:
+        baseline = [Run(spec, SCREEN, c.id, c.values, seed, label=c.label, society=BASELINE) for seed in seeds]
+    return baseline + [Run(spec, SCREEN, c.id, c.values, seed, label=c.label, society=society, sanction=value)
+                       for society in spec["screen"]["societies"] for value in spec["screen"]["sanctions"] for seed in seeds]
 
 
 def expand(command, spec, python=None):

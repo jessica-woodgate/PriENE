@@ -1,0 +1,10 @@
+test_condition,priene,priene_with_health,changes
+allotment_noseasons_2groups,optimist,optimist,False
+allotment_seasons25_2groups,optimist,optimist,False
+basic_noseasons,optimist,optimist,False
+basic_seasons25,optimist,optimist,False
+capabilities_noseasons_2groups,veto,veto,False
+capabilities_seasons25_2groups,veto,veto,False
+colours_noseasons,veto,veto,False
+colours_seasons25,veto,veto,False
+all_conditions,optimist,optimist,False

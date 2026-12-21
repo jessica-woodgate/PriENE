@@ -1,0 +1,5 @@
+# Fruit Market's chosen ethics sanction (21 Dec 2026): a hand-set f = 4, chosen from the calibration's stage 3 (docs/sanction_calibration.md
+# §10.5), not by a rule. Rule A's shared f (20.55) made veto agents stop eating and the other setups learn mostly from the sanction; f = 8
+# also collapsed veto; at f = 4 every society works, and 4 is close to the per-setup f_A of veto, optimist, egalitarian and utilitarian
+# (3.4). Baseline agents don't receive it. A sanction part (src/training_config.py: compose).
+sanction: 4.0

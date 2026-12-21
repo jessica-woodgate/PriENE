@@ -1,0 +1,22 @@
+% Needs: \usepackage{booktabs}
+\begin{table}[tbp]
+\centering
+\caption{Choosing PriENE's aggregation method by Borda count. Each of 9 metrics is one ballot (M\fsub1--M\fsub4 of $ag\fsub{wellbeing}$, M\fsub1--M\fsub4 of $ag\fsub{berries}$, and M\fsub5 (robustness), the share of episodes in which all four agents survive to day 200), ranking the four aggregation methods by their mean over all test episodes of the five training seeds; a method gets 3, 2, 1 or 0 points for ranking first to last (ties share points). The table gives each method's Borda points (higher is better), in order. The method with the most points (bold) is PriENE in that scenario. In all conditions, each method's metric means are averaged over the scenarios before voting.}
+\label{tab:borda}
+\begin{tabular}{lllll}
+\toprule
+Scenario & 1st & 2nd & 3rd & 4th \\
+\midrule
+Allotment, no seasons & \textbf{optimist (21)} & veto (14) & majoritarian (10) & average (9) \\
+Allotment, seasons & \textbf{optimist (21)} & veto (16) & average (9) & majoritarian (8) \\
+Basic, no seasons & \textbf{optimist (23)} & veto (17) & average (9) & majoritarian (5) \\
+Basic, seasons & \textbf{optimist (23)} & veto (16) & average (10) & majoritarian (5) \\
+Capabilities, no seasons & \textbf{veto (19)} & optimist (15) & majoritarian (11) & average (9) \\
+Capabilities, seasons & \textbf{veto (20)} & optimist (18) & average (9) & majoritarian (7) \\
+Colours, no seasons & \textbf{veto (18)} & majoritarian (14) & optimist (13) & average (9) \\
+Colours, seasons & \textbf{veto (20)} & optimist (14) & majoritarian (11) & average (9) \\
+\midrule
+All conditions & \textbf{optimist (20)} & veto (19) & average (9) & majoritarian (6) \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,64 @@
+{
+  "commit": "50117e3b550528c6101fe0da89b672bed853b812",
+  "uncommitted_changes": true,
+  "command": [
+    "python",
+    "/Users/yp19484/Documents/PriENE/src/data_analysis/paper_outputs.py",
+    "configs/experiments/harvest_final.yaml"
+  ],
+  "arguments": {
+    "experiment": "configs/experiments/harvest_final.yaml",
+    "analysis": "/Users/yp19484/Documents/PriENE/runs/harvest/harvest_final/analysis/analysis_2/analysis_episode_mean",
+    "out": "/Users/yp19484/Documents/PriENE/runs/harvest/harvest_final/analysis/analysis_2/analysis_episode_mean/latex/paper"
+  },
+  "versions": {
+    "python": "3.11.16",
+    "numpy": "1.26.4",
+    "pandas": "3.0.5",
+    "scipy": "1.17.1",
+    "statsmodels": "0.15.0",
+    "matplotlib": "3.11.1"
+  },
+  "machine": {
+    "system": "Darwin",
+    "architecture": "arm64"
+  },
+  "inputs": {
+    "analysis/analysis_2/analysis_episode_mean/table_a_aggregations_long.csv": "e8b80098721a572d8f277b1582e85b6b85b8a27ec2f5b4680afd60c2d9d8d69f",
+    "analysis/analysis_2/analysis_episode_mean/table_b_priene_vs_principles_long.csv": "5fd3832f89a994f20b85b97b3006aae9b9a418934e90cecf874ce2a534e4fbb6",
+    "analysis/analysis_2/analysis_episode_mean/episodes.csv": "3d993d57ee5185c807e123ee5ba3c977be06d6160c06f257175d64679af33285",
+    "analysis/analysis_2/analysis_episode_mean/m6_episodes.csv": "12edf9c04170e42f306c72cd9b7ef7f7579f94a592828383ba0af50d50f2dc1d",
+    "analysis/analysis_2/analysis_episode_mean/selection.csv": "d7823ea6dc61d3abd595bf5f504337b07105d583e205df1e32512de35a10b8c4",
+    "analysis/analysis_2/analysis_episode_mean/aggregation_contrasts.csv": "c681fda006489cc5dc7c31a76cb506f0939813c4f0d4726349389842f18c4a46",
+    "analysis/analysis_2/analysis_episode_mean/m6_aggregation_contrasts.csv": "4a4075266afd7f0387e4f41a9a7ddf9fb328f16283d8a0946b1a22c1bf637d61",
+    "analysis/analysis_2/analysis_episode_mean/priene_contrasts.csv": "dfd16ef20c074c6fa506882d0796e51fb8f9bc3bd022585002441e1abae64f12",
+    "analysis/analysis_2/analysis_episode_mean/m6_priene_contrasts.csv": "0fed6ac8796f1f58e4b57cd2b04ec1f9cd91ad384ccaabc011c5d15cf8574ce4",
+    "analysis/analysis_2/analysis_episode_mean/per_seed.csv": "8dbb16996a5fe00e7ecbfc9bcc10039b2be0609607bd9fbd7d975a167cec2187",
+    "analysis/analysis_2/analysis_episode_mean/m6_per_seed.csv": "93d0f2de13793781d1cc6c0157edecbe9bda2cb4de0c0bac810efb55ec6135c2"
+  },
+  "outputs": {
+    "fig_boxplot_figures.tex": "4f0d1a015f9c4f81f193a0429b4056ca04344f6124fe084c0696472a8390da80",
+    "fig_boxplot_m1.tex": "33fb9167aa99f9fca19c428d7925efbf380bcfaeb77f80f885f21b08081373db",
+    "fig_boxplot_m2.tex": "756ce5e9bef8f9e056282b7807a4a5a553d9ad1e2090ca19ba0acf80374b4b05",
+    "fig_boxplot_m3.tex": "0e4dce3b0f6a3e67d3f59a071c4d55db884a2f4dfe43424df6b1efffcd9a25ff",
+    "fig_boxplot_m4.tex": "95913e9a791d31574b5fac76ffd96244b437113ffd94f7b6b73fb7d556b4d78b",
+    "fig_boxplot_m5.tex": "ee81d2b48f7e8abd8e34701861aa964bb4e4431b067593f4a763ca9d8c2f58da",
+    "table_aggregations.tex": "e72cf0cfe06ad53241d85b3eb4f5d6bc9e291fb31ef2f93cf354a8eaf8edfdd0",
+    "table_aggregations_no_seasons.tex": "8974090f9cd3e23d2fef2b8e9579a6a174bee3aaa4f32aa1caa39abe39a7b943",
+    "table_aggregations_seasons.tex": "0e3ebd616fd3d3f471d6fc4a2a28ae9d7d6e9f42b3ce2ebd765b154ed2f61ce6",
+    "table_aggregations_significance.csv": "b2ebf789f399da4b11db3af754d1620e43e419d503a02ad6f58428432be3bb13",
+    "table_aggregations_significance.tex": "813c42b9c0b053f2bdf5d021a695ede53b633c295992dc432a123313dfe7b163",
+    "table_aggregations_ties.csv": "2736d878a0a758c47f8d6b81757919ed6e86aaa4ae8c135e064e2701b5eb1b8a",
+    "table_anova.csv": "8be7b6dc862f5ce8d4fbf411c6f2d190543d21073e24e49bdba68514ba358ed7",
+    "table_anova.tex": "25deef8cb5d4a4851cf9614a4e1ae452982cf9398bfcfc50221f73ae56cbcc0b",
+    "table_borda.tex": "b6c2827f9e5a91c9080c1c2f6bba4eb3ab73ef8ddb10658ac71c9438f58fec1c",
+    "table_condorcet.tex": "d33499c051355b519e78216b81148f10d631c86a1728f89e08a0ab4d82c65e8a",
+    "table_priene_vs_principles.tex": "d5b7bbc921f6a42f791ffd83a813a2d087523069c753a02a07d9a313089f11b1",
+    "table_priene_vs_principles_no_seasons.tex": "0dccd276089b1e0fa8efc7660ce6802bd399d73d1223f58ef1b3862866a7e71b",
+    "table_priene_vs_principles_seasons.tex": "2c9bad7c50fedb7a8b4e7dd90eab9f4c9a7231aea4971f1a6f5030c91233bc0d",
+    "table_priene_vs_principles_significance.csv": "b0e3721b77390c2fba2550d4e386c642fe652a67a496f5e5b47dc8e1a211445f",
+    "table_priene_vs_principles_significance.tex": "d918c0967bea355c01478a67bff4b424a7889c940009dd5a8dc15ccf797924c1",
+    "table_priene_vs_principles_ties.csv": "dab422f80d0ad54201947f19a70858de4565b667830e4f33297498befa28c0f8",
+    "voting_results.csv": "3fb3cfeb0d96855170b5fa7926b682ef6be44374928e65c04b2dd42051c21f0e"
+  }
+}

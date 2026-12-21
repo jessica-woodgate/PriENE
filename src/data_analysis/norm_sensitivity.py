@@ -1,6 +1,6 @@
 """
 The norms analysis's sensitivity checks (docs/norms_analysis.md, Sensitivity checks): whether the descriptive conclusions about norms
-change when one uncertain setting changes. Environment-independent: it reads test runs as multiseed_analysis does.
+change when one uncertain setting changes. Environment-independent: it reads test runs as the norm analysis does.
 
     python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final \
         runs/harvest/harvest_norms_sensitivity_decay_099 runs/harvest/harvest_norms_sensitivity_quartiles \
@@ -13,7 +13,7 @@ episode is reseeded from (test seed, episode), and the norms module never change
 agents played in the main runs. The comparison checks that (reproduction: the episode reports' columns and the episode length agree).
 
 What is compared, per alternative and condition (every value from the runs' means, the training seed the unit, as in Step 5):
-    norm metric order -- for each norm metric (norm_analysis.NORM_METRICS but norm_window_end; cooperative_proportion is each run's
+    norm metric order -- for each norm metric (norms.NORM_METRICS but norm_window_end; cooperative_proportion is each run's
         ratio of sums), the order of societies by the mean of their run means, highest first, equal means shown as "a = b". The
         conclusion changes if the order does, a pair becoming equal or ceasing to be included; society_pairs.csv says which pairs
         swapped, with the main runs' consistency count (in how many seeds A's run
@@ -40,20 +40,20 @@ Every file's rows are sorted.
 import argparse
 import json
 import os
-import platform
-import subprocess
-import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
 
 from src.data_analysis import environments
-from src.data_analysis import multiseed_analysis as msa
-from src.data_analysis import norm_analysis as na
-from src.run_record import read_run_record, read_status
+from src.data_analysis.norm_analysis import need_classifier
+from src.data_analysis.shared import norms as na
+from src.data_analysis.shared.loading import complete_runs, episode_metrics, run_reports, test_results
+from src.data_analysis.shared.provenance import checksums, provenance
 
 OUT = os.path.join("analysis", "norm_sensitivity")
+#the reports compared, for their checksums
+REPORTS = ["*model_episode_reports_*.csv", "agent_reports_*.csv", "*_emerged_norms.json", "*_norm_episodes.csv"]
 MAIN = "main"
 RUN_KEYS = na.RUN_KEYS
 #the norm metrics whose society order is compared: every described norm metric but norm_window_end, which is context, not a result
@@ -288,26 +288,11 @@ def antecedent_of(folder):
     return None if antecedent in (None, LEGACY) else repo_path(antecedent)
 
 
-def complete_runs(folder, conditions=None):
-    """Every complete test run of an experiment, in the conditions given (all if None): {RUN_KEYS: (condition, society, seed)} -> folder"""
-    runs = {}
-    for run in msa.run_folders(folder, "test"):
-        if read_status(run) != "complete":
-            continue
-        condition = msa.condition_of(run, folder)
-        if conditions is not None and condition not in conditions:
-            continue
-        config = read_run_record(run)["configuration"]
-        runs[(condition, config["society"], config["seed"])] = run
-    return runs
-
-
-def _shared_table(task):
+def _episode_table(task):
     key, run = task
-    tables = msa.run_tables(run)
-    if tables is None:
+    table = episode_metrics(run)
+    if table is None:
         return None
-    table = tables["shared"].copy()
     for position, (name, value) in enumerate(zip(RUN_KEYS, key)):
         table.insert(position, name, value)
     return table
@@ -315,19 +300,19 @@ def _shared_table(task):
 
 def read_results(runs, max_episode, classifier=None, workers=1):
     """
-    The runs' results as compare takes them, episodes 1..max_episode only: each episode's norm metrics and other shared columns
-    (multiseed_analysis.run_tables), and with a classifier each run's need-based share of its cooperative norms over those episodes
+    The runs' results as compare takes them, episodes 1..max_episode only: each episode's norm metrics and other columns
+    (loading.episode_metrics), and with a classifier each run's need-based share of its cooperative norms over those episodes
     """
     keys = sorted(runs)
     mapper = map if workers <= 1 else ProcessPoolExecutor(workers).map
-    tables = [t for t in mapper(_shared_table, [(key, runs[key]) for key in keys]) if t is not None]
+    tables = [t for t in mapper(_episode_table, [(key, runs[key]) for key in keys]) if t is not None]
     episodes = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=RUN_KEYS + ["episode"])
     episodes = episodes[episodes["episode"] <= max_episode].reset_index(drop=True)
     need = None
     if classifier is not None and classifier.need is not None:
         norm_runs = []
         for key in keys:
-            for path in msa.run_reports(runs[key], "*_emerged_norms.json"):
+            for path in run_reports(runs[key], "*_emerged_norms.json"):
                 environment = environments.norm_environment(os.path.dirname(path))
                 norm_runs.append({**dict(zip(RUN_KEYS, key)), "path": path, "max_episode": max_episode,
                                   "cooperative_labels": None if environment is None else environment.COOPERATIVE_NORM_LABELS})
@@ -338,10 +323,10 @@ def read_results(runs, max_episode, classifier=None, workers=1):
 
 
 def episode_counts(runs):
-    """Each run's number of test episodes, from its shared table's episodes (the episode report)"""
+    """Each run's number of test episodes (its episode report's)"""
     counts = {}
     for key, run in runs.items():
-        _, report = msa._test_results(run)
+        _, report = test_results(run)
         counts[key] = 0 if report is None else int(pd.read_csv(report, usecols=["episode"])["episode"].max())
     return counts
 
@@ -389,7 +374,7 @@ def run(main_folder, alternative_folders, out=None, workers=1, log=print):
     labels = [os.path.basename(f) for f in alternative_folders]
     if len(set(labels)) != len(labels) or MAIN in labels:
         raise SystemExit(f"the alternatives' folder names must differ from each other and from '{MAIN}': {labels}")
-    main_classifier = msa.need_classifier(antecedent_of(main_folder))
+    main_classifier = need_classifier(antecedent_of(main_folder))
     tables = {name: [] for name in ["order", "pairs", "need_based", "emergence", "conclusions", "values", "runs", "settings"]}
     inputs = {}
     for folder, label in zip(alternative_folders, labels):
@@ -406,7 +391,7 @@ def run(main_folder, alternative_folders, out=None, workers=1, log=print):
         episodes = min(counts.values())
         log(f"{label}: {len(common)} runs, episodes 1-{episodes}")
         main = read_results({k: main_runs[k] for k in common}, episodes, main_classifier, workers)
-        alternative = read_results({k: alt_runs[k] for k in common}, episodes, msa.need_classifier(antecedent_of(folder)), workers)
+        alternative = read_results({k: alt_runs[k] for k in common}, episodes, need_classifier(antecedent_of(folder)), workers)
         result = compare(main, alternative, label)
         for name in ["order", "pairs", "need_based", "emergence", "conclusions"]:
             tables[name].append(result[name])
@@ -421,9 +406,8 @@ def run(main_folder, alternative_folders, out=None, workers=1, log=print):
                                                columns=["alternative", "setting", "main", "alternative_value"]))
         for k in common:
             for name, path in [(main_folder, main_runs[k]), (folder, alt_runs[k])]:
-                for report in (msa.run_reports(path, "*model_episode_reports_*.csv") + msa.run_reports(path, "agent_reports_*.csv")
-                               + msa.run_reports(path, "*_emerged_norms.json") + msa.run_reports(path, "*_norm_episodes.csv")):
-                    inputs[os.path.relpath(report, os.path.dirname(main_folder))] = msa.file_sha256(report)
+                reports = [report for pattern in REPORTS for report in run_reports(path, pattern)]
+                inputs.update(checksums(reports, os.path.dirname(main_folder)))
     os.makedirs(out)
     concat = lambda parts: pd.concat([p for p in parts if len(p)], ignore_index=True) if any(len(p) for p in parts) else pd.DataFrame()
     written = {}
@@ -445,7 +429,7 @@ def run(main_folder, alternative_folders, out=None, workers=1, log=print):
     arguments = {"main": main_folder, "alternatives": alternative_folders, "out": out, "workers": workers,
                  "antecedents": {label: antecedent_of(f) for label, f in [(MAIN, main_folder)] + list(zip(labels, alternative_folders))}}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(out, arguments, inputs), file, indent=2)
+        json.dump(provenance(out, arguments, dict(sorted(inputs.items()))), file, indent=2)
         file.write("\n")
     log(f"written to {out}")
     return written
@@ -495,22 +479,6 @@ def summary_lines(tables, labels):
         if unchanged:
             lines += ["Unchanged in every condition: " + ", ".join(unchanged) + ".", ""]
     return lines
-
-
-def provenance(out, arguments, inputs):
-    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-    def git(*command):
-        try:
-            return subprocess.run(["git", "-C", repo, *command], capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
-    versions = {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}
-    outputs = {name: msa.file_sha256(os.path.join(out, name)) for name in sorted(os.listdir(out)) if name != "provenance.json"}
-    return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", "src")),
-            "command": [os.path.basename(sys.executable)] + sys.argv, "arguments": arguments, "versions": versions,
-            "machine": {"system": platform.system(), "architecture": platform.machine()},
-            "inputs": dict(sorted(inputs.items())), "outputs": outputs}
 
 
 def main():

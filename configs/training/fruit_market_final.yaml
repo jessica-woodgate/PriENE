@@ -1,0 +1,7 @@
+# Fruit Market's final training config (21 Dec 2026): the learning-parameter sweep's chosen parameters (A3:c01, marked final) and the
+# sanction chosen from the calibration's stage 3, f = 4 (docs/sanction_calibration.md §10.5). Fruit Market's rewards are the substrate's
+# own, so there is no rewards part. The calibration's stage-3 societies at f = 4 (runs/fruit_market/fruit_market_calibration/
+# train/<setup>_fixed4/) were trained with exactly this config.
+compose:
+  learning: configs/training/fruit_market_learning.yaml
+  sanction: configs/training/sanctions/fruit_market_fixed4.yaml

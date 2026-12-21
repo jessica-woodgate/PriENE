@@ -1,0 +1,28 @@
+% Needs: \usepackage{booktabs,multirow,graphicx}
+\begin{table}[tbp]
+\centering
+\caption{Split-plot analysis of variance over the 6 scenarios (allotment, capabilities and colours, each without and with seasons), on run means (one per training run and scenario). Society (eight societies, with the five training seeds as blocks) is tested against the variation between runs; scenario and the interactions against the variation within runs. Aggregation $\times$ scenario is from the same analysis of the four aggregation methods only. $\epsilon$: Greenhouse--Geisser epsilon (for scenario, that of society $\times$ scenario); the $p$-values of effects involving scenario are from degrees of freedom multiplied by it, and those in the headings are uncorrected. \textbf{Bold}: $p < 0.05$. M\fsub5 (robustness) is the share of episodes in which all four agents survive to day 200.}\label{tab:anova}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{\shortstack{Society\\$F(7,28)$}} & \multicolumn{2}{c}{\shortstack{Scenario\\$F(5,160)$}} & \multicolumn{3}{c}{\shortstack{Society $\times$ scenario\\$F(35,160)$}} & \multicolumn{3}{c}{\shortstack{Aggregation $\times$ scenario\\$F(15,80)$}} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-9} \cmidrule(lr){10-12}
+Metric & Variable & $F$ & $p$ & $F$ & $p$ & $F$ & $p$ & $\epsilon$ & $F$ & $p$ & $\epsilon$ \\
+\midrule
+\multirow{2}{*}{M\fsub1 (inequality)} & $ag\fsub{wellbeing}$ & 35.87 & \textbf{$<$0.001} & 877.3 & \textbf{$<$0.001} & 14.83 & \textbf{$<$0.001} & 0.57 & 3.73 & \textbf{0.002} & 0.53 \\*
+ & $ag\fsub{berries}$ & 13.13 & \textbf{$<$0.001} & 1024.4 & \textbf{$<$0.001} & 6.70 & \textbf{$<$0.001} & 0.50 & 1.17 & 0.344 & 0.48 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub2 (minimum)} & $ag\fsub{wellbeing}$ & 18.91 & \textbf{$<$0.001} & 443.8 & \textbf{$<$0.001} & 19.99 & \textbf{$<$0.001} & 0.35 & 3.59 & \textbf{0.021} & 0.27 \\*
+ & $ag\fsub{berries}$ & 13.56 & \textbf{$<$0.001} & 330.2 & \textbf{$<$0.001} & 16.75 & \textbf{$<$0.001} & 0.44 & 2.25 & 0.079 & 0.33 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub3 (maximum)} & $ag\fsub{wellbeing}$ & 157.7 & \textbf{$<$0.001} & 925.9 & \textbf{$<$0.001} & 15.21 & \textbf{$<$0.001} & 0.33 & 7.13 & \textbf{$<$0.001} & 0.31 \\*
+ & $ag\fsub{berries}$ & 68.71 & \textbf{$<$0.001} & 394.8 & \textbf{$<$0.001} & 3.99 & \textbf{$<$0.001} & 0.28 & 1.33 & 0.290 & 0.27 \\
+\addlinespace[2pt]
+\multirow{2}{*}{M\fsub4 (total)} & $ag\fsub{wellbeing}$ & 19.89 & \textbf{$<$0.001} & 2643.9 & \textbf{$<$0.001} & 12.21 & \textbf{$<$0.001} & 0.28 & 2.39 & 0.084 & 0.26 \\*
+ & $ag\fsub{berries}$ & 4.11 & \textbf{0.003} & 1287.6 & \textbf{$<$0.001} & 4.54 & \textbf{$<$0.001} & 0.30 & 0.94 & 0.467 & 0.30 \\
+\addlinespace[2pt]
+M\fsub5 (robustness) &  & 21.54 & \textbf{$<$0.001} & 163.1 & \textbf{$<$0.001} & 17.89 & \textbf{$<$0.001} & 0.55 & 4.65 & \textbf{0.001} & 0.42 \\
+\bottomrule
+\end{tabular}}
+\end{table}

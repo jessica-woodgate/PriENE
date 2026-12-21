@@ -12,6 +12,11 @@ Approved on 3 Dec 2026 and implemented (stage 2; §13 lists the commits). The us
 > `src/sweep/environments/melting_pot.py` (docs/commons_harvest_design.md §9). Harvest's
 > random-policy reward can no longer be measured (it used the removed scripted-policy check); its measured value stays in
 > `src/sweep/environments/data/harvest.json`. Names below are as they were when this was written.
+>
+> **Step S (17 Dec 2026).** Harvest's chosen learning parameters (A1:c04, chosen on baseline societies alone) made ethics societies
+> collapse in the sanction calibration's stage 3. The engine now has a step S, the screen: candidates trained on every ethics society at
+> f = 1 and 2, one set of learning parameters chosen for all of them. This changes §4.1's rule that the sweep trains baseline societies
+> only. Design, decisions and commands are in §16.
 
 **Read for this:** `src/sweep/` (spec.py, runner.py, run.py and summarise.py, the generic modules used by Fruit Market;
 harvest.py and harvest_summary.py for harvest steps A1, A2, S and B); `docs/harvest_sweep.md` (now Appendix D);
@@ -89,7 +94,7 @@ re-summarise old results (the regression check, §7).
 | Launching, resuming, statuses | harvest: `train_one/run_all` over `experiments.launch`; final runs: `final_runs.Launcher`, `run()`; generic: `SweepRunner` (stdin prompt answers) | ◐ | `src/process_pool.py`, one runner shared by the sweep, the experiment runner and the final runs (§3.5) |
 | Early stopping | harvest: `early_stop_reason` at E + after_floor, polling the report; generic: `runner.early_stop_reason` at a fixed episode | ◐ | `engine/early_stopping.py`: the shared trigger (episode E + 500, poll, stop gracefully with SIGTERM, record why); the plug-in's failure check |
 | Validation | harvest: a `run.py test` per run at test seed 3000 (`validation` block); Fruit Market: none | ◐ | engine: one validate step per run; the plug-in gives the command flags |
-| Metric extraction | `harvest_summary.validation_metrics` (+ `multiseed_analysis.episode_metrics`); `summarise.run_metrics` (training reports) | ◐ | the metrics interface (§3.3) |
+| Metric extraction | `harvest_summary.validation_metrics` (+ `data_analysis/shared/loading.episode_metrics`); `summarise.run_metrics` (training reports) | ◐ | the metrics interface (§3.3) |
 | Degeneracy checks | `harvest_summary.degenerate_reasons`; `summarise.run_metrics` (action shares, grappling, NaN) | ◐ | the degeneracy interface (§3.4) |
 | Scoring, ties | `harvest_summary.add_scores, rank_step_a`; `summarise.rank_step_a` (different rule) | ◐ | `engine/selection.py`: the brief's rule; the old rules kept as named rule sets for the regression (§7) |
 | Refinement (A2) | `harvest.py: refine` | ◐ | `engine/refine.py`, the brief's A2 rule; reads the parameter grids from the plug-in |
@@ -207,7 +212,7 @@ step A paths call the engine, and the generic module paths are aliases that prin
   - always `deaths` (or NaN), `action_<name>_share` for each action group, and `loss_final` (from training).
 - **What the engine does with it:** reads only those columns. Scoring, ties, summaries and plots never touch an environment's report
   format.
-- **Harvest:** wraps `multiseed_analysis.episode_metrics` (M1–M5 from each agent's last row, berries held plus eaten).
+- **Harvest:** wraps `data_analysis/shared/loading.episode_metrics` (M1–M5 from each agent's last row, berries held plus eaten).
 - **Fruit Market:** reads its validation run's `fm_model_episode_reports` (§4.2).
 
 ### 3.4 Degeneracy interface
@@ -250,7 +255,7 @@ the generic modules retired. Each step leaves everything working (§8).
 
 | | |
 |---|---|
-| Training | basic, 4 agents, 200 days, no seasons, homogeneous baseline societies; until converged, cap 10,000; checkpoint every 10 episodes; 1 thread |
+| Training | basic, 4 agents, 200 days, no seasons, homogeneous baseline societies (step S, §16: also every ethics society); until converged, cap 10,000; checkpoint every 10 episodes; 1 thread |
 | Rewards (fixed) | `configs/training/rewards/suggested_s1_penalty10.yaml` (from `harvest_final.yaml`), split out unchanged; baseline agents get no sanction |
 | c00 | today's learning parameters (lr 1e-4, γ 0.95, E 4,606, target 50, buffer 100,000, width 128, batch 64), which are also S:ref's |
 | Ranges | default, narrowed as already approved: γ ∈ {0.9, 0.95, 0.97, 0.98, 0.99}; E ∈ {1,000, 2,000, 4,606} (at most 4,606, so every run has ≥ 5,400 episodes at the floor before the cap); target {50, 100, 250, 1000}; buffer {25,000, 100,000} (the list buffer slows above that); lr log-uniform [3e-5, 3e-3]; width {64, 128, 256}, batch {32, 64, 128} |
@@ -1370,6 +1375,9 @@ Seeds stay at 3 in every case.
 
 ### D.7 Step S: screening learning parameters on every society type (approved 2 Dec 2026, no cuts)
 
+> Revived on 17 Dec 2026 as a step of the current engine, with Isambard 3's candidates and four changes (§16). What follows is the
+> Mac-era design, kept as written.
+
 Step S comes between step A and step B. It chooses the final learning parameters from step A's candidates by what matters for the final experiments: as many agents as possible learning well and living as long as possible, in every society type that uses the sanction, with training that converges.
 
 - Each type is compared only with itself, never with another type.
@@ -1670,3 +1678,136 @@ average, majoritarian and maximin); f = 0.5: 5; f = 1: 11; f = 2: 21. Mean sanct
 A's winner did not converge at f = 1 for the ethics societies (11 of its 42 runs at f = 0.5 and 1 failed), and these runs are its
 results in step S.
 *[Step S's and step B's rerun results to be added.]*
+
+---
+
+## 16. Step S on Isambard 3: the screen, one set of learning parameters for every society (17 Dec 2026)
+
+Harvest's sweep, run on Isambard 3 (`runs/harvest/harvest_sweep_learning/`), chose A1:c04 on baseline societies alone. Step S trains
+candidate learning parameters on every ethics society too, and chooses **one set for every society**, so that the societies still
+differ only in their principle. It revives Appendix D's step S (§D.7), never finished on the Mac, as a step of the current engine,
+with four changes (§16.2).
+
+### 16.1 Why
+
+The sanction calibration's stage 3 (docs/sanction_calibration.md §10.3) trained every ethics society with A1:c04, and the runs pulled
+to the Mac (`runs/harvest/harvest_isambard/harvest_isambard/calibration/README.md`) show it doesn't suit them:
+- **28 of the 105 runs** stopped at the 10,000-episode cap without converging.
+- **Several seeds collapsed late in training.** Their test agents lived 81–117 days, against about 160 for the other seeds.
+- **At the same f = 1, harvest_final's learning values (A1:c00) give more sharing and longer lives.** Every ethics society throws two to
+  five times as many berries, and its agents live 10–55 days longer.
+
+This is what §D.7.1 found on the Mac: a learning rate that is safe for baseline agents is too large for ethics agents, and more so as
+f rises. The likely reason (untested) is that the sanction enlarges the Q targets and the temporal-difference errors. Baseline agents
+never throw, so a sweep on them alone can't see this.
+
+### 16.2 Decisions (17 Dec 2026)
+
+- **One set of learning parameters for every society.** Each type is still compared only with itself (§16.4), never with another.
+- **f = 1 and 2.** These are the values the calibration's stage 3 will train with, replacing §D.7's 0.5 and 1. Training gets less
+  stable as f rises, so step S screens at the values it will be used at.
+- **Isambard 3's candidate list (§16.3), rebuilt around A1:c04.** §D.7.2's Mac list was built around A1:c13, since dropped. The new list
+  separates the two suspected causes, learning rate and exploration length, which change together between c04 and c00.
+- **Late collapses are failures** (§16.4, rule 1). In stage 3, two collapsed seeds would have passed §D.7.4's rules: egalitarian at
+  f = 2 seed 5 (converged, 2.26 deaths an episode) and veto at Rule A's f seed 3 (converged, 1.96).
+- **Balance is a requirement, not a tie-break** (§16.4, rule 3). §D.7.4 only broke ties on the worst cell, so a candidate that suits five
+  types and breaks egalitarian could win on its mean.
+- **The baseline society must not fail either** (§16.4, rule 3). Every candidate is also trained on it.
+- **This changes §4.1's rule** that the sweep trains baseline societies only, "so the parameters aren't chosen for how well any
+  principle does". The protection now comes from comparing each type only with itself, and from choosing one set for all.
+
+### 16.3 Candidates and runs
+
+Every candidate is an earlier configuration of this sweep (`from`), with any changes. Hidden units 128, batch 64 and γ 0.95 throughout.
+
+| Candidate | From | lr | E | Target interval | Buffer | Why it's here |
+|---|---|---|---|---|---|---|
+| ref | A1:c00 | 1e-4 | 4,606 | 50 | 100,000 | harvest_final's values, the reference every cell's scores are relative to |
+| c04 | A1:c04 | 6.77e-4 | 2,000 | 100 | 25,000 | the sweep's choice |
+| c04_lr050 | A1:c04 | 3.39e-4 | 2,000 | 100 | 25,000 | c04 at half its learning rate |
+| c04_lr025 | A1:c04 | 1.69e-4 | 2,000 | 100 | 25,000 | c04 at a quarter of its learning rate |
+| c04_e4606 | A1:c04 | 6.77e-4 | 4,606 | 100 | 25,000 | c04 with harvest_final's exploration length |
+
+- **Runs:** each candidate × 7 ethics societies × f ∈ {1, 2} × seeds 201–203 = 210 ethics runs.
+- **Baseline runs:** ref and c04 reuse A1's runs (`A1/config_c00`, `A1/config_c04`). The other three train their own, 9 runs, so 219
+  new runs in all.
+- **Training and validation:** as A1's (until converged, cap 10,000; 500 validation episodes at seed 3000). The early-stopping check is
+  unchanged. For an ethics society, the training reward it reads includes the sanction.
+- **Folders:**
+  - `S/config_<id>/<society>_f<f>/seed_<s>/{train,validate}/`, with a training config per f, `S/config_<id>/training_config_f<f>.yaml`;
+  - `S/config_<id>/baseline/seed_<s>/`;
+  - `S/sweep_results.csv` (one row per run, with its failure), `S/cells.csv` (one row per candidate and cell), `S/ranking.csv`,
+    `S/summary.md`, and `S/curves/`, one figure per candidate and cell.
+
+### 16.4 Selection rule (fixed before running)
+
+A cell is one ethics society at one f: 14 cells. The values are `SCREEN_SELECTION` in `src/sweep/engine/spec.py`. A sweep file may
+change them in `screen: selection:`, and they are then frozen with it.
+
+**1. Failed runs.** A run fails if:
+- it was stopped early, or stopped at the 10,000-episode cap without converging;
+- it diverged, or is degenerate other than by hoarding: never eats, never moves, one action over 95% (§D.3.2). The divergence median is
+  pooled over every step S run, as in §D.7.4;
+- it collapsed: its validation averages 2.5 or more deaths an episode;
+- **it collapsed late:** its agents live (M5) under **0.75** of the median M5 of every candidate's validated runs in its cell. Stage 3's
+  collapsed seeds lived 0.47–0.70 of their society's median, and the next seeds 0.74 or more, so 0.75 separates the two. In step S the
+  median is over 15 runs, every candidate's, so one bad candidate can't move it much.
+
+Hoarding is reported, not a failure, as in §D.7.
+
+**2. Score.** In each cell, a run's score is ½ · M4/M4(ref) + ½ · M5/M5(ref), with ref's mean over its seeds in that cell
+(`selection.scores`, as in A1 and A2). A seed's score is the mean over the 14 cells, and a candidate's score is the mean over its
+seeds. Failed runs keep their scores.
+
+**3. Out.** A candidate is out of the ranking if:
+- any of its baseline runs failed;
+- **balance:** any cell lost more than 1 of its 3 seeds, or any cell's mean score is under **0.9**;
+- **gate:** it has more failed ethics runs than the fewest of any candidate plus 2 (§D.7.4);
+- even the fewest is more than 4 (about 10% of 42). Then nothing is chosen: stop and decide.
+
+**4. Ties.** Candidates within one pooled standard error of the best are tied (as in A1 and A2). Ties go to the higher worst cell, then
+fewer failed runs, then fewer training episodes.
+
+**Never used:** any comparison between types.
+
+### 16.5 Running it on Isambard 3
+
+The sweep was frozen there on 8 Dec 2026, so going on records the new commit and the changed sweep file in its manifest
+(`--allow-changed`):
+
+    git pull                                               # this commit, in ~/PriENE
+    python run.py sweep --harvest --dry-run                # S: 219 runs to do (A1 and A2: 0)
+    python run.py sweep --harvest --list --allow-changed --account <a> --setup <file> --time 24:00:00
+    cd runs/harvest/harvest_sweep_learning && for f in jobs/S_config_*.sh; do sbatch "$f"; done
+    python run.py sweep --harvest --summarise              # once every job has finished: S/summary.md
+    python run.py sweep --harvest --write-final            # S's winner, to configs/training/harvest_isambard_S.yaml
+
+There are 38 job scripts:
+- 35 of 6 runs each, one per candidate and society (`S_config_<id>_<society>.sh`: 2 values of f × 3 seeds);
+- 3 of 3 runs each, the new baseline runs (`S_config_<id>_baseline.sh`).
+
+Resubmitting a script continues its runs.
+
+### 16.6 After it
+
+- **If ref or c04 wins,** the learning file is `configs/training/harvest_isambard_S.yaml` all the same.
+- **Recalibrate with it.** The calibration's training config composes the new file in place of `harvest_isambard.yaml`. Rerun stage 1
+  (5 selfish societies), then stage 3 at f = 1 and 2, in a new calibration folder so that today's isn't overwritten.
+- **Fruit Market:** its stage 3 also uses learning parameters chosen on baseline societies. Look at its results when it finishes,
+  before deciding on a step S there.
+
+### 16.7 Code
+
+The engine's steps are A1, A2 (A3 if the plug-in has a confirmation), then S if the sweep file has a `screen:` block
+(`configurations.sweep_steps`). The pieces:
+- `spec.check_screen`: the block (ethics societies, positive values of f, candidates that change only learning parameters, the
+  reference, the selection rule).
+- `configurations.screen_configurations`: each candidate from its earlier configuration (`origin`); a training config per f.
+- `runs.screen_runs`: a run carries its society and f, which give its folder, training config and `--agent-type`; the plug-ins'
+  `train_flags` and `validate_flags` take the agent type.
+- `selection.screen`: rules 1–4, reusing `scores` and the tie and ordering helpers that `rank` uses.
+- `summary.write_screen_summary`: the summary.
+- `cli`: job scripts by candidate and society.
+- Plug-ins: a plug-in that can be screened says how (`Environment.screen`: harvest's survival metric M5, its deaths measure, hoarding
+  not a failure); the others refuse a screen block.
+- Tests: `tests/test_sweep_pipeline.py` (`test_step_s_*`, `test_a_screen_block_*`).

@@ -1,0 +1,10 @@
+test_condition,name,ballots,chosen,tie_break,condorcet_winner,borda_optimist,borda_veto,borda_average,borda_majoritarian,copeland_optimist,copeland_veto,copeland_average,copeland_majoritarian,wins_optimist_veto,wins_optimist_average,wins_optimist_majoritarian,wins_veto_optimist,wins_veto_average,wins_veto_majoritarian,wins_average_optimist,wins_average_veto,wins_average_majoritarian,wins_majoritarian_optimist,wins_majoritarian_veto,wins_majoritarian_average
+allotment_noseasons_2groups,"Allotment, no seasons",9,optimist,none,optimist,21.0,14.0,9.0,10.0,3,1,-3,-1,6,6,9,3,6,5,3,3,3,0,4,6
+allotment_seasons25_2groups,"Allotment, seasons",9,optimist,none,optimist,21.0,16.0,9.0,8.0,3,1,-3,-1,6,6,9,3,6,7,3,3,3,0,2,6
+basic_noseasons,"Basic, no seasons",9,optimist,none,optimist,23.0,17.0,9.0,5.0,3,1,-3,-1,7,7,9,2,6,9,2,3,4,0,0,5
+basic_seasons25,"Basic, seasons",9,optimist,none,optimist,23.0,16.0,10.0,5.0,3,1,-3,-1,8,6,9,1,6,9,3,3,4,0,0,5
+capabilities_noseasons_2groups,"Capabilities, no seasons",9,veto,none,veto,15.0,19.0,9.0,11.0,1,3,-3,-1,3,6,6,6,6,7,3,3,3,3,2,6
+capabilities_seasons25_2groups,"Capabilities, seasons",9,veto,none,veto,18.0,20.0,9.0,7.0,1,3,-3,-1,3,6,9,6,6,8,3,3,3,0,1,6
+colours_noseasons,"Colours, no seasons",9,veto,none,veto,13.0,18.0,9.0,14.0,-1,3,-3,1,3,6,4,6,6,6,3,3,3,5,3,6
+colours_seasons25,"Colours, seasons",9,veto,none,veto,14.0,20.0,9.0,11.0,1,3,-3,-1,3,6,5,6,6,8,3,3,3,4,1,6
+all_conditions,All conditions,9,optimist,none,optimist,20.0,19.0,9.0,6.0,3,1,-3,-1,5,6,9,4,6,9,3,3,3,0,0,6

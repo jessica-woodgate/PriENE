@@ -44,7 +44,7 @@ MAX_DAYS = 10
 TRAIN_EPISODES = 10
 TEST_EPISODES = 4
 SEASON_LENGTH = 3
-#graphs: images aren't compared (their bytes carry metadata such as the matplotlib version); the data behind them (CSVs, text) is
+#images aren't compared (their bytes carry metadata such as the matplotlib version)
 IMAGE_EXTENSIONS = (".png", ".pdf", ".svg", ".jpg")
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 
@@ -120,12 +120,9 @@ def build_runs():
     # baseline agents trained alone (the loop above trains them only alongside other types)
     runs["colours_noseasons_homogeneous_baseline"] = [train_step("colours", False, "homogeneous", "baseline"),
                                                       test_step("colours", False, "homogeneous", "baseline", TRAINED)]
-    # the paper's workflow: every agent type trained in basic, then tested in the other scenarios, with graphs of the colours tests
-    # (run.py graphs: current_run, colours, 4 agents, no seasons, homogeneous, rule-based norms written)
+    # the paper's workflow: every agent type trained in basic, then tested in the other scenarios
     colours_test = test_step("colours", False, "homogeneous", "all", TRAINED, episodes=3)
-    colours_test["keep_results"] = True
-    graphs = {"mode": "graphs", "answers": ["current_run", "colours", "4", "n", "homogeneous", "y"], "episodes": 0}
-    runs["paper_all_types"] = [train_step("basic", False, "homogeneous", "all", episodes=3), colours_test, graphs] + [
+    runs["paper_all_types"] = [train_step("basic", False, "homogeneous", "all", episodes=3), colours_test] + [
         test_step(scenario, False, "homogeneous", "all", TRAINED, episodes=2) for scenario in ["capabilities", "allotment"]]
     # more agents and allocations
     runs["allotment_6agents_3allotments_mixed"] = [

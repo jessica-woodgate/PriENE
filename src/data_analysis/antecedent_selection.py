@@ -8,8 +8,6 @@ src/fruit_market/antecedent_schema.py), and the candidates, labels and boundarie
         # the same search, then a feature chosen by hand added to what it chose: refused unless it lowers the loss for every held-out
         # training seed, and recorded as added by hand (best_by_size.csv, summary.md, the artefact's selection.added_by_hand). Writes
         # analysis/antecedent_selection_v2_plus_<feature>/
-    python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --scoring accuracy --out <folder>
-        # the first selection, reproduced (below)
     python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --refit <antecedent.json> --buckets 4
         # the bucket-boundary sensitivity check: the chosen features, refitted into quartiles (refit)
 
@@ -31,23 +29,11 @@ Outputs, in <experiment>/analysis/antecedent_selection_v2/ (or --out), which mus
     best_by_size.csv       the best antecedent of each size: features, mean and per-seed loss, share explained, whether it was accepted
     search_trials.csv      every antecedent scored (the main fit): mean and per-seed loss, share explained; by size, then loss
     share_explained.csv    per society x condition: loss, the empty antecedent's, share of uncertainty explained (also per held-out seed),
-                           balanced accuracy of the most common action (under the scoring labels, and under the norms' own as the first
-                           selection had it), the fallback share
+                           balanced accuracy of the most common action (under the scoring labels, and under the norms' own), the
+                           fallback share
     share_explained_by_action.csv  the same per action, with its steps
     steps_per_scored_action.csv    steps_per_action.csv under the scoring labels, which check 4 reads
     raw_check.csv          the chosen antecedent's loss from the counts and from the raw steps, per society x condition and held-out seed
-    boundaries.csv, distinct_antecedents.csv, pilot_checks.csv, stability.csv, steps_per_action.csv, behaviour_base_sizes.csv,
-    well_being_scale.csv, summary.md, provenance.json (with how long each part took): as below
-
---scoring accuracy is the first selection (14 Dec 2026), kept so it can be reproduced: no comparison candidates, the norms' own labels,
-fidelity is balanced accuracy of the prediction table's most common actions, averaged over held-out seeds and then over society x condition
-pairs, and the features are added greedily until the best raises it by under min_gain (1 percentage point) or there are max_features (6).
-Its outputs, in <experiment>/analysis/antecedent_selection/ (or --out):
-    antecedent.json        the chosen antecedent, which later runs load (src/antecedent.py describes its format)
-    selection.csv          the chosen features in order: round, feature, fidelity after adding it, gain
-    selection_trials.csv   every candidate's fidelity in every round (the main fit)
-    fidelity.csv           per society x condition: fidelity (mean over held-out seeds), each held-out seed's, the fallback share
-    fidelity_by_action.csv per society x condition x action: share predicted correctly (mean over held-out seeds it occurs in), steps
     boundaries.csv         every candidate's boundaries and labels (the main fit)
     distinct_antecedents.csv  distinct antecedents of the chosen features, overall and per society x condition
     pilot_checks.csv       the four pilot-size checks, each passed or not, with what it found
@@ -56,19 +42,18 @@ Its outputs, in <experiment>/analysis/antecedent_selection/ (or --out):
     behaviour_base_sizes.csv  per society x condition: distinct (antecedent, action) pairs per agent per episode under the chosen
                            antecedent (the size its behaviour base reaches), mean, 95th percentile and max, and the share over the cap
     well_being_scale.csv   the observation's well-being against the ethics vector's, per society x condition
-    summary.md, provenance.json
+    summary.md, provenance.json (with how long each part took)
 Every file's rows are in a fixed order (sorted by society, condition, then the rest).
+
+The first selection (14 Dec 2026, by balanced accuracy; its results are in the pilot's analysis/antecedent_selection/) was replaced by this
+one and its code removed: git tag pre-analysis-cleanup, --scoring accuracy.
 """
 import argparse
 import concurrent.futures
 import glob
-import hashlib
 import importlib
 import json
 import os
-import platform
-import subprocess
-import sys
 import time
 
 import numpy as np
@@ -76,19 +61,18 @@ import pandas as pd
 
 from src import antecedent as ant
 from src.data_analysis import antecedent_scoring as scoring
+from src.data_analysis.shared.provenance import checksums, file_sha256, provenance
 from src.step_log import FILE_PREFIX, FILE_SUFFIX
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEMAS = {"harvest": "src.harvest.antecedent_schema", "fruit_market": "src.fruit_market.antecedent_schema",
            "commons_harvest": "src.commons_harvest.antecedent_schema"}
-MIN_GAIN = 0.01
-MAX_FEATURES = 6
 STABILITY_EPISODES = (50, 100, 200)
 FALLBACK_LIMIT = 0.05
 MIN_ACTION_STEPS = 30
 BEHAVIOUR_CAP = 100
-#where each scoring writes by default: the first selection (accuracy) keeps its own folder
-OUT = {"log_loss": os.path.join("analysis", "antecedent_selection_v2"), "accuracy": os.path.join("analysis", "antecedent_selection")}
+#where it writes by default (analysis/antecedent_selection is the first selection's)
+OUT = os.path.join("analysis", "antecedent_selection_v2")
 #check 1: the share explained changes little if by less than this
 STABLE_SHARE = 0.01
 #the counts' scores and the raw steps' must agree to this
@@ -211,9 +195,8 @@ def scan(task):
             "rows": len(frame), "histograms": histograms, "well_being": _well_being_check(frame, steps, schema, num_agents)}
 
 
-def fit_specs(scans, schema, num_agents, blocks, buckets=ant.BUCKETS, comparisons=True):
+def fit_specs(scans, schema, num_agents, blocks, buckets=ant.BUCKETS):
     """
-    The fitted candidates; comparisons False leaves out those comparing own with others' well-being, which the first selection didn't have.
     Every candidate fitted on the episode blocks given: each society x condition counts equally, its weight spread evenly over its values
     (agent-steps; for well-being, own and living others' values pooled), into buckets quantiles (3: tertiles, the main analysis; 4:
     quartiles, the sensitivity check). Returns the fitted specs (sorted by name) and the well-being boundaries
@@ -221,7 +204,7 @@ def fit_specs(scans, schema, num_agents, blocks, buckets=ant.BUCKETS, comparison
     by_group = {}
     for s in scans:
         by_group.setdefault((s["society"], s["condition"]), []).append(s)
-    specs = [spec for spec in ant.candidates(schema) if comparisons or spec["kind"] != "comparison"]
+    specs = ant.candidates(schema)
 
     def boundaries_for(name):
         values, weights = [], []
@@ -254,14 +237,13 @@ def fit_specs(scans, schema, num_agents, blocks, buckets=ant.BUCKETS, comparison
 def encode(task):
     """
     Pass 2 for one log: for each fit, the codes (a label's position in its candidate's vocabulary) of every candidate for the log's steps
-    in that fit's episodes, with each step's action, episode and agent
+    in that fit's episodes, with each step's action and episode
     """
     path, num_agents, observation_size, fitted_by_fit, fit_list = task
     frame = pd.read_csv(path)
     steps = ant.Steps.from_log(frame, num_agents, observation_size)
     episode = frame["episode"].to_numpy(dtype=np.int64)
-    out = {"action": frame["norm_label"].astype(str).to_numpy(), "episode": episode,
-           "agent": frame["agent_id"].to_numpy(dtype=np.int64), "codes": {}}
+    out = {"action": frame["norm_label"].astype(str).to_numpy(), "episode": episode, "codes": {}}
     for fit in fit_list:
         rows = in_fit(episode, fit)
         sub = ant.Steps(steps.obs[rows], steps.own[rows], steps.others[rows], steps.dead_others[rows])
@@ -281,61 +263,13 @@ def collapse_log(task):
                                      action[in_fit(encoded["episode"], fit)], len(actions)) for fit in fit_list}
 
 
-class Encoded:
-    """
-    One fit's steps as integers: codes (steps x candidates), radix (labels per candidate), action (coded alphabetically, actions), group
-    (index into groups, sorted (society, condition)), seed (training seed), episode, agent, log (index into the logs)
-    """
-    def __init__(self, names, radix, codes, action, actions, group, groups, seed, episode, agent, log):
-        self.names, self.radix, self.codes = list(names), np.asarray(radix, dtype=np.int64), codes
-        self.action, self.actions, self.group, self.groups = action, list(actions), group, list(groups)
-        self.seed, self.episode, self.agent, self.log = seed, episode, agent, log
-        order = np.argsort(group, kind="stable")
-        self._order = order
-        self._starts = np.searchsorted(group[order], np.arange(len(self.groups) + 1), side="left")
-
-    def group_rows(self, g):
-        return self._order[self._starts[g]:self._starts[g + 1]]
-
-    def keys(self, features, rows=None):
-        """Each step's antecedent as one integer: the features' codes in mixed radix (unique per combination of labels)"""
-        codes = self.codes if rows is None else self.codes[rows]
-        key = np.zeros(len(codes), dtype=np.int64)
-        for name in features:
-            f = self.names.index(name)
-            key = key * self.radix[f] + codes[:, f].astype(np.int64)
-        return key
-
-
-# ── fidelity (Step 1C) ────────────────────────────────────────────
-
-def fold_counts(key, seed, action, n_actions):
-    """
-    For one society x condition: for each held-out training seed (sorted), the prediction table from the other seeds' steps alone, scored
-    on the held-out seed's: its steps of each action, those predicted correctly, and those whose antecedent the table hasn't (fallback).
-    A row's prediction is its most common action; a tie goes to the action most common over the table's steps, then the first
-    alphabetically (actions are coded alphabetically); an antecedent not in the table is predicted the most common action
-    """
-    seeds = np.unique(seed)
-    if len(seeds) < 2:
-        raise ValueError("leave-one-training-seed-out needs at least two training seeds")
-    unique_keys, row_of = np.unique(key, return_inverse=True)
-    n_keys, n_seeds = len(unique_keys), len(seeds)
-    seed_index = np.searchsorted(seeds, seed)
-    counts = np.bincount((row_of * n_seeds + seed_index) * n_actions + action,
-                         minlength=n_keys * n_seeds * n_actions).reshape(n_keys, n_seeds, n_actions)
-    total = counts.sum(axis=1)
-    folds = []
-    for s in range(n_seeds):
-        test = counts[:, s, :]
-        train = total - test
-        folds.append({"seed": int(seeds[s]), **score_fold(train, test)})
-    return folds
-
+# ── predicting the most common action (reported beside the log-loss) ─
 
 def score_fold(train, test):
     """
-    One held-out seed: train and test are (antecedents x actions) step counts, the table built from train alone. Returns each action's
+    One held-out seed: train and test are (antecedents x actions) step counts, the prediction table built from train alone. A row's
+    prediction is its most common action; a tie goes to the action most common over the table's steps, then the first alphabetically
+    (actions are coded alphabetically); an antecedent not in the table falls back to the most common action. Returns each action's
     held-out steps (n), those predicted correctly (correct), the held-out steps that fell back (fallback), and balanced accuracy (the
     mean over the actions the held-out seed has of the share predicted correctly)
     """
@@ -355,72 +289,6 @@ def score_fold(train, test):
             "balanced_accuracy": float(np.mean(correct[present] / n[present])), "table": predicted}
 
 
-def fidelity(data, features, details=False):
-    """
-    The antecedent's fidelity: for each society x condition, the mean over held-out training seeds of balanced accuracy; then the mean
-    over society x condition pairs, each counting equally. With details, also each pair's folds
-    """
-    by_group, folds_by_group = [], []
-    for g in range(len(data.groups)):
-        rows = data.group_rows(g)
-        folds = fold_counts(data.keys(features, rows), data.seed[rows], data.action[rows], len(data.actions))
-        by_group.append(np.mean([f["balanced_accuracy"] for f in folds]))
-        folds_by_group.append(folds)
-    score = float(np.mean(by_group))
-    return (score, by_group, folds_by_group) if details else score
-
-
-def fidelity_reference(steps, features):
-    """
-    The string version the integer one is checked against (docs/norms_analysis.md, Step 1C): steps has one row per living agent-step,
-    with society, condition, training_seed, action and a label column per candidate
-    """
-    antecedent = steps[features].astype(str).agg(",".join, axis=1) if features else pd.Series("", index=steps.index)
-    steps = steps.assign(antecedent=antecedent)
-    by_group = []
-    for _, s in steps.groupby(["society", "condition"]):
-        by_seed = []
-        for held in sorted(s["training_seed"].unique()):
-            train, test = s[s["training_seed"] != held], s[s["training_seed"] == held]
-            overall = train["action"].value_counts()
-            order = sorted(overall.index, key=lambda a: (-overall[a], a))
-            counts = train.groupby(["antecedent", "action"]).size().unstack(fill_value=0)
-            table = counts.apply(lambda row: min(row[row == row.max()].index, key=order.index), axis=1)
-            predicted = test["antecedent"].map(table).fillna(order[0])
-            by_seed.append((predicted == test["action"]).groupby(test["action"]).mean().mean())
-        by_group.append(np.mean(by_seed))
-    return float(np.mean(by_group))
-
-
-# ── choosing the features (Step 1D) ───────────────────────────────
-
-def choose_features(data, min_gain=MIN_GAIN, max_features=MAX_FEATURES, log=None):
-    """
-    Greedy forward selection: from the empty antecedent (every step the same string, so the most common action everywhere), add the
-    candidate that raises fidelity most (ties to the first alphabetically), until the best raises it by less than min_gain or there are
-    max_features. Returns (chosen features, [(feature, fidelity, gain)], every trial as rows, baseline fidelity)
-    """
-    chosen, score = [], fidelity(data, [])
-    baseline = score
-    steps, trials = [], []
-    while len(chosen) < max_features:
-        candidates = sorted(name for name in data.names if name not in chosen)
-        if not candidates:
-            break
-        results = {name: fidelity(data, chosen + [name]) for name in candidates}
-        for name in candidates:
-            trials.append({"round": len(chosen) + 1, "feature": name, "fidelity": results[name], "gain": results[name] - score})
-        best = max(candidates, key=results.get)
-        if log:
-            log(f"  round {len(chosen) + 1}: best {best} {results[best]:.4f} (gain {results[best] - score:+.4f})")
-        if results[best] - score < min_gain:
-            break
-        chosen.append(best)
-        steps.append((best, results[best], results[best] - score))
-        score = results[best]
-    return chosen, steps, trials, baseline
-
-
 # ── the run ───────────────────────────────────────────────────────
 
 def _map(function, tasks, workers):
@@ -430,15 +298,7 @@ def _map(function, tasks, workers):
         return list(pool.map(function, tasks))
 
 
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        for block in iter(lambda: file.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def prepare(folder, environment=None, workers=1, stability_episodes=STABILITY_EPISODES, comparisons=True, log=print):
+def prepare(folder, environment=None, workers=1, stability_episodes=STABILITY_EPISODES, log=print):
     """
     Pass 1 over every step log under folder: fit each fit's boundaries. Returns a dict with the fits, their fitted specs and well-being
     boundaries, the actions, the society x condition groups, the logs and the scans
@@ -470,7 +330,7 @@ def prepare(folder, environment=None, workers=1, stability_episodes=STABILITY_EP
         #the blocks (between edges) a fit's episodes cover: block b holds episodes in (edges[b-1], edges[b]]
         lo, hi = fit[1], fit[2] if fit[2] is not None else last
         blocks = [b for b in range(len(edges) + 1) if (edges[b - 1] if b else 0) < hi and (edges[b] if b < len(edges) else np.inf) >= lo]
-        fitted_by_fit[fit[0]], well_being_by_fit[fit[0]] = fit_specs(scans, schema, num_agents, blocks, comparisons=comparisons)
+        fitted_by_fit[fit[0]], well_being_by_fit[fit[0]] = fit_specs(scans, schema, num_agents, blocks)
     return {"environment": environment, "num_agents": num_agents, "observation_size": observation_size, "schema": schema,
             "paths": paths, "scans": scans, "fits": fit_list, "specs": fitted_by_fit, "well_being": well_being_by_fit,
             "episodes": episodes, "half": half, "actions": sorted({a for s in scans for a in s["actions"]}),
@@ -496,98 +356,9 @@ def load_counts(folder, environment=None, workers=1, stability_episodes=STABILIT
     return loaded
 
 
-def load(folder, environment=None, workers=1, stability_episodes=STABILITY_EPISODES, log=print):
-    """prepare without the comparison candidates, then pass 2 (the first selection's): data is each fit's Encoded steps"""
-    loaded = prepare(folder, environment, workers, stability_episodes, comparisons=False, log=log)
-    num_agents, observation_size, paths, scans = (loaded[key] for key in ["num_agents", "observation_size", "paths", "scans"])
-    fit_list, actions, groups = loaded["fits"], loaded["actions"], loaded["groups"]
-    encoded = _map(encode, [(path, num_agents, observation_size, loaded["specs"], fit_list) for path in paths], workers)
-    action_code = {a: i for i, a in enumerate(actions)}
-    data = {}
-    for fit in fit_list:
-        specs = loaded["specs"][fit[0]]
-        parts = {key: [] for key in ["codes", "action", "group", "seed", "episode", "agent", "log"]}
-        for i, (s, e) in enumerate(zip(scans, encoded)):
-            rows = in_fit(e["episode"], fit)
-            n = int(rows.sum())
-            parts["codes"].append(e["codes"][fit[0]])
-            parts["action"].append(np.array([action_code[a] for a in e["action"][rows]], dtype=np.int64))
-            parts["group"].append(np.full(n, groups.index((s["society"], s["condition"])), dtype=np.int64))
-            parts["seed"].append(np.full(n, s["training_seed"], dtype=np.int64))
-            parts["episode"].append(e["episode"][rows])
-            parts["agent"].append(e["agent"][rows])
-            parts["log"].append(np.full(n, i, dtype=np.int64))
-        data[fit[0]] = Encoded([s["name"] for s in specs], [len(s["vocabulary"]) for s in specs],
-                               np.concatenate(parts["codes"]), np.concatenate(parts["action"]), actions,
-                               np.concatenate(parts["group"]), groups, np.concatenate(parts["seed"]), np.concatenate(parts["episode"]),
-                               np.concatenate(parts["agent"]), np.concatenate(parts["log"]))
-    return {**loaded, "data": data}
-
-
 def _group_columns(groups, g):
     society, condition = groups[g]
     return {"society": society, "condition": condition}
-
-
-def fidelity_tables(data, features):
-    """fidelity.csv and fidelity_by_action.csv for the chosen features"""
-    score, by_group, folds_by_group = fidelity(data, features, details=True)
-    rows, action_rows = [], []
-    for g, folds in enumerate(folds_by_group):
-        fallback = sum(f["fallback"] for f in folds) / sum(f["steps"] for f in folds)
-        rows.append({**_group_columns(data.groups, g), "fidelity": by_group[g], "fallback_share": fallback,
-                     **{f"fidelity_held_out_seed_{f['seed']}": f["balanced_accuracy"] for f in folds}})
-        for a, action in enumerate(data.actions):
-            shares = [f["correct"][a] / f["n"][a] for f in folds if f["n"][a] > 0]
-            if not shares:
-                continue
-            action_rows.append({**_group_columns(data.groups, g), "action": action, "share_correct": float(np.mean(shares)),
-                                "held_out_seeds_with_action": len(shares), "steps": int(sum(f["n"][a] for f in folds)),
-                                "predicted_correctly": int(sum(f["correct"][a] for f in folds))})
-    return score, pd.DataFrame(rows), pd.DataFrame(action_rows)
-
-
-def distinct_antecedents(data, features):
-    keys = data.keys(features)
-    rows = [{"society": "all", "condition": "all", "distinct_antecedents": int(len(np.unique(keys)))}]
-    for g in range(len(data.groups)):
-        rows.append({**_group_columns(data.groups, g), "distinct_antecedents": int(len(np.unique(keys[data.group_rows(g)])))})
-    return pd.DataFrame(rows)
-
-
-def steps_per_action(data):
-    frame = pd.DataFrame({"group": data.group, "training_seed": data.seed, "action": data.action})
-    counts = frame.groupby(["group", "training_seed", "action"]).size().rename("steps").reset_index()
-    #every action the society x condition takes, for every seed, so an action a network never took shows as 0
-    full = []
-    for g, group_counts in counts.groupby("group"):
-        seeds = sorted(frame.loc[frame["group"] == g, "training_seed"].unique())
-        index = pd.MultiIndex.from_product([seeds, sorted(group_counts["action"].unique())], names=["training_seed", "action"])
-        table = group_counts.set_index(["training_seed", "action"])["steps"].reindex(index, fill_value=0).reset_index()
-        table.insert(0, "condition", data.groups[g][1])
-        table.insert(0, "society", data.groups[g][0])
-        full.append(table)
-    out = pd.concat(full, ignore_index=True)
-    out["action"] = [data.actions[a] for a in out["action"]]
-    return out.sort_values(["society", "condition", "training_seed", "action"]).reset_index(drop=True)
-
-
-def behaviour_base_sizes(data, features, cap=BEHAVIOUR_CAP):
-    """Per society x condition: the distinct (antecedent, action) pairs each agent used in each episode (its behaviour base's size)"""
-    keys = data.keys(features) * len(data.actions) + data.action
-    rows = []
-    for g in range(len(data.groups)):
-        r = data.group_rows(g)
-        unit = (data.log[r] * (int(data.agent.max()) + 1) + data.agent[r]) * (int(data.episode.max()) + 1) + data.episode[r]
-        order = np.lexsort((keys[r], unit))
-        u, k = unit[order], keys[r][order]
-        new = np.ones(len(u), dtype=bool)
-        new[1:] = (u[1:] != u[:-1]) | (k[1:] != k[:-1])
-        _, sizes = np.unique(u[new], return_counts=True)
-        rows.append({**_group_columns(data.groups, g), "agent_episodes": int(len(sizes)), "mean": float(sizes.mean()),
-                     "p95": float(np.percentile(sizes, 95)), "max": int(sizes.max()), "share_over_cap": float(np.mean(sizes > cap)),
-                     "cap": cap})
-    return pd.DataFrame(rows)
 
 
 def well_being_scale(scans):
@@ -636,25 +407,6 @@ def boundaries_table(specs):
     return pd.DataFrame(rows)
 
 
-def pilot_checks(selections, fidelity_table, steps_table, main_fit="all"):
-    """The four pilot-size checks (docs/norms_analysis.md, How many pilot episodes), each passed or not with what it found"""
-    rows = []
-    stable = [name for name in selections if name.startswith("first_")]
-    sequences = {name: selections[name]["chosen"] for name in stable + [main_fit]}
-    main = selections[main_fit]
-    same = all(sequences[name] == main["chosen"] for name in stable)
-    changes = {name: abs(selections[name]["fidelity"] - main["fidelity"]) for name in stable}
-    rows.append({"check": "1. stable as episodes are added", "passed": bool(same and all(c < MIN_GAIN for c in changes.values())),
-                 "found": "; ".join(f"{name}: {', '.join(seq) or '(none)'} ({selections[name]['fidelity']:.4f})"
-                                    for name, seq in sequences.items())})
-    halves = [selections.get("half_1"), selections.get("half_2")]
-    if all(halves):
-        rows.append({"check": "2. two halves agree", "passed": halves[0]["chosen"] == halves[1]["chosen"],
-                     "found": f"first half: {', '.join(halves[0]['chosen']) or '(none)'}; second half: "
-                              f"{', '.join(halves[1]['chosen']) or '(none)'}"})
-    return pd.DataFrame(rows + [_fallback_check(fidelity_table), _action_steps_check(steps_table, "steps_per_action.csv")])
-
-
 def _fallback_check(table):
     worst = table.loc[table["fallback_share"].idxmax()]
     return {"check": f"3. under {FALLBACK_LIMIT:.0%} of held-out steps fall back",
@@ -669,20 +421,6 @@ def _action_steps_check(steps_table, file):
             "passed": short.empty,
             "found": "all do" if short.empty else f"{len(short)} of {len(steps_table)} cells under {MIN_ACTION_STEPS}: " +
             ", ".join(sorted(set(short["action"]))) + f" ({file})"}
-
-
-def provenance(folder, out, arguments, inputs):
-    def git(*command):
-        try:
-            return subprocess.run(["git", "-C", REPO, *command], capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
-    versions = {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}
-    outputs = {name: _sha256(os.path.join(out, name)) for name in sorted(os.listdir(out)) if name != "provenance.json"}
-    return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", "src")),
-            "command": [os.path.basename(sys.executable)] + sys.argv, "arguments": arguments, "versions": versions,
-            "machine": {"system": platform.system(), "architecture": platform.machine()},
-            "inputs": {os.path.relpath(path, folder): _sha256(path) for path in inputs}, "outputs": outputs}
 
 
 # ── the selection by log-loss ─────────────────────────────────────
@@ -750,7 +488,8 @@ def share_tables(counts, scored, features, smoothing):
 
 
 def count_tables(counts, features):
-    """distinct_antecedents.csv and steps_per_action.csv (distinct_antecedents, steps_per_action), from the counts"""
+    """distinct_antecedents.csv and steps_per_action.csv, from the counts. An action a network never took is there with 0 steps, if its
+    society x condition takes it"""
     occurs = counts.tables(features).sum(axis=(2, 3)) > 0
     distinct = [{"society": "all", "condition": "all", "distinct_antecedents": int(occurs.any(axis=0).sum())}]
     distinct += [{**_group_columns(counts.groups, g), "distinct_antecedents": int(occurs[g].sum())} for g in range(len(counts.groups))]
@@ -762,8 +501,9 @@ def count_tables(counts, features):
 
 
 def log_loss_checks(selections, share_table, steps_table):
-    """The four pilot-size checks for the selection by log-loss. Check 1: from some point on, the same subset is chosen and the share
-    explained changes by less than STABLE_SHARE, so the largest number of episodes short of them all must agree with them all"""
+    """The four pilot-size checks (docs/norms_analysis.md, How many pilot episodes), each passed or not with what it found. Check 1: from
+    some point on, the same subset is chosen and the share explained changes by less than STABLE_SHARE, so the largest number
+    of episodes short of them all must agree with them all"""
     def found(names):
         return "; ".join(f"{name}: {', '.join(selections[name]['chosen']) or '(none)'} ({selections[name]['share']:.2%} explained)"
                          for name in names)
@@ -790,7 +530,7 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
     """The whole selection by balanced log-loss (see the module docstring); returns its tables and the artefact. add_features: features
     chosen by hand, added to the search's choice (on each stability subset too, so the pilot-size checks compare the whole antecedent)"""
     folder = os.path.abspath(folder)
-    out = os.path.abspath(out or os.path.join(folder, OUT["log_loss"] + "".join(f"_plus_{name}" for name in add_features)))
+    out = os.path.abspath(out or os.path.join(folder, OUT + "".join(f"_plus_{name}" for name in add_features)))
     _refuse_existing(out)
     timings, started = {}, time.perf_counter()
 
@@ -887,7 +627,7 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
                  "smoothing": smoothing, "max_features": max_features, "stability_episodes": list(stability_episodes),
                  "add_features": list(add_features)}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump({**provenance(folder, out, arguments, loaded["paths"]), "seconds": timings}, file, indent=2)
+        json.dump({**provenance(out, arguments, checksums(loaded["paths"], folder)), "seconds": timings}, file, indent=2)
         file.write("\n")
     log(f"chosen: {', '.join(chosen) or '(none)'}; {main['share']:.2%} of uncertainty explained; {timings['total']:.0f} s; written to {out}")
     return {"out": out, "chosen": chosen, "selections": selections, "share_table": share_table, "action_table": action_table,
@@ -955,69 +695,7 @@ def write_log_loss_summary(out, loaded, main, counts, best, share_table, action_
         file.write("\n".join(lines))
 
 
-# ── the first selection, by accuracy ──────────────────────────────
-
-def run_accuracy(folder, out=None, environment=None, workers=1, min_gain=MIN_GAIN, max_features=MAX_FEATURES,
-                 stability_episodes=STABILITY_EPISODES, log=print):
-    """The whole first selection, by balanced accuracy (see the module docstring); returns its tables and the artefact"""
-    folder = os.path.abspath(folder)
-    out = os.path.abspath(out or os.path.join(folder, OUT["accuracy"]))
-    _refuse_existing(out)
-    loaded = load(folder, environment, workers, stability_episodes, log)
-    selections = {}
-    for fit in loaded["fits"]:
-        log(f"selection on {fit[0]}")
-        chosen, steps, trials, baseline = choose_features(loaded["data"][fit[0]], min_gain, max_features, log)
-        selections[fit[0]] = {"chosen": chosen, "steps": steps, "trials": trials, "baseline": baseline,
-                              "fidelity": steps[-1][1] if steps else baseline}
-    data, main = loaded["data"]["all"], selections["all"]
-    chosen = main["chosen"]
-    score, fidelity_table, action_table = fidelity_tables(data, chosen)
-    steps_table = steps_per_action(data)
-    checks = pilot_checks(selections, fidelity_table, steps_table)
-    os.makedirs(out)
-    selection = pd.DataFrame([{"round": i + 1, "feature": name, "fidelity": value, "gain": gain}
-                              for i, (name, value, gain) in enumerate(main["steps"])], columns=["round", "feature", "fidelity", "gain"])
-    selection.to_csv(os.path.join(out, "selection.csv"), index=False)
-    pd.DataFrame(main["trials"]).to_csv(os.path.join(out, "selection_trials.csv"), index=False)
-    fidelity_table.to_csv(os.path.join(out, "fidelity.csv"), index=False)
-    action_table.to_csv(os.path.join(out, "fidelity_by_action.csv"), index=False)
-    boundaries_table(loaded["specs"]["all"]).to_csv(os.path.join(out, "boundaries.csv"), index=False)
-    distinct = distinct_antecedents(data, chosen)
-    distinct.to_csv(os.path.join(out, "distinct_antecedents.csv"), index=False)
-    checks.to_csv(os.path.join(out, "pilot_checks.csv"), index=False)
-    pd.DataFrame([{"fit": name, "episodes": "-".join(str(e) for e in (fit[1], fit[2] or loaded["episodes"][-1])),
-                   "chosen": ", ".join(selections[name]["chosen"]), "fidelity": selections[name]["fidelity"],
-                   "baseline_fidelity": selections[name]["baseline"]}
-                  for fit in loaded["fits"] for name in [fit[0]]]).to_csv(os.path.join(out, "stability.csv"), index=False)
-    steps_table.to_csv(os.path.join(out, "steps_per_action.csv"), index=False)
-    bases = behaviour_base_sizes(data, chosen)
-    bases.to_csv(os.path.join(out, "behaviour_base_sizes.csv"), index=False)
-    scale = well_being_scale(loaded["scans"])
-    scale.to_csv(os.path.join(out, "well_being_scale.csv"), index=False)
-    specs = {spec["name"]: spec for spec in loaded["specs"]["all"]}
-    record = {"format": ant.FORMAT, "version": ant.VERSION, "environment": loaded["environment"], "num_agents": loaded["num_agents"],
-              "observation_size": loaded["observation_size"], "well_being_boundaries": loaded["well_being"]["all"],
-              "features": [specs[name] for name in chosen],
-              "fitted": {"on": "the pilot's step logs, every episode", "weighting": "each society x condition equally",
-                         "buckets": ant.BUCKETS,
-                         "episodes": [loaded["episodes"][0], loaded["episodes"][-1]],
-                         "groups": [{"society": s, "condition": c} for s, c in data.groups]},
-              "selection": {"experiment": os.path.relpath(folder, REPO), "min_gain": min_gain, "max_features": max_features,
-                            "baseline_fidelity": main["baseline"], "fidelity": score,
-                            "steps": [{"feature": name, "fidelity": value, "gain": gain} for name, value, gain in main["steps"]],
-                            "distinct_antecedents": int(distinct["distinct_antecedents"].iloc[0])}}
-    ant.write(os.path.join(out, "antecedent.json"), record)
-    write_summary(out, loaded, main, score, fidelity_table, action_table, distinct, checks, selections, bases, scale)
-    arguments = {"experiment": folder, "out": out, "environment": loaded["environment"], "workers": workers, "min_gain": min_gain,
-                 "max_features": max_features, "stability_episodes": list(stability_episodes)}
-    with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(folder, out, arguments, loaded["paths"]), file, indent=2)
-        file.write("\n")
-    log(f"chosen: {', '.join(chosen) or '(none)'}; fidelity {score:.4f}; written to {out}")
-    return {"out": out, "chosen": chosen, "fidelity": score, "selections": selections, "fidelity_table": fidelity_table,
-            "action_table": action_table, "checks": checks, "scale": scale, "record": record, "bases": bases}
-
+# ── the chosen features, refitted ─────────────────────────────────
 
 def refit(folder, artefact, buckets, out=None, workers=1, log=print):
     """
@@ -1060,7 +738,7 @@ def refit(folder, artefact, buckets, out=None, workers=1, log=print):
     record = {**main, "well_being_boundaries": well_being, "features": [by_name[s["name"]] for s in main["features"]],
               "fitted": {**main.get("fitted", {}), "buckets": buckets},
               "selection": {**main.get("selection", {}), "refitted_from": os.path.relpath(os.path.abspath(artefact), REPO),
-                            "refitted_from_sha256": _sha256(artefact),
+                            "refitted_from_sha256": file_sha256(artefact),
                             "note": f"the features {os.path.basename(artefact)} chose, in its order, refitted into {buckets} buckets; "
                                     "not chosen again, so the selection's scores are the main artefact's"}}
     os.makedirs(out)
@@ -1085,51 +763,22 @@ def refit(folder, artefact, buckets, out=None, workers=1, log=print):
         file.write("\n".join(lines))
     arguments = {"experiment": folder, "out": out, "refit": os.path.abspath(artefact), "buckets": buckets, "workers": workers}
     with open(os.path.join(out, "provenance.json"), "w") as file:
-        json.dump(provenance(folder, out, arguments, paths), file, indent=2)
+        json.dump(provenance(out, arguments, checksums(paths, folder)), file, indent=2)
         file.write("\n")
-    log(f"refitted into {buckets} buckets: {os.path.join(out, 'antecedent.json')} (SHA-256 {_sha256(os.path.join(out, 'antecedent.json'))})")
+    log(f"refitted into {buckets} buckets: {os.path.join(out, 'antecedent.json')} (SHA-256 {file_sha256(os.path.join(out, 'antecedent.json'))})")
     return {"out": out, "record": record, "boundaries": table}
-
-
-def write_summary(out, loaded, main, score, fidelity_table, action_table, distinct, checks, selections, bases, scale):
-    data = loaded["data"]["all"]
-    lines = [f"# Antecedent selection: {loaded['environment']}", "",
-             f"{len(loaded['paths'])} step logs; {len(data.groups)} society x condition pairs; {len(data.action):,} agent-steps; episodes "
-             f"{loaded['episodes'][0]}-{loaded['episodes'][-1]}. Fidelity is balanced accuracy, holding out each training seed in turn, "
-             "averaged over held-out seeds and then over society x condition pairs (docs/norms_analysis.md, Step 1C).", "",
-             "## Chosen features", "", f"Baseline (no features): {main['baseline']:.4f}.", "",
-             "| round | feature | fidelity | gain |", "|---|---|---|---|"]
-    lines += [f"| {i + 1} | {name} | {value:.4f} | {gain:+.4f} |" for i, (name, value, gain) in enumerate(main["steps"])]
-    lines += ["", f"Final fidelity {score:.4f}; {distinct['distinct_antecedents'].iloc[0]} distinct antecedents.", "",
-              "## Fidelity by society and condition", "", "| society | condition | fidelity | fallback |", "|---|---|---|---|"]
-    lines += [f"| {r.society} | {r.condition} | {r.fidelity:.4f} | {r.fallback_share:.2%} |" for r in fidelity_table.itertuples()]
-    lines += ["", "Per action: fidelity_by_action.csv.", "", "## Pilot-size checks", "", "| check | passed | found |", "|---|---|---|"]
-    lines += [f"| {r.check} | {'yes' if r.passed else 'no'} | {r.found} |" for r in checks.itertuples()]
-    lines += ["", "## Behaviour base sizes under the chosen antecedent", "",
-              f"Largest in any agent-episode: {int(bases['max'].max())} (cap {BEHAVIOUR_CAP}); share of agent-episodes over the cap: "
-              f"{bases['share_over_cap'].max():.2%} at most.", "", "## Well-being scale", "",
-              "The observation's well-being against the ethics vector's (well_being_scale.csv): " +
-              "; ".join(f"{which}: {', '.join(sorted(set(scale.loc[scale['well_being'] == which, 'verdict'])))}"
-                        for which in sorted(set(scale["well_being"]))) + ".", ""]
-    with open(os.path.join(out, "summary.md"), "w") as file:
-        file.write("\n".join(lines))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment_folder", help="The pilot's experiment folder, e.g. runs/harvest/harvest_norms_pilot")
-    parser.add_argument("--out", default=None, help=f"Where to write (default <experiment>/{OUT['log_loss']}, or with --scoring accuracy "
-                                                    f"<experiment>/{OUT['accuracy']}); must not exist")
-    parser.add_argument("--scoring", choices=sorted(OUT), default="log_loss",
-                        help="log_loss: balanced log-loss and the exhaustive search (default); accuracy: the first selection, reproduced")
+    parser.add_argument("--out", default=None, help=f"Where to write (default <experiment>/{OUT}); must not exist")
     parser.add_argument("--add-feature", action="append", default=[], metavar="FEATURE",
-                        help="log_loss: add this candidate, chosen by hand, to the features the search chose (repeat for several)")
-    parser.add_argument("--smoothing", type=float, default=scoring.SMOOTHING, help="log_loss: added to every action's count in a table")
+                        help="Add this candidate, chosen by hand, to the features the search chose (repeat for several)")
+    parser.add_argument("--smoothing", type=float, default=scoring.SMOOTHING, help="Added to every action's count in a table")
     parser.add_argument("--environment", choices=sorted(SCHEMAS), default=None, help="Default: from the runs' run.json")
     parser.add_argument("--workers", type=int, default=1, help="Logs read at once (processes)")
-    parser.add_argument("--min-gain", type=float, default=MIN_GAIN, help="accuracy: stop when the best addition raises fidelity by less "
-                                                                              "(fraction)")
-    parser.add_argument("--max-features", type=int, default=MAX_FEATURES)
+    parser.add_argument("--max-features", type=int, default=scoring.MAX_FEATURES)
     parser.add_argument("--stability-episodes", type=int, nargs="+", default=list(STABILITY_EPISODES),
                         help="The first-k episode subsets of the stability check; the halves split at half the largest")
     parser.add_argument("--refit", default=None, metavar="ANTECEDENT_JSON",
@@ -1137,17 +786,13 @@ def main():
                              "bucket-boundary sensitivity check); default out: the artefact's folder with _<buckets>_buckets after its name")
     parser.add_argument("--buckets", type=int, choices=[3, 4], default=4, help="With --refit: 4 for quartiles")
     args = parser.parse_args()
-    if args.add_feature and (args.refit or args.scoring == "accuracy"):
-        parser.error("--add-feature adds to the log-loss search's choice: not with --refit or --scoring accuracy")
+    if args.add_feature and args.refit:
+        parser.error("--add-feature adds to the search's choice: not with --refit")
     if args.refit:
         refit(args.experiment_folder, args.refit, args.buckets, args.out, args.workers)
         return
-    common = {"out": args.out, "environment": args.environment, "workers": args.workers, "max_features": args.max_features,
-              "stability_episodes": tuple(args.stability_episodes)}
-    if args.scoring == "accuracy":
-        run_accuracy(args.experiment_folder, min_gain=args.min_gain, **common)
-    else:
-        run_log_loss(args.experiment_folder, smoothing=args.smoothing, add_features=tuple(args.add_feature), **common)
+    run_log_loss(args.experiment_folder, args.out, args.environment, args.workers, args.smoothing, args.max_features,
+                 tuple(args.stability_episodes), tuple(args.add_feature))
 
 
 if __name__ == "__main__":
