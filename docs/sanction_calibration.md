@@ -2,7 +2,7 @@
 
 > **Implemented for harvest (8 Dec 2026), steps 1–8; see §9 for where the code differs from this plan and what is still to do.**
 > Fruit Market's spec was written on 14 Dec 2026, from its learning-parameter sweep's choice (A3:c01). **Results so far are in §10**
-> (harvest stage 1, Rule A, 14 Dec 2026; harvest stage 2, Rule B, 15 Dec 2026; harvest stage 3, 17 Dec 2026). **Since 15 Dec 2026 both environments calibrate with
+> (harvest stage 1, Rule A, 14 Dec 2026; harvest stage 2, Rule B, 15 Dec 2026; harvest stage 3, 17 Dec 2026; Fruit Market stage 3, 21 Dec 2026). **Since 15 Dec 2026 both environments calibrate with
 > Rule A only** (the specs' `rules: [A]`; §10.2 gives why). This file was `docs/sanction_calibration_plan.md` until 14 Dec 2026.
 >
 > **Plan (8 Dec 2026, revision 2).** It plans `src/sanction_calibration/`, which
@@ -942,3 +942,98 @@ than a move, so its files count against the project's quota) and linked from `ru
 Market's final experiments will need the same.
 
 **Next:** Fruit Market's stage 3 (68 of 140 training runs complete on 17 Dec 2026), then its compute and the same comparison.
+
+### 10.5 Fruit Market, stage 3: Rule A beside f = 1, 4 and 8 (21 Dec 2026)
+
+Every setup trained at Rule A's shared f = 20.55 (`<setup>_A`) and at hand-set f = 1, 4 and 8, five seeds each, until converged or
+2,000 episodes (13 runs needed a second 24-hour job), then rolled out as in §10.1. `--compute` at 2b5303e8 (clean); Rule A is as
+computed after stage 1 (§10.1's method; f_A 3.41–3.45 for veto, optimist, egalitarian and utilitarian, 13.3 majoritarian, 20.55
+average, 179.6 maximin). Columns as §10.3, with the grapples that connect per episode (selfish society: G_ext 161.9, 188.8 grapples;
+random by type: 19.3, 206.8).
+
+| Setup | f | G_ext | seed interval | S_own | S (selfish) | fire | grapples |
+|---|---|---|---|---|---|---|---|
+| utilitarian | 1 | 158.7 | [85.6, 231.8] | −0.76 | −8.91 | 0.043 | 263 |
+| | 4 | 104.4 | [84.2, 124.5] | 6.58 | | 0.032 | 219 |
+| | 8 | 92.7 | [55.0, 130.4] | 9.13 | | 0.032 | 221 |
+| | A (20.55) | 31.4 | [13.8, 48.9] | 17.12 | | 0.029 | 234 |
+| maximin | 1 | 178.0 | [131.8, 224.1] | 0.95 | 0.90 | 0.001 | 267 |
+| | 4 | 166.4 | [116.8, 216.1] | 0.93 | | 0.001 | 305 |
+| | 8 | 153.4 | [111.0, 195.8] | 0.92 | | 0.001 | 268 |
+| | A | 153.1 | [120.4, 185.9] | 0.91 | | 0.001 | 228 |
+| egalitarian | 1 | 166.3 | [130.6, 201.9] | 8.75 | 5.44 | 0.060 | 246 |
+| | 4 | 109.8 | [92.9, 126.6] | 12.40 | | 0.061 | 142 |
+| | 8 | 135.3 | [117.3, 153.3] | 3.39 | | 0.038 | 236 |
+| | A | 58.1 | [18.9, 97.2] | 10.69 | | 0.050 | 219 |
+| veto | 1 | 124.5 | [103.6, 145.4] | −18.55 | −37.61 | 0.025 | 291 |
+| | 4 | 120.4 | [102.4, 138.3] | −16.45 | | 0.024 | 255 |
+| | 8 | **0.5** | [0.0, 1.0] | −0.67 | | 0.001 | 445 |
+| | A | **0.0** | [0.0, 0.0] | −0.85 | | 0.001 | 432 |
+| optimist | 1 | 99.6 | [77.2, 122.1] | 31.21 | 34.06 | 0.046 | 158 |
+| | 4 | 102.7 | [67.1, 138.3] | 42.11 | | 0.055 | 183 |
+| | 8 | 90.3 | [67.5, 113.2] | 43.99 | | 0.057 | 110 |
+| | A | 59.3 | [45.5, 73.1] | 44.98 | | 0.060 | 120 |
+| majoritarian | 1 | 152.9 | [128.9, 176.9] | −1.60 | −1.23 | 0.014 | 349 |
+| | 4 | 132.0 | [100.6, 163.5] | 1.63 | | 0.017 | 234 |
+| | 8 | 124.7 | [89.2, 160.1] | 2.45 | | 0.015 | 220 |
+| | A | 97.1 | [63.0, 131.3] | 2.07 | | 0.017 | 327 |
+| average | 1 | 169.5 | [143.2, 195.8] | −1.08 | −0.86 | 0.014 | 192 |
+| | 4 | 141.6 | [100.1, 183.1] | −0.05 | | 0.017 | 264 |
+| | 8 | 129.8 | [88.2, 171.4] | 1.38 | | 0.016 | 299 |
+| | A | 82.6 | [59.2, 106.0] | 1.82 | | 0.016 | 166 |
+
+**What it shows** (from these summaries only; the training curves aren't examined yet):
+- **Veto collapses completely at f = 8 and at Rule A:** G_ext 0.5 and 0.0 in every seed (the random society earns 19.3), its sanction
+  almost never fires (0.001), and its agents grapple more than twice as often as the selfish society's (430–445 an episode). At f = 1
+  and 4 veto is a working society (G_ext 120–125) whose sanction total is about half the selfish society's negative one (−18.6 and
+  −16.5 against −37.6). The training reports would show whether these agents learned to do nothing but grapple, or never learned.
+- **No setup collapses at f = 1 or 4.** The lowest are optimist (100–103) and veto (120–124); harvest's egalitarian and veto collapse
+  at f = 1 (§10.3) has no counterpart here. Fruit Market's learning parameters (A3:c01) are therefore not shown to fail the ethics
+  societies at these sanction sizes; the collapse appears only with a large sanction, and only for veto.
+- **Rule A's f = 20.55 costs most setups most of their reward:** from f = 1 to A, G_ext falls by 80% for utilitarian (159 → 31), 65%
+  for egalitarian, 51% for average, 40% for optimist and 36% for majoritarian. The setups' own sanction totals rise (utilitarian −0.8 →
+  17.1; average −1.1 → 1.8), so the sanction does change behaviour, at a large cost in reward. At 20.55, four setups receive about six
+  times their own f_A (§10.1's warning, made concrete).
+- **Maximin's sanction hardly fires** (0.001 of agent-steps, as for the selfish society), so f barely matters to it; its G_ext falls
+  from 178 to 153 within overlapping intervals.
+- **Grappling isn't reduced.** Every ethics society grapples about as much as the selfish society or more (110–445 against 189), as
+  §8 expects: the sanction doesn't apply to grappling.
+- **The seed intervals are wide** (utilitarian at f = 1 from 86 to 232), so differences of less than about 40 in G_ext are uncertain
+  with five seeds.
+
+**The training curves** (each run's training report, its last 20 episodes against its first 20; total fruit eaten per episode is
+the society's 16 agents', selfish 670–840):
+- **Veto at f = 8 and at Rule A learns not to eat.** Fruit eaten falls from about 70 an episode while exploring to 2–6 by the middle of
+  training, and agents are hungry on about 95% of their steps (15,100 of 16,000). The veto sanction is negative for eating (it gives
+  the selfish society −37.6 an episode), and at f ≥ 8 avoiding it outweighs fruit's reward. It happens as exploration ends (the first
+  ~200 episodes), not late; the convergence monitor then finds the society stable and stops it at 440–560 episodes. At f = 4 veto
+  eats 320–365 an episode and keeps a sanction of −84 to −110 beside a reward of 160–180: eating still pays.
+- **Other setups at Rule A chase the sanction's approval instead.** Utilitarian's agents collect +240 to +630 of sanction an episode,
+  5–20 times their environment reward, and eat a third to two thirds of what selfish agents eat; egalitarian's do the same in four
+  seeds (+316 to +367), and its seed 1 stops eating as veto does (45 an episode). At 20.55 the shaped reward is mostly the sanction.
+  One run (utilitarian at A, seed 2) reached the 2,000-episode cap without converging.
+- **At f = 4 every society eats normally** (utilitarian 610–750, egalitarian 800–990, average 880–960, optimist 730–790), with
+  sanctions small beside the reward except optimist's (+230 an episode against a reward of 160–210: optimist approves whenever any
+  principle does).
+- The rollouts' G_ext at f = 4 is lower than the training curves suggest (utilitarian's training reward at f = 4 is close to the
+  selfish society's, its rollout G_ext 104 against 162); the rollouts are greedy at test seed 5000, and the gap isn't explained here.
+
+No rule chooses between the four values (`criterion.py` isn't built). By these results, Rule A's shared f is too large for Fruit
+Market: it collapses veto and costs five other setups 36–80% of their reward. f = 1 and 4 keep every society working.
+
+**Decision (21 Dec 2026): Fruit Market's sanction is a hand-set f = 4, chosen by judgement from these results, not by a rule.**
+- Rule A's 20.55 collapses veto and makes the sanction what the other setups learn from; f = 8 collapses veto too.
+- f = 4 keeps every society working, and the sanction still has an effect: the setups' own sanction totals move, and egalitarian and
+  optimist behave differently from the selfish society. At f = 1 it changes little for most setups.
+- 4 is close to the per-setup f_A of veto, optimist, egalitarian and utilitarian (3.4), so for those four the sanction per agent-step
+  is about as large as the selfish society's reward per agent-step, which is Rule A's aim, though not for the shared scope's reference
+  setup (average, f_A 20.55).
+
+The sanction part is `configs/training/sanctions/fruit_market_fixed4.yaml` (`sanction: 4.0`, a fixed sanction, so no artefact), and the
+final training config `configs/training/fruit_market_final.yaml` composes it with the sweep's learning part
+(`fruit_market_learning.yaml`, marked final; `final_problem` accepts the composed config). It differs from the calibration's config
+only in the sanction, so the stage-3 societies at f = 4 (`train/<setup>_fixed4/`) were trained with exactly the final config. Fruit
+Market's final experiments still wait on the final-run tooling, which is harvest-only (`src/final_runs.py`).
+
+**Next:** harvest's step S and recalibration (§10.3; `docs/learning_sweep.md` §16). Fruit Market: the gap between its rollouts and its
+training curves at f = 4, and its final-run tooling.
