@@ -586,6 +586,25 @@ def test_a_started_sweep_refuses_to_go_on_with_a_changed_sweep_file_unless_allow
     assert json.load(open(os.path.join(spec["folder"], "manifest.json")))["changes_allowed"]
 
 
+def test_a_change_once_allowed_and_recorded_is_allowed_after_without_the_flag_but_a_new_one_is_refused(tmp_path):
+    #a job script's runs (run.py sweep --run) don't pass --allow-changed: they go on with the changes --list --allow-changed recorded
+    repo = git_repo(tmp_path)
+    path = sweep_file(tmp_path)
+    spec = sweep_spec.load(path)
+    run(spec, repo, steps=["A1"])
+    with open(path, "a") as file:
+        file.write("# edited\n")
+    run(sweep_spec.load(path), repo, steps=["A1"], allow_changed=True)
+    manifest_path = os.path.join(spec["folder"], "manifest.json")
+    recorded = json.load(open(manifest_path))["changes_allowed"]
+    run(sweep_spec.load(path), repo, steps=["A1"])
+    assert json.load(open(manifest_path))["changes_allowed"] == recorded
+    with open(path, "a") as file:
+        file.write("# edited again\n")
+    with pytest.raises(SweepError, match="refusing to go on"):
+        run(sweep_spec.load(path), repo, steps=["A1"])
+
+
 def test_a_sweep_refuses_to_start_with_uncommitted_code(tmp_path):
     repo = git_repo(tmp_path)
     open(os.path.join(repo, "src", "code.py"), "a").write("y = 2\n")

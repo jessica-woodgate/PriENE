@@ -1788,6 +1788,11 @@ There are 38 job scripts:
 
 Resubmitting a script continues its runs.
 
+The job scripts' runs (`run.py sweep --run`) don't pass `--allow-changed`. Each run goes on in exactly the state `--list
+--allow-changed` allowed: the manifest records that state's fingerprint (the commit, any uncommitted code, every frozen file's hash).
+Until 22 Dec 2026 runs checked against the frozen commit alone, so every step-S job would have refused to start. **Don't pull or
+change code while the jobs are queued or running:** any other state is refused until `--list --allow-changed` is run again.
+
 ### 16.6 After it
 
 - **If ref or c04 wins,** the learning file is `configs/training/harvest_isambard_S.yaml` all the same.

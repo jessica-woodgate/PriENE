@@ -12,6 +12,8 @@ The sweep folder, runs/<environment>/<environment>_sweep_<name>/:
     <step>/sweep_results.csv, ranking.csv, summary.md, curves/
 """
 import datetime
+import hashlib
+import json
 import os
 import shutil
 import yaml
@@ -121,13 +123,32 @@ def freeze_or_check(spec, allow_dirty=False, allow_changed=False, repo=REPO):
     if "plugin_data.json" in manifest["files"]:
         sources["plugin_data.json"] = spec["environment"].data_file
     problems = freezing.changes(manifest, frozen_files(spec), repo) + freezing.file_changes(manifest, sources)
-    if problems and not allow_changed:
+    if not problems:
+        return manifest
+    #the exact state --allow-changed allowed is recorded (its fingerprint), and is allowed from then on: a job script's runs (run.py
+    #sweep --run, which don't pass it) go on in the state --list --allow-changed recorded, and any other state needs --allow-changed
+    #again. Nothing is written then, so many runs starting at once don't race to rewrite the manifest
+    fingerprint = _state_fingerprint(problems, spec, sources, repo)
+    if any(entry.get("fingerprint") == fingerprint for entry in manifest["changes_allowed"]):
+        return manifest
+    if not allow_changed:
         raise SweepError("refusing to go on: " + "; ".join(sorted(set(problems))) + " (pass --allow-changed to go on anyway, which is "
                          "recorded)")
-    if problems:
-        manifest["changes_allowed"].append({"time": _now(), "changes": sorted(set(problems))})
-        _write_json(manifest_path, manifest)
+    manifest["changes_allowed"].append({"time": _now(), "changes": sorted(set(problems)), "fingerprint": fingerprint})
+    _write_json(manifest_path, manifest)
     return manifest
+
+
+def _state_fingerprint(problems, spec, sources, repo=REPO):
+    """
+    What a change allowed with --allow-changed was, exactly: the differences, the commit, the uncommitted code's contents and every
+    frozen file's and source's hash (the differences' messages alone don't tell one edit of a file from another)
+    """
+    commit, dirty = freezing.git_state(repo)
+    files = {**frozen_files(spec), **{"source:" + name: path for name, path in sources.items()}}
+    state = {"problems": sorted(set(problems)), "commit": commit, "dirty": freezing.dirty_contents(dirty, repo),
+             "files": {name: freezing.sha256(path) if path and os.path.isfile(path) else None for name, path in sorted(files.items())}}
+    return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
 # --- the final values ---
