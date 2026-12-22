@@ -51,10 +51,10 @@ def test_every_problem_with_a_spec_is_named_at_once(tmp_path):
 def test_the_stages_plan_their_runs(tmp_path):
     spec = _spec(tmp_path)
     first = plan.stage_runs(spec, 1)
-    assert [r.id for r in first] == ["train/selfish/seed_1", "rollouts/selfish/seed_1", "train/selfish/seed_2", "rollouts/selfish/seed_2",
+    assert [r.id for r in first] == ["train/baseline/seed_1", "rollouts/baseline/seed_1", "train/baseline/seed_2", "rollouts/baseline/seed_2",
                                      "rollouts/random_by_type", "rollouts/random_uniform"]
     random_by_type = first[4]
-    assert random_by_type.after == "train/selfish/seed_1" and "--test-epsilon" in random_by_type.command
+    assert random_by_type.after == "train/baseline/seed_1" and "--test-epsilon" in random_by_type.command
     assert random_by_type.command[random_by_type.command.index("--random-actions") + 1] == "by_type"
     second = {r.id for r in plan.stage_runs(spec, 2)}
     assert {"train/average_f1/seed_1", "train/average_f3/seed_2", "train/average_sanction_only/seed_1",
@@ -64,13 +64,25 @@ def test_the_stages_plan_their_runs(tmp_path):
     #every rollout that needs a training run is in that run's chain, and no run is in two
     chains = launch.chains(first)
     assert sorted(r.id for chain in chains for r in chain) == sorted(r.id for r in first)
-    assert [r.id for r in chains[0]] == ["train/selfish/seed_1", "rollouts/selfish/seed_1", "rollouts/random_by_type", "rollouts/random_uniform"]
+    assert [r.id for r in chains[0]] == ["train/baseline/seed_1", "rollouts/baseline/seed_1", "rollouts/random_by_type", "rollouts/random_uniform"]
+
+
+def test_a_calibration_folder_with_the_old_selfish_name_is_refused_until_renamed(tmp_path):
+    from src.sanction_calibration import cli
+    spec = _spec(tmp_path)
+    os.makedirs(os.path.join(spec.folder, "rollouts", "selfish", "seed_1"))
+    with pytest.raises(SystemExit, match="rename them first") as error:
+        cli.main(spec.path, stage=1, status=True)
+    assert f"mv {os.path.join(spec.folder, 'rollouts', 'selfish')} {os.path.join(spec.folder, 'rollouts', 'baseline')}" in str(error.value)
+    assert "train" not in str(error.value).split("first:")[1]
+    os.rename(os.path.join(spec.folder, "rollouts", "selfish"), os.path.join(spec.folder, "rollouts", "baseline"))
+    assert cli.main(spec.path, stage=1, status=True) == 0
 
 
 def test_existing_runs_are_reused_and_not_trained(tmp_path):
     for name in ["baseline/seed_1", "baseline/seed_2", "average/seed_1", "average/seed_2"]:
         os.makedirs(tmp_path / "final" / name)
-    spec = _spec(tmp_path, selfish_runs=str(tmp_path / "final" / "baseline"), f1_candidate_runs=str(tmp_path / "final"))
+    spec = _spec(tmp_path, baseline_runs=str(tmp_path / "final" / "baseline"), f1_candidate_runs=str(tmp_path / "final"))
     first = plan.stage_runs(spec, 1)
     assert all(r.kind == "rollout" and r.after is None for r in first)
     assert str(tmp_path / "final" / "baseline" / "seed_1") in first[0].command
@@ -151,21 +163,21 @@ def test_only_runs_the_chains_named(tmp_path):
         started.append(os.path.relpath(folder, spec.folder))
         return "complete"
 
-    launch.run_stage(spec, 1, launch=launch_run, log=lambda line: None, only=["train/selfish/seed_2"])
-    assert started == ["train/selfish/seed_2", "rollouts/selfish/seed_2"]
+    launch.run_stage(spec, 1, launch=launch_run, log=lambda line: None, only=["train/baseline/seed_2"])
+    assert started == ["train/baseline/seed_2", "rollouts/baseline/seed_2"]
     with pytest.raises(plan.PlanError, match="not the first run of a chain"):
-        launch.run_stage(spec, 1, launch=launch_run, only=["rollouts/selfish/seed_2"])
+        launch.run_stage(spec, 1, launch=launch_run, only=["rollouts/baseline/seed_2"])
 
 
 def test_job_scripts_run_each_societys_chains_as_job_steps(tmp_path):
     spec = _spec(tmp_path)
     paths = launch.job_scripts(spec, 1, time_limit="12:00:00", setup=["source activate prenv"], python="/env/bin/python")
-    assert [os.path.relpath(p, spec.folder) for p in paths] == ["jobs/stage1_selfish.sh"]
+    assert [os.path.relpath(p, spec.folder) for p in paths] == ["jobs/stage1_baseline.sh"]
     script = open(paths[0]).read()
     assert "#SBATCH --ntasks=2" in script and "#SBATCH --time=12:00:00" in script and "source activate prenv" in script
     assert f"SPEC={spec.path}" in script and "PYTHON=/env/bin/python" in script
     steps = [line for line in script.splitlines() if line.startswith("srun ")]
-    assert [step.split("--only ")[1] for step in steps] == ["train/selfish/seed_1 &", "train/selfish/seed_2 &"]
+    assert [step.split("--only ")[1] for step in steps] == ["train/baseline/seed_1 &", "train/baseline/seed_2 &"]
     assert all('calibrate "$SPEC" --stage 1' in step for step in steps)
     with pytest.raises(ValueError, match="over"):
         launch.job_scripts(spec, 1, time_limit="25:00:00")
@@ -202,5 +214,5 @@ def test_a_harvest_calibration_end_to_end(tmp_path):
     assert record["training_config"]["sanction"] == pytest.approx(content["rules"]["A"]["shared"]["f"])
     assert spec.artefact in record["run_config"]["training"]["hashes"]
     #a rollout's observations are complete
-    with np.load(compute.observations(os.path.join(spec.folder, "rollouts", "selfish", "seed_1"))) as saved:
+    with np.load(compute.observations(os.path.join(spec.folder, "rollouts", "baseline", "seed_1"))) as saved:
         assert saved["episodes"].tolist() == [1, 2]

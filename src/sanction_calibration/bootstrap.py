@@ -28,7 +28,9 @@ class Resamples:
             raise ValueError(f"paired resampling needs every society to have the same number of episodes, not {sorted(episodes)}")
         shared = counts(rng, resamples, episodes.pop()) if paired else None
         self.seed_counts, self.episode_counts = {}, {}
-        for name in sorted(societies):
+        #in name order, but the baseline society last: it was drawn there when it was called selfish, and keeping its place keeps the
+        #calibrations' artefacts (calibration/<env>.json) reproducible
+        for name in sorted(societies, key=lambda name: (name == "baseline", name)):
             s = societies[name]
             self.seed_counts[name] = counts(rng, resamples, s.X.shape[0]) if s.seeds else np.ones((resamples, s.X.shape[0]))
             self.episode_counts[name] = shared if paired else counts(rng, resamples, s.X.shape[1])

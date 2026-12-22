@@ -492,7 +492,8 @@ order:
    is reseeded from (test seed, episode). It checks this: in each compared episode, the episode report's columns and the episode
    length must agree.
 
-Fruit Market follows the same steps once its final training experiment exists. It has no experiment files yet.
+Fruit Market follows the same steps once its final training experiment has run. Its experiment file is
+`configs/experiments/fruit_market_final.yaml` (written 21 Dec 2026, not yet frozen or run); it has no norms experiment files yet.
 
 ## Other environments
 

@@ -329,7 +329,8 @@ final.add_argument("--amend-tests", metavar="REASON", default=None,
                    help="Change a frozen experiment's test settings only (test seed, test episodes, norms, tests), keeping its training "
                         "runs; only before any test run has started; recorded in its manifest")
 final.add_argument("--preflight", action="store_true", help="Check determinism and exact continuation, and time the runs, in a scratch folder")
-final.add_argument("--preflight-episodes", type=int, default=40, help="Episodes in each preflight run")
+final.add_argument("--preflight-episodes", type=int, default=None,
+                   help="Episodes in each preflight run (default 40; 10 for a Melting Pot scenario, whose episodes are long)")
 final.add_argument("--verify", action="store_true", help="After training: check every run, record checkpoint checksums, mark training complete")
 final.add_argument("--job-scripts", action="store_true", help="Write one Slurm script per society to the experiment's (or, with calibrate --stage k, the calibration's) jobs/")
 final.add_argument("--time", default="24:00:00", help="Job scripts: --time (at most 24:00:00)")

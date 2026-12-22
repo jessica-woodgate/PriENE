@@ -185,9 +185,10 @@ The method, what each step's `summary.md` reports and how to add an environment 
 Ethics agents are punished or rewarded (sanctioned) for how their actions affect other agents' well-being. The sanction's size, f,
 decides how much that matters next to the environment's own reward. Calibration chooses f for each environment, so that the same
 setting means the same thing in harvest and in Fruit Market. It measures societies in the environment, then applies one of two rules:
-- **Rule A** makes the sanction per step as large, on average, as a selfish agent's reward per step.
-- **Rule B** makes the difference in sanction between selfish and well-behaved societies as large as the difference in reward between
-  selfish and random ones.
+- **Rule A** makes the sanction per step as large, on average, as a baseline agent's reward per step (baseline agents receive
+  no sanction).
+- **Rule B** makes the difference in sanction between baseline and well-behaved societies as large as the difference in reward between
+  baseline and random ones.
 
 The result is a file, `calibration/<environment>.json`, which training configs then read f from.
 
@@ -209,8 +210,8 @@ learning-parameter sweep).
    ```
 
 3. **Point the spec at it.** In `configs/calibration/harvest.yaml`, set `training_config: configs/training/harvest_calibration.yaml`.
-   - The spec currently reuses the harvest_final runs (`selfish_runs` and `f1_candidate_runs`).
-   - If the sweep chose different learning parameters from `configs/training/harvest_final.yaml`, delete those two lines, so the
+   - A spec can reuse earlier runs trained with the same learning parameters (`baseline_runs` and `f1_candidate_runs`).
+   - Harvest's names none: the sweep chose different learning parameters from `configs/training/harvest_final.yaml`, so the
      calibration trains its own.
    - Commit both files.
 
@@ -225,7 +226,7 @@ learning-parameter sweep).
 
    | Stage | What it does | Afterwards |
    |---|---|---|
-   | 1 | Plays the selfish society and a random society (training the selfish one first if no runs are reused) | `--compute` gives Rule A's f |
+   | 1 | Plays the baseline society and a random society (training the baseline one first if no runs are reused) | `--compute` gives Rule A's f |
    | 2 | Trains and plays candidate societies with a few fixed values of f | `--compute` adds Rule B's f |
    | 3 | Trains every ethics society with each rule's f | Compare the two rules |
 

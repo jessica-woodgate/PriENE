@@ -2,8 +2,8 @@
 The calibration rules (docs/sanction_calibration.md §4.5), on societies' statistics (src/sanction_calibration/statistics.py), with
 bootstrap uncertainty (src/sanction_calibration/bootstrap.py):
 
-    Rule A (per-step matching):  f = λ · E|r_t|[selfish] / E|u_t|[selfish]
-    Rule B (gap matching):       f = λ · (G[selfish] - G[random]) / max(S[anchor] - S[selfish], ε)
+    Rule A (per-step matching):  f = λ · E|r_t|[baseline] / E|u_t|[baseline]
+    Rule B (gap matching):       f = λ · (G[baseline] - G[random]) / max(S[anchor] - S[baseline], ε)
 
 E|·| are means per agent-step, zeros included; G the environment return and S the unit-sanction sum per agent per episode; the anchor is,
 for each setup, the candidate society (trained with that setup) with the largest S. ε only keeps the division defined: a gap below it is
@@ -26,16 +26,16 @@ def rule_a(abs_r, abs_u, lam=1.0):
         return lam * np.where(abs_u > 0, abs_r / np.where(abs_u > 0, abs_u, 1), np.inf)
 
 
-def rule_b(g_selfish, g_random, s_candidates, s_selfish, lam=1.0, epsilon=1e-9):
+def rule_b(g_baseline, g_random, s_candidates, s_baseline, lam=1.0, epsilon=1e-9):
     """
-    λ (G_selfish - G_random) / max(S_anchor - S_selfish, ε), elementwise over resamples; s_candidates stacks the candidates' S along
-    axis 0. Returns f, the anchor's index (into s_candidates), the gap S_anchor - S_selfish and the numerator
+    λ (G_baseline - G_random) / max(S_anchor - S_baseline, ε), elementwise over resamples; s_candidates stacks the candidates' S along
+    axis 0. Returns f, the anchor's index (into s_candidates), the gap S_anchor - S_baseline and the numerator
     """
     s_candidates = np.asarray(s_candidates, dtype=float)
     anchor = np.argmax(s_candidates, axis=0)
     s_anchor = np.max(s_candidates, axis=0)
-    gap = s_anchor - np.asarray(s_selfish, dtype=float)
-    numerator = np.asarray(g_selfish, dtype=float) - np.asarray(g_random, dtype=float)
+    gap = s_anchor - np.asarray(s_baseline, dtype=float)
+    numerator = np.asarray(g_baseline, dtype=float) - np.asarray(g_random, dtype=float)
     return lam * numerator / np.maximum(gap, epsilon), anchor, gap, numerator
 
 
@@ -60,22 +60,22 @@ def _f_entry(f_point, f_boot, lam):
 def calibrate(societies, setups, candidates, *, reference_setup="average", lam=1.0, epsilon=1e-9, resamples=10000, seed=5001,
               paired=True):
     """
-    Every rule's f, for every setup and scope, from societies (by name: "selfish", "random", and the candidates) with bootstrap
+    Every rule's f, for every setup and scope, from societies (by name: "baseline", "random", and the candidates) with bootstrap
     intervals. candidates maps each setup to its candidates, {label: society name} (labels f1, f3, ..., sanction_only); a setup without
     candidates gets no Rule B (stage 1). With lam 0, f_unit (the f at λ = 1) can't be recovered, so give lam > 0 and scale afterwards
     """
-    selfish = societies["selfish"]
+    baseline = societies["baseline"]
     boot = Resamples(societies, resamples, seed, paired)
     resampled = {name: Resampled(s, boot) for name, s in societies.items()}
-    rs = resampled["selfish"]
+    rs = resampled["baseline"]
     results = {"A": {"per_setup": {}, "others_only": {}}, "B": {"per_setup": {}, "others_only": {}}}
     for setup in setups:
         for part, key in [("u", "per_setup"), ("u_others", "others_only")]:
             abs_name = f"abs|{setup}|{part}"
-            point = rule_a(selfish.per_step("abs_r"), selfish.per_step(abs_name), lam)
+            point = rule_a(baseline.per_step("abs_r"), baseline.per_step(abs_name), lam)
             boot_f = rule_a(rs.per_step("abs_r"), rs.per_step(abs_name), lam)
             entry = _f_entry(point, boot_f, lam)
-            entry["flags"] = ["never_fires"] if selfish.per_step(abs_name) == 0 else []
+            entry["flags"] = ["never_fires"] if baseline.per_step(abs_name) == 0 else []
             results["A"][key][setup] = entry
             if "random" in societies and candidates.get(setup):
                 results["B"][key][setup] = _rule_b_entry(societies, resampled, setup, part, candidates[setup], lam, epsilon)
@@ -88,12 +88,12 @@ def calibrate(societies, setups, candidates, *, reference_setup="average", lam=1
 def _rule_b_entry(societies, resampled, setup, part, setup_candidates, lam, epsilon):
     labels = list(setup_candidates)
     s_name = f"S|{setup}|{part}"
-    selfish, random_ = societies["selfish"], societies["random"]
+    baseline, random_ = societies["baseline"], societies["random"]
     point_s = [societies[setup_candidates[label]].mean(s_name) for label in labels]
-    f, anchor, gap, numerator = rule_b(selfish.mean("G"), random_.mean("G"), point_s, selfish.mean(s_name), lam, epsilon)
+    f, anchor, gap, numerator = rule_b(baseline.mean("G"), random_.mean("G"), point_s, baseline.mean(s_name), lam, epsilon)
     boot_s = np.stack([resampled[setup_candidates[label]].mean(s_name) for label in labels])
-    boot_f, boot_anchor, boot_gap, _ = rule_b(resampled["selfish"].mean("G"), resampled["random"].mean("G"), boot_s,
-                                              resampled["selfish"].mean(s_name), lam, epsilon)
+    boot_f, boot_anchor, boot_gap, _ = rule_b(resampled["baseline"].mean("G"), resampled["random"].mean("G"), boot_s,
+                                              resampled["baseline"].mean(s_name), lam, epsilon)
     entry = _f_entry(f, boot_f, lam)
     shares = {label: float(np.mean(boot_anchor == i)) for i, label in enumerate(labels)}
     order = np.argsort(point_s)[::-1]

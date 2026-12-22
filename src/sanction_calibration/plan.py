@@ -2,8 +2,8 @@
 The calibration's runs, stage by stage (docs/sanction_calibration.md §4.2-§4.3, §6.1), each a run.py command in a run folder of its
 own under the spec's folder (runs/<environment>/<name>/):
 
-    stage 1  rollouts of the random society (by type, and uniform for sensitivity) and of the selfish society (one per training seed);
-             the selfish society trained first where the spec names no existing runs (Fruit Market)
+    stage 1  rollouts of the random society (by type, and uniform for sensitivity) and of the baseline society (one per training seed);
+             the baseline society trained first where the spec names no existing runs (Fruit Market)
     stage 2  Rule B's candidates for the reference setup: f_c for each candidate, and the sanction-only society, per training seed, each
              trained (f_c = 1 reused from f1_candidate_runs where given) and rolled out
     stage 3  lambda = 1 societies: every setup trained with each of the spec's rules' shared calibrated sanction (from the artefact),
@@ -31,10 +31,10 @@ RULES = ("A", "B")
 
 @dataclass(frozen=True)
 class Run:
-    id: str                 #its folder under the spec's folder, e.g. train/average_f3/seed_1, rollouts/selfish/seed_1
+    id: str                 #its folder under the spec's folder, e.g. train/average_f3/seed_1, rollouts/baseline/seed_1
     stage: int
     kind: str               #train or rollout
-    society: str            #selfish, random_by_type, random_uniform, or a trained society (average_f3, average_sanction_only, maximin_A)
+    society: str            #baseline, random_by_type, random_uniform, or a trained society (average_f3, average_sanction_only, maximin_A)
     seed: int               #the training seed (None for the random societies' rollouts)
     command: tuple          #with {python}, {repo} and {calibration} (the spec's folder) for this machine to fill in
     after: str = None       #the run it needs first (a rollout's training run)
@@ -145,12 +145,12 @@ def stage_runs(spec, stage):
     runs = []
     if stage == 1:
         for seed in spec.training_seeds:
-            runs += _trained(spec, adapter, 1, "selfish", "baseline", seed, "sanction_sanction_only",
-                             existing=_existing(spec.selfish_runs, f"seed_{seed}"))
-        #the random society: one rollout of the first selfish checkpoint, every action random (its weights are never used)
+            runs += _trained(spec, adapter, 1, "baseline", "baseline", seed, "sanction_sanction_only",
+                             existing=_existing(spec.baseline_runs, f"seed_{seed}"))
+        #the random society: one rollout of the first baseline checkpoint, every action random (its weights are never used)
         first = spec.training_seeds[0]
-        checkpoint = _existing(spec.selfish_runs, f"seed_{first}") or "{calibration}/" + f"{TRAIN}/selfish/seed_{first}"
-        after = None if spec.selfish_runs else f"{TRAIN}/selfish/seed_{first}"
+        checkpoint = _existing(spec.baseline_runs, f"seed_{first}") or "{calibration}/" + f"{TRAIN}/baseline/seed_{first}"
+        after = None if spec.baseline_runs else f"{TRAIN}/baseline/seed_{first}"
         for kind in ("by_type", "uniform"):
             run_id = f"{ROLLOUTS}/random_{kind}"
             runs.append(Run(run_id, 1, "rollout", f"random_{kind}", None,

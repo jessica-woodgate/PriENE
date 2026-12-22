@@ -2,8 +2,10 @@
 
 The final experiments train every society type with fixed seeds on one fixed training config, then test each trained society. One
 experiment file sets everything about them; it is frozen before any run starts, and every run is checked against the frozen copy.
-The code is `src/final_runs.py`; `configs/experiments/harvest_final.yaml` is the harvest experiment, in `runs/harvest/harvest_final/`.
-Final experiments are harvest's only: Fruit Market's societies are trained and tested with direct run.py jobs (docs/isambard3.md §4–5).
+The code is `src/final_runs.py`; `configs/experiments/harvest_final.yaml` is the harvest experiment, in `runs/harvest/harvest_final/`,
+and `configs/experiments/fruit_market_final.yaml` Fruit Market's, in `runs/fruit_market/fruit_market_final/` (written 21 Dec 2026, not
+frozen yet: it waits for the gap between the calibration's rollouts and training curves at f = 4, docs/sanction_calibration.md §10.5).
+Commons Harvest's experiments are supported the same way as Fruit Market's, but it has no final training config yet.
 The analysis is `python -m src.data_analysis.multiseed_analysis <file>` (docs/isambard3.md §6).
 
 ## 1. The experiment file
@@ -20,6 +22,28 @@ episodes, norms and test conditions (see the docstring of `src/final_runs.py`). 
     since removed) and hasn't been edited since (its header records the SHA-256 of its body); or
   - it is a composed config (`compose: {learning, rewards, sanction}`) whose learning part is marked final in that way, and whose parts
     load. A calibrated sanction part (docs/sanction_calibration.md, "Step by step") is checked against its artefact as it loads.
+
+**Melting Pot scenarios (Fruit Market, Commons Harvest).** The environment is the training scenario's: `train: {scenario: fruit_market,
+...}` makes a Fruit Market experiment, named `fruit_market_<purpose>`. Its `train` must be the substrate's defaults, exactly as its
+sweep plug-in trains with (`training_settings` in `src/sweep/environments/fruit_market.py`: 1,000 steps, 16 players, grappling on, need
+well-being, attributed sanction, global features, homogeneous), and `tests` the one condition `[{scenario: fruit_market}]`: a test takes
+its settings from the checkpoint. A test is given no `--training-config`, so it uses the one its checkpoint records, as the calibration's
+rollouts do; `--verify` has checked that is the frozen one.
+
+**Reusing runs.** `reuse: {<society>: <folder>}` takes a society's training runs from an earlier folder holding `seed_1/` … `seed_5/`,
+instead of training them. Fruit Market's baseline is the calibration's baseline society (decided 21 Dec 2026):
+
+    reuse:
+      baseline: runs/fruit_market/fruit_market_calibration/train/baseline
+
+Freezing refuses (writing nothing) unless each run there is complete and converged or capped, trained that society at that seed in the
+experiment's scenario settings with the same stopping rule, has every agent's networks, and has a training config equal to the
+experiment's. The one exception is what the society's agents don't use: baseline agents receive no sanction, so baseline's runs may
+differ in `sanction` (the calibration's baseline runs were trained with 1, the final config has 4). Freezing then copies the runs into
+`train/<society>/seed_<s>/` and records each one's source and commit under `reused` in the manifest, and the README names them.
+Reused runs are never trained: they get no job script, the runner reports them `complete (reused)`, and `--verify` accepts their
+own commit (the one recorded when they were copied) in place of the frozen one. The runs must be where freezing runs (Fruit Market's
+are on Isambard 3; the laptop's copy has no networks).
 
 ## 2. Freeze
 
@@ -40,7 +64,9 @@ The one exception is code that changes without changing results (every reference
 such as moving files: `--refreeze` moves the frozen commit to the current one and keeps every run. It refuses uncommitted code, the
 frozen commit itself, and any change to `run.yaml`, `training_config.yaml`, the experiment file or the runs planned. The earlier commit
 is kept with the reason in the manifest's `code_history` (and the README), and `--verify` accepts runs trained at any commit there; a
-run continued after refreezing records the new commit. Run the reference outputs before refreezing.
+run continued after refreezing records the new commit. Run the reference outputs before refreezing. They are harvest's only (Fruit
+Market has none, as it isn't reproducible), so for a Melting Pot experiment refreeze only for changes that plainly don't touch its code
+(e.g. moving files), and also run its tests (`tests/fruit_market/`, `tests/melting_pot/`).
 
     python run.py experiments <file> --relocate <old folder> "<reason>"
 
@@ -64,6 +90,12 @@ In a scratch folder (`<output_root>/<environment>/<name>_preflight/<time>/`, not
 trains the first society with the first seed for a few episodes twice, in separate processes, and checks the outputs (reports, and
 checkpoints by content) are identical; trains it again, stops it partway with SIGTERM, continues it, and checks the outputs match the
 uninterrupted run (or says which files differ); and times it, estimating a run's length at the cap and the job `--time` to ask for.
+It preflights the first society that is trained here, not a reused one.
+
+A Melting Pot scenario isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10; left unfixed by decision), so two of
+its runs' outputs differ whatever the code does. Its preflight therefore trains the run once (no determinism comparison), and checks
+the stopped run continues to the end with every episode reported once, rather than comparing its outputs. It times it per episode.
+`--preflight-episodes` defaults to 10 for it (40 for harvest), as a Fruit Market episode takes about 30 s.
 
 ## 4. Run
 

@@ -1,0 +1,36 @@
+# The final Fruit Market experiment: every society type trained with seeds 1-5 on Fruit Market's final training config (the sweep's
+# learning parameters, A3:c01, and the hand-set sanction f = 4, docs/sanction_calibration.md §10.5), then each trained society tested.
+# Everything about these runs is set here (src/final_runs.py, docs/final_training.md); once frozen, a change means a new name.
+#   python run.py experiments configs/experiments/fruit_market_final.yaml --freeze        # on Isambard 3, where it runs
+#   python run.py experiments configs/experiments/fruit_market_final.yaml --preflight
+#   python run.py experiments configs/experiments/fruit_market_final.yaml --job-scripts --time 24:00:00 --setup configs/slurm/isambard3_setup.sh
+#   python run.py experiments configs/experiments/fruit_market_final.yaml --status
+#   python run.py experiments configs/experiments/fruit_market_final.yaml --verify
+kind: final_training
+name: fruit_market_final
+output_root: runs
+training_config: configs/training/fruit_market_final.yaml
+# the substrate's defaults, as the sweep and the calibration trained with
+train: {scenario: fruit_market, steps: 1000, players: 16, grappling: true, well_being: need, sanction_mode: attributed, observation: global,
+        society_mix: homogeneous}
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+# the calibration's stopping rule: until converged, capped at 2,000 episodes (as the sweep's confirmation step A3)
+until_converged: true
+convergence_max_episodes: 2000
+# every episode, as the calibration's runs (an episode takes about 30 s)
+checkpoint_every: 1
+num_threads: 1
+# the defaults (decided 21 Dec 2026): the final test seed, run.py's 100 test episodes for Fruit Market, rule-based norms written
+test_seed: 4000
+test_episodes: 100
+norms: y
+norms_module: rule_based
+# one condition: a test takes its settings from the checkpoint
+tests:
+  - {scenario: fruit_market}
+# baseline's runs are the calibration's baseline society (decided 21 Dec 2026): baseline agents receive no sanction, so they differ from
+# this experiment's config only in the unused sanction (1, not 4). Copied in at freezing (on Isambard 3, where they are); trained at commit
+# adad32e7 (14 Dec 2026), before the Melting Pot refactor (c83b1a30) the other societies train after
+reuse:
+  baseline: runs/fruit_market/fruit_market_calibration/train/baseline

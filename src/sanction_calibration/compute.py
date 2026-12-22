@@ -52,7 +52,7 @@ def compute(spec, lam=None, write=True):
     adapter = environments.get(spec.environment)
     societies, files = load_societies(spec)
     random_name = f"random_{spec.random_actions}"
-    for needed in ("selfish", random_name):
+    for needed in ("baseline", random_name):
         if needed not in societies:
             raise ComputeError(f"the {needed} society's rollouts aren't all complete (python run.py calibrate {spec.path} --status)")
     setup = spec.reference_setup
@@ -62,7 +62,7 @@ def compute(spec, lam=None, write=True):
         missing = sorted(set(labels) - set(candidates))
         raise ComputeError(f"Rule B needs every candidate; {missing} aren't complete")
     #by the names the rules read them by (the bootstrap keys each by its own name)
-    used = {"selfish": societies["selfish"], "random": dataclasses.replace(societies[random_name], name="random"),
+    used = {"baseline": societies["baseline"], "random": dataclasses.replace(societies[random_name], name="random"),
             **{name: societies[name] for name in candidates.values()}}
     results = calibrate(used, spec.setups, {setup: candidates} if candidates else {}, reference_setup=setup, lam=lam,
                         epsilon=spec.denominator_epsilon, resamples=spec.bootstrap_resamples, seed=spec.bootstrap_seed,

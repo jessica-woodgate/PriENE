@@ -50,6 +50,19 @@ def test_resamples_are_deterministic_for_a_seed():
     assert (Resampled(societies["a"], one).mean("G") == Resampled(societies["a"], two).mean("G")).all()
 
 
+def test_the_baseline_society_is_drawn_last_where_it_was_as_selfish():
+    #the artefacts' societies (average_ candidates, random, and baseline, once selfish) draw as they did, unpaired as Fruit Market's
+    rng = np.random.default_rng(6)
+    made = {n: random_society(n, rng, None if n == "random" else [1, 2, 3], 8) for n in ["average_f1", "baseline", "random"]}
+    def old(name):
+        return "selfish" if name == "baseline" else name
+    renamed = {old(n): Society(old(n), s.seeds, s.X, s.columns, s.setups) for n, s in made.items()}
+    now, then = Resamples(made, 40, seed=7, paired=False), Resamples(renamed, 40, seed=7, paired=False)
+    for name in made:
+        assert ((now.seed_counts[name] == then.seed_counts[old(name)]).all()
+                and (now.episode_counts[name] == then.episode_counts[old(name)]).all())
+
+
 def test_the_interval_covers_a_known_f_at_about_the_nominal_rate():
     #Rule A on societies whose E|r| and E|u| per step are known: the true f is 0.25
     columns = columns_for(("average",))
@@ -66,7 +79,7 @@ def test_the_interval_covers_a_known_f_at_about_the_nominal_rate():
             for p in ["u", "u_self", "u_others"]:
                 X[..., columns[f"abs|average|{p}"]] = steps * abs_u_rate * rng.normal(1, 0.1, size=X.shape[:2])
             return Society(name, seeds, X, columns, ("average",))
-        societies = {"selfish": soc("selfish", [1, 2, 3, 4, 5], 0.15, 0.6), "random": soc("random", None, 0.3, 0.9)}
+        societies = {"baseline": soc("baseline", [1, 2, 3, 4, 5], 0.15, 0.6), "random": soc("random", None, 0.3, 0.9)}
         ci = calibrate(societies, ("average",), {}, resamples=400, seed=trial)["A"]["per_setup"]["average"]["f_ci"]
         covered += ci[0] <= 0.25 <= ci[1]
     #a percentile bootstrap over 5 seeds is somewhat narrow; it must still cover most of the time
@@ -86,7 +99,7 @@ def test_rows_sum_agents_and_average_g_and_s_over_them():
     assert (table[:, columns["steps"]] == 2).all() and (table[:, columns["abs_r"]] == 4).all()
     assert (table[:, columns["G"]] == -1).all()
     assert (table[:, columns["S|utilitarian|u"]] == 0.5).all() and (table[:, columns["abs|utilitarian|u"]] == 1).all()
-    s = society("selfish", [rows(observer.arrays())] * 2, seeds=[1, 2])
+    s = society("baseline", [rows(observer.arrays())] * 2, seeds=[1, 2])
     assert s.per_step("abs_r") == 2 and s.mean("G") == -1
 
 

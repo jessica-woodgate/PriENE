@@ -6,7 +6,7 @@
 environment: commons_harvest
 name: commons_harvest_calibration            # runs/commons_harvest/commons_harvest_calibration/
 training_config: configs/training/commons_harvest.yaml
-# No selfish_runs / f1_candidate_runs: Commons Harvest has no earlier runs to reuse, so the calibration trains its own.
+# No baseline_runs / f1_candidate_runs: Commons Harvest has no earlier runs to reuse, so the calibration trains its own.
 training_seeds: [1, 2, 3, 4, 5]              # the final runs' seeds (configs/seeds.yaml: calibration shares final's)
 test_seed: 5000                              # the calibration's test seed
 episodes: 50                                 # N

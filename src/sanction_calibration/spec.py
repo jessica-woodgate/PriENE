@@ -33,7 +33,7 @@ class CalibrationSpec:
     test_seed: int
     episodes: int
     candidates: tuple
-    selfish_runs: str = None
+    baseline_runs: str = None
     f1_candidate_runs: str = None
     epsilon: float = 0.0
     random_actions: str = "by_type"
@@ -82,7 +82,7 @@ def _repo(path):
     return path if os.path.isabs(path) else os.path.join(REPO, path)
 
 
-KEYS = {"environment", "name", "training_config", "selfish_runs", "f1_candidate_runs", "training_seeds", "test_seed", "episodes", "epsilon",
+KEYS = {"environment", "name", "training_config", "baseline_runs", "f1_candidate_runs", "training_seeds", "test_seed", "episodes", "epsilon",
         "random_actions", "candidates", "reference_setup", "lambda", "bootstrap", "denominator_epsilon", "setups", "output_root", "artefact",
         "scenario", "training_length", "rules", "fixed_sanctions"}
 TRAINING_LENGTHS = ("adapter", "config")
@@ -107,7 +107,7 @@ def load(path):
     bootstrap = raw.get("bootstrap") or {}
     values = dict(environment=raw["environment"], name=raw["name"], training_config=raw["training_config"],
                   training_seeds=tuple(raw["training_seeds"]), test_seed=raw["test_seed"], episodes=raw["episodes"],
-                  candidates=tuple(raw["candidates"]), selfish_runs=raw.get("selfish_runs"), f1_candidate_runs=raw.get("f1_candidate_runs"),
+                  candidates=tuple(raw["candidates"]), baseline_runs=raw.get("baseline_runs"), f1_candidate_runs=raw.get("f1_candidate_runs"),
                   epsilon=float(raw.get("epsilon", 0.0)), random_actions=raw.get("random_actions", "by_type"),
                   reference_setup=raw.get("reference_setup", "average"), lam=float(raw.get("lambda", 1.0)),
                   bootstrap_resamples=int(bootstrap.get("resamples", 10000)), bootstrap_seed=int(bootstrap.get("seed", 5001)),
@@ -136,7 +136,7 @@ def check(spec):
             tc.load(spec.training_config)
         except tc.TrainingConfigError as error:
             problems.append(f"training_config: {error}")
-    for name in ("selfish_runs", "f1_candidate_runs"):
+    for name in ("baseline_runs", "f1_candidate_runs"):
         folder = getattr(spec, name)
         if folder is not None and not os.path.isdir(_repo(folder)):
             problems.append(f"{name} {folder}: no such folder")
@@ -162,7 +162,7 @@ def check(spec):
     if spec.reference_setup not in spec.setups:
         problems.append(f"reference_setup {spec.reference_setup!r} isn't one of the setups")
     if spec.lam <= 0:
-        problems.append(f"lambda {spec.lam}: more than 0 (lambda 0 is the selfish society)")
+        problems.append(f"lambda {spec.lam}: more than 0 (lambda 0 is the baseline society)")
     if spec.bootstrap_resamples < 100:
         problems.append(f"bootstrap resamples {spec.bootstrap_resamples}: at least 100")
     if spec.denominator_epsilon <= 0:

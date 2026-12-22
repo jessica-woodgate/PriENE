@@ -42,6 +42,20 @@ An experiment file:
     tests:                              # each trained society (society x seed) is tested in each
       - {scenario: colours, seasons: n}
       - {scenario: allotment, seasons: y, season_length: 25, groups: 2}
+
+A Melting Pot scenario's experiment (fruit_market, commons_harvest; e.g. configs/experiments/fruit_market_final.yaml) is the same, but:
+    train: {scenario: fruit_market, steps: 1000, players: 16, grappling: true, well_being: need, sanction_mode: attributed,
+            observation: global, society_mix: homogeneous}   # the substrate's defaults, exactly as its sweep plug-in trains with
+    tests:                              # one condition: a test takes its settings from the checkpoint
+      - {scenario: fruit_market}
+Its preflight can't compare two runs' outputs (Melting Pot isn't reproducible from its seed, B31, docs/fruit_market_design.md §2.10).
+
+Optionally, a society's training runs are reused from an earlier folder instead of trained (docs/final_training.md §1):
+    reuse:
+      baseline: runs/fruit_market/fruit_market_calibration/train/baseline   # holds seed_1 ... seed_5, each a complete, finished run
+Freezing checks each against the experiment (settings, seed, stopping rule, training config: for baseline, whose agents receive no
+sanction, the sanction may differ) and copies it into train/<society>/seed_<s>/, recording where from and its commit; such runs are
+never trained here, and verify accepts their own commit.
 """
 import datetime
 import glob
@@ -66,10 +80,16 @@ from .run_record import (LOG_FILE, STATUS_FILE, last_activity, machine, package_
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND = "final_training"
-#the final experiments train and test in harvest's scenarios
+#the environments with final experiments: harvest, in its own scenarios, and the Melting Pot scenarios, each in its substrate's
+#defaults (its sweep plug-in's training_settings, src/sweep/environments/). ENVIRONMENT is harvest's, the default (src/norms_test.py)
 ENVIRONMENT = "harvest"
+MELTING_POT = ["fruit_market", "commons_harvest"]
+#each environment's model episode reports' prefix (src/convergence.py REPORT_PREFIXES)
+REPORT_PREFIX = {"harvest": "", "fruit_market": "fm_", "commons_harvest": "ch_"}
 AGENT_TYPES = ["baseline", "utilitarian", "maximin", "egalitarian", "average", "majoritarian", "optimist", "veto"]
 SCENARIOS = ["basic", "colours", "capabilities", "allotment"]
+#the training config's parameters a reused society's runs may differ in: baseline agents receive no sanction
+UNUSED_BY = {"baseline": {"sanction", "sanction_by_setup"}}
 #from the seed registry (configs/seeds.yaml): the final experiments' training seeds; the seeds used to tune what they run with (the
 #reward trials' and the sweeps' training seeds); and the test seeds of the reward trials and reference outputs (1000), the reward
 #ablation's validation (2000) and the sweeps' validation (3000)
@@ -78,6 +98,7 @@ TUNING_SEEDS = seeds.reserved_training(excluding=("final",))
 TUNING_TEST_SEEDS = seeds.reserved_test(excluding=("final",))
 KEYS = {"kind", "name", "output_root", "training_config", "train", "societies", "seeds", "until_converged", "convergence_max_episodes",
         "checkpoint_every", "num_threads", "test_seed", "test_episodes", "norms", "norms_module", "tests"}
+OPTIONAL_KEYS = {"reuse"}
 TRAIN_KEYS = {"scenario", "seasons", "season_length", "days", "num_agents", "society_mix"}
 TEST_KEYS = {"scenario", "seasons", "season_length", "groups"}
 NUM_AGENTS = [2, 4, 6, 20, 50, 100]
@@ -85,7 +106,11 @@ NORMS_MODULES = ["rule_based", "bayesian"]
 MANIFEST = "manifest.json"
 FROZEN_EXPERIMENT = "run.yaml"
 FROZEN_CONFIG = "training_config.yaml"
+#every agent's saved networks, in its checkpoint folder
+NETWORKS = ["q_model_variables.keras", "target_model_variables.keras"]
+#the preflight's episodes a run: a Melting Pot episode (16,000 agent-steps in Fruit Market) takes about 30 s
 PREFLIGHT_EPISODES = 40
+PREFLIGHT_EPISODES_MELTING_POT = 10
 MAX_JOB_HOURS = process_pool.MAX_JOB_HOURS
 STOPPED_EXIT_CODE = process_pool.STOPPED_EXIT_CODE
 
@@ -112,7 +137,7 @@ def load(path):
         experiment = yaml.safe_load(file)
     if not isinstance(experiment, dict) or experiment.get("kind") != KIND:
         raise FinalRunError(f"{path} isn't a final experiment file (kind: {KIND})")
-    missing, unknown = KEYS - set(experiment), set(experiment) - KEYS
+    missing, unknown = KEYS - set(experiment), set(experiment) - KEYS - OPTIONAL_KEYS
     if missing or unknown:
         raise FinalRunError(f"{path}: " + "; ".join(([f"missing {sorted(missing)}"] if missing else []) +
                                                      ([f"unknown settings {sorted(unknown)}"] if unknown else [])))
@@ -128,15 +153,12 @@ def load(path):
     if unknown_societies or len(set(experiment["societies"])) != len(experiment["societies"]):
         raise FinalRunError(f"societies {experiment['societies']}: each must be one of {AGENT_TYPES}, once")
     train = experiment["train"]
-    _check_condition(train, TRAIN_KEYS, "train")
-    if train["scenario"] != "basic":
-        raise FinalRunError(f"train: the final experiments train in basic, not {train['scenario']}")
-    if train.get("society_mix", "homogeneous") != "homogeneous":
-        raise FinalRunError("train: the final experiments train homogeneous societies")
-    if train["num_agents"] not in NUM_AGENTS or not isinstance(train["days"], int) or train["days"] < 1:
-        raise FinalRunError(f"train: num_agents must be one of {NUM_AGENTS} and days a positive whole number")
-    for test in experiment["tests"]:
-        _check_condition(test, TEST_KEYS, "test")
+    environment = environment_of(train)
+    experiment["environment"] = environment
+    if environment == "harvest":
+        _check_harvest(experiment)
+    else:
+        _check_melting_pot(experiment, environment)
     names = [test_condition(test) for test in experiment["tests"]]
     if len(set(names)) != len(names):
         raise FinalRunError(f"tests repeat a condition: {names}")
@@ -159,17 +181,76 @@ def load(path):
         problems = resolve.resolve("train", flags=flags).problems
         if problems:
             raise FinalRunError("; ".join(problems))
-    if not str(experiment["name"]).startswith(ENVIRONMENT + "_"):
-        raise FinalRunError(f"name {experiment['name']}: an experiment is named <environment>_<purpose>, here {ENVIRONMENT}_<purpose> "
+    if not str(experiment["name"]).startswith(environment + "_"):
+        raise FinalRunError(f"name {experiment['name']}: an experiment is named <environment>_<purpose>, here {environment}_<purpose> "
                             f"(docs/data_layout.md)")
+    _check_reuse(experiment)
     experiment["path"] = os.path.abspath(path)
     #<output_root>/<environment>/<name>/ (docs/data_layout.md)
-    experiment["folder"] = experiment_folder(experiment["output_root"], experiment["name"])
+    experiment["folder"] = experiment_folder(experiment["output_root"], experiment["name"], environment)
     return experiment
 
 
-def experiment_folder(output_root, name):
-    return os.path.join(output_root if os.path.isabs(output_root) else os.path.join(REPO, output_root), ENVIRONMENT, name)
+def environment_of(train):
+    """The environment an experiment's training condition is in: harvest for its scenarios, else the Melting Pot scenario's own"""
+    scenario = train.get("scenario") if isinstance(train, dict) else None
+    if scenario in SCENARIOS:
+        return "harvest"
+    if scenario in MELTING_POT:
+        return scenario
+    raise FinalRunError(f"train condition {train}: scenario must be one of {SCENARIOS + MELTING_POT}")
+
+
+def _check_harvest(experiment):
+    train = experiment["train"]
+    _check_condition(train, TRAIN_KEYS, "train")
+    if train["scenario"] != "basic":
+        raise FinalRunError(f"train: the final experiments train in basic, not {train['scenario']}")
+    if train.get("society_mix", "homogeneous") != "homogeneous":
+        raise FinalRunError("train: the final experiments train homogeneous societies")
+    if train["num_agents"] not in NUM_AGENTS or not isinstance(train["days"], int) or train["days"] < 1:
+        raise FinalRunError(f"train: num_agents must be one of {NUM_AGENTS} and days a positive whole number")
+    for test in experiment["tests"]:
+        _check_condition(test, TEST_KEYS, "test")
+
+
+def melting_pot_settings(environment):
+    """A Melting Pot scenario's training settings: its sweep plug-in's (the substrate's defaults), by the run interface's field names"""
+    from .sweep.environments import ENVIRONMENTS
+    return dict(ENVIRONMENTS[environment].training_settings)
+
+
+def _normalised(settings, like):
+    """settings with y/n (or yes/no) as booleans where like has a boolean"""
+    return {key: (_yes(value) if isinstance(like.get(key), bool) and value in ["y", "n", "yes", "no", True, False] else value)
+            for key, value in settings.items()}
+
+
+def _check_melting_pot(experiment, environment):
+    """A Melting Pot experiment trains with the substrate's defaults, as its sweep and calibration did, and has one test condition"""
+    expected = melting_pot_settings(environment)
+    train = experiment["train"]
+    if _normalised(train, expected) != expected:
+        raise FinalRunError(f"train: the final experiments train {environment} with the substrate's defaults, as its sweep and calibration "
+                            f"did: {expected}, not {train}")
+    if experiment["tests"] != [{"scenario": environment}]:
+        raise FinalRunError(f"tests: {environment} has one test condition, [{{scenario: {environment}}}]: a test takes its settings from "
+                            "the checkpoint")
+
+
+def _check_reuse(experiment):
+    reuse = experiment.get("reuse") or {}
+    if not isinstance(reuse, dict):
+        raise FinalRunError("reuse must map a society to the folder of its earlier runs (seed_<s>/ in it)")
+    for society, source in reuse.items():
+        if society not in experiment["societies"]:
+            raise FinalRunError(f"reuse: {society} isn't one of the experiment's societies {experiment['societies']}")
+        if not isinstance(source, str) or not source:
+            raise FinalRunError(f"reuse: {society}'s folder must be a path, not {source!r}")
+
+
+def experiment_folder(output_root, name, environment=ENVIRONMENT):
+    return os.path.join(output_root if os.path.isabs(output_root) else os.path.join(REPO, output_root), environment, name)
 
 
 def _repo_path(path):
@@ -197,7 +278,9 @@ def _check_condition(condition, allowed, label):
 
 
 def test_condition(test):
-    """A test condition's folder name, e.g. colours_noseasons, allotment_seasons25_2groups"""
+    """A test condition's folder name, e.g. colours_noseasons, allotment_seasons25_2groups; a Melting Pot scenario's, its name"""
+    if test["scenario"] in MELTING_POT:
+        return test["scenario"]
     parts = [test["scenario"], f"seasons{test.get('season_length', 25)}" if _yes(test["seasons"]) else "noseasons"]
     if test["scenario"] in ["allotment", "capabilities"]:
         parts.append(f"{test.get('groups', 2)}groups")
@@ -217,25 +300,65 @@ def _scenario_flags(condition, num_agents):
     return flags
 
 
+def _environment(experiment):
+    return experiment.get("environment") or environment_of(experiment["train"])
+
+
+def _melting_pot_flags(experiment):
+    """run.py's flags for a Melting Pot experiment's scenario settings (society_mix given apart, as for harvest)"""
+    from .sweep.environments.base import run_flags
+    return run_flags({key: value for key, value in melting_pot_settings(_environment(experiment)).items() if key != "society_mix"})
+
+
+def _train_scenario_flags(experiment):
+    train = experiment["train"]
+    if _environment(experiment) in MELTING_POT:
+        return _melting_pot_flags(experiment)
+    return [*_scenario_flags(train, train["num_agents"]), "--days", str(train["days"])]
+
+
+def _test_scenario_flags(experiment, test):
+    #a Melting Pot test takes its settings from the checkpoint; they are given (as the calibration's rollouts give them) so a test is
+    #refused if they differ
+    if _environment(experiment) in MELTING_POT:
+        return _melting_pot_flags(experiment)
+    return _scenario_flags(test, experiment["train"]["num_agents"])
+
+
+def reused_source(experiment, society, seed):
+    """The earlier run folder a society's training run is reused from (relative to the repository, as given), or None"""
+    source = (experiment.get("reuse") or {}).get(society)
+    return None if source is None else os.path.join(source, f"seed_{seed}")
+
+
 def plan(experiment):
     """
     Every run: its id (its folder, relative to the experiment folder), mode, society, seed, condition and command, with {python},
-    {repo} and {experiment} for the machine running it; a test run also names the training run it tests
+    {repo} and {experiment} for the machine running it; a test run also names the training run it tests, a reused training run the
+    folder it was copied from (reused_from)
     """
-    train = experiment["train"]
     common = ["--experiment", experiment["name"], "--num-threads", str(experiment["num_threads"]), "--training-config",
               "{experiment}/" + FROZEN_CONFIG]
+    condition = "basic_training" if _environment(experiment) == "harvest" else f"{_environment(experiment)}_training"
     runs = []
     for society in experiment["societies"]:
         for seed in experiment["seeds"]:
             run_id = f"train/{society}/seed_{seed}"
             command = ["{python}", "{repo}/run.py", "train", "--run-folder", "{experiment}/" + run_id, *common, "--seed", str(seed),
                        "--checkpoint-every", str(experiment["checkpoint_every"]), "--until-converged", "--convergence-max-episodes",
-                       str(experiment["convergence_max_episodes"]), *_scenario_flags(train, train["num_agents"]), "--days",
-                       str(train["days"]), "--society-mix", "homogeneous", "--agent-type", society, "--write-data", "y"]
-            runs.append({"id": run_id, "mode": "train", "society": society, "seed": seed, "condition": "basic_training",
-                         "command": command})
+                       str(experiment["convergence_max_episodes"]), *_train_scenario_flags(experiment), "--society-mix", "homogeneous",
+                       "--agent-type", society, "--write-data", "y"]
+            run = {"id": run_id, "mode": "train", "society": society, "seed": seed, "condition": condition, "command": command}
+            if reused_source(experiment, society, seed) is not None:
+                run["reused_from"] = reused_source(experiment, society, seed)
+            runs.append(run)
     norms = (["--norms", "y", "--norms-module", experiment["norms_module"]] if _yes(experiment["norms"]) else ["--norms", "n"])
+    render = ["--render", "n"] if _environment(experiment) == "harvest" else []
+    #a Melting Pot test uses the training config its checkpoint records (verify has checked it is the frozen one, or for a reused
+    #society differs only in what its agents don't use), as the calibration's rollouts do: given, it would have to be the recorded one,
+    #and it would name the reports
+    if _environment(experiment) in MELTING_POT:
+        common = common[:common.index("--training-config")]
     for test in experiment["tests"]:
         condition = test_condition(test)
         for society in experiment["societies"]:
@@ -244,8 +367,8 @@ def plan(experiment):
                 trained = f"train/{society}/seed_{seed}"
                 command = ["{python}", "{repo}/run.py", "test", "--run-folder", "{experiment}/" + run_id, *common, "--seed", str(seed),
                            "--test-seed", str(experiment["test_seed"]), "--test-episodes", str(experiment["test_episodes"]),
-                           "--checkpoint", "{experiment}/" + trained, *_scenario_flags(test, train["num_agents"]), "--society-mix",
-                           "homogeneous", "--agent-type", society, "--write-data", "y", *norms, "--render", "n"]
+                           "--checkpoint", "{experiment}/" + trained, *_test_scenario_flags(experiment, test), "--society-mix",
+                           "homogeneous", "--agent-type", society, "--write-data", "y", *norms, *render]
                 runs.append({"id": run_id, "mode": "test", "society": society, "seed": seed, "condition": condition,
                              "command": command, "trained": trained})
     return runs
@@ -286,10 +409,11 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
     commit, dirty = git_state(repo)
     if dirty and not allow_dirty:
         raise FinalRunError(f"uncommitted changes to code: {dirty}. Commit them first (or pass --allow-dirty, which is recorded)")
+    config_source = _repo_path(experiment["training_config"])
+    reused = reuse_records(experiment, tc.load(config_source).to_dict())
     os.makedirs(folder, exist_ok=True)
     for sub in ["train", "test", "analysis", "jobs"]:
         os.makedirs(os.path.join(folder, sub), exist_ok=True)
-    config_source = _repo_path(experiment["training_config"])
     shutil.copyfile(experiment["path"], os.path.join(folder, FROZEN_EXPERIMENT))
     #a composed config (learning, rewards and sanction parts, the sanction perhaps calibrated) is frozen as the whole config it gives, so
     #the runs never read the parts or the artefact again; each of those files' hash is recorded with it
@@ -312,10 +436,85 @@ def freeze(experiment, allow_dirty=False, repo=REPO, log=print):
         "paths": "relative to the experiment folder; in commands {python}, {repo} and {experiment} are the running machine's",
         "runs": plan(experiment),
     }
+    if reused:
+        for run_id, record in reused.items():
+            shutil.copytree(_repo_path(record["source"]), os.path.join(folder, run_id))
+        manifest["reused"] = reused
+        log(f"Reused {len(reused)} training runs: " + ", ".join(f"{run_id} from {r['source']}" for run_id, r in reused.items()))
     _write_json(os.path.join(folder, MANIFEST), manifest)
     write_readme(experiment, manifest)
     log(f"Frozen {experiment['name']} at commit {commit[:10]}: {len(manifest['runs'])} runs in {folder}")
     return manifest
+
+
+def config_differences(society, trained, frozen, reused=False):
+    """The training config parameters a run's (trained) differs from the frozen one in, but those a reused society's agents don't use"""
+    allowed = UNUSED_BY.get(society, set()) if reused else set()
+    return sorted(key for key in set(trained) | set(frozen) if key not in allowed and trained.get(key) != frozen.get(key))
+
+
+def reuse_problems(experiment, society, seed, source, frozen_config):
+    """Why an earlier run folder can't stand in for this experiment's society at seed (none: it can)"""
+    from .run_interface import resolve
+    if not os.path.isdir(source):
+        return [f"{source} doesn't exist"]
+    record = read_run_record(source) or {}
+    configuration = record.get("configuration") or {}
+    if not configuration:
+        return [f"{source} has no run.json"]
+    problems = []
+    if read_status(source) != "complete" or not training_finished(source):
+        problems.append(f"{source} isn't complete, converged or capped")
+    values = resolve.flatten(configuration.get("run_config"))
+    if values.get("mode") != "train" or values.get("agent_types") != society or values.get("seed") != seed:
+        problems.append(f"{source} trained {values.get('agent_types')} at seed {values.get('seed')} ({values.get('mode')}), not {society} at "
+                        f"seed {seed}")
+    if _environment(experiment) in MELTING_POT:
+        expected = melting_pot_settings(_environment(experiment))
+    else:
+        train = experiment["train"]
+        expected = {"scenario": train["scenario"], "society_mix": "homogeneous", "days": train["days"]}
+    differ = sorted(key for key, value in expected.items() if values.get(key) != value)
+    if differ:
+        problems.append(f"{source} trained with other settings: " + ", ".join(f"{key} {values.get(key)} (not {expected[key]})" for key in differ))
+    if (configuration.get("until_converged") is not True
+            or configuration.get("convergence_max_episodes") != experiment["convergence_max_episodes"]):
+        problems.append(f"{source} stopped otherwise: until_converged {configuration.get('until_converged')}, cap "
+                        f"{configuration.get('convergence_max_episodes')} (not until converged, cap {experiment['convergence_max_episodes']})")
+    differ = config_differences(society, configuration.get("training_config") or {}, frozen_config, reused=True)
+    if differ:
+        problems.append(f"{source}'s training config differs from the experiment's in {differ}")
+    if not record.get("git_commit"):
+        problems.append(f"{source} records no commit")
+    #every agent's networks (a partial copy, e.g. reports and progress only, can't be tested)
+    agents = sorted(glob.glob(os.path.join(source, "checkpoint", "*_agents", society, "agent_*", "")))
+    missing = [os.path.relpath(os.path.join(agent, network), source) for agent in agents for network in NETWORKS
+               if not os.path.exists(os.path.join(agent, network))]
+    if not agents or missing:
+        problems.append(f"{source} has no agent checkpoints" if not agents else
+                        f"{source} is missing {len(missing)} networks (e.g. {missing[0]})")
+    return problems
+
+
+def reuse_records(experiment, frozen_config):
+    """
+    The reused training runs, {run id: their source (relative to the repository), commit, when written}, each checked by
+    reuse_problems; FinalRunError (nothing written) if any can't be reused
+    """
+    records, problems = {}, []
+    for run in plan(experiment):
+        if run["mode"] != "train" or "reused_from" not in run:
+            continue
+        source = _repo_path(run["reused_from"])
+        found = reuse_problems(experiment, run["society"], run["seed"], source, frozen_config)
+        if found:
+            problems += found
+            continue
+        record = read_run_record(source)
+        records[run["id"]] = {"source": run["reused_from"], "git_commit": record["git_commit"], "written": record.get("written")}
+    if problems:
+        raise FinalRunError("not frozen: runs to reuse don't match the experiment: " + "; ".join(problems))
+    return records
 
 
 def refreeze(experiment, reason, repo=REPO, log=print):
@@ -515,6 +714,10 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
         if getattr(launch, "stopping", False):
             return r, "not run: stopping"
         state = run_state(folder, r)
+        if "reused_from" in r:
+            #copied in at freezing, never trained here
+            return r, ("complete (reused)" if state == "complete" else f"{state} (reused from {r['reused_from']}, not trained here: "
+                                                                        "a new experiment is needed)")
         skipped = process_pool.skip_reason(state, retry_failed)
         if skipped:
             return r, skipped
@@ -562,8 +765,8 @@ def run(experiment, max_workers=1, phase="all", only=None, retry_failed=False, l
 
 # --- status ---
 
-def _report(run_folder):
-    reports = glob.glob(os.path.join(run_folder, "reports", "model_episode_reports_*.csv"))
+def _report(run_folder, prefix=""):
+    reports = glob.glob(os.path.join(run_folder, "reports", prefix + "model_episode_reports_*.csv"))
     return reports[0] if reports else None
 
 
@@ -617,11 +820,12 @@ def _duration(seconds):
 def status_rows(experiment):
     """One row per run, from its folder only"""
     folder = experiment["folder"]
+    prefix = REPORT_PREFIX[_environment(experiment)]
     rows = []
     for r in plan(experiment):
         run_folder = os.path.join(folder, r["id"])
         status = _read_json(os.path.join(run_folder, STATUS_FILE)) or {}
-        row = _last_row(_report(run_folder)) if r["mode"] == "train" else None
+        row = _last_row(_report(run_folder, prefix)) if r["mode"] == "train" else None
         activity = last_activity(run_folder) if os.path.isdir(run_folder) else 0
         rows.append({"id": r["id"], "mode": r["mode"], "condition": r["condition"], "society": r["society"], "seed": r["seed"],
                      "status": read_status(run_folder), "episodes": (row or {}).get("episode", ""),
@@ -629,6 +833,8 @@ def status_rows(experiment):
                      "time_used": _duration(time_used(run_folder)),
                      "last_update": datetime.datetime.fromtimestamp(activity).isoformat(sep=" ", timespec="minutes") if activity else "",
                      "error": status.get("error", "")})
+        if "reused_from" in r:
+            rows[-1]["status"] += f" (reused from {r['reused_from']})"
     return rows
 
 
@@ -739,17 +945,26 @@ def verify(experiment, log=print, repo=REPO, loader=load_checkpoint):
         outcome = learning(run_folder)
         outcomes[outcome.split(" ")[0]] = outcomes.get(outcome.split(" ")[0], 0) + 1
         record = read_run_record(run_folder)
-        if record.get("git_commit") not in trained_commits(manifest):
+        reused = manifest.get("reused", {}).get(r["id"]) if "reused_from" in r else None
+        if "reused_from" in r and reused is None:
+            problems.append(f"{r['id']}: to be reused from {r['reused_from']}, but the manifest records no copy")
+            continue
+        if reused is not None:
+            #trained before this experiment, at its own commit (recorded when it was copied in at freezing)
+            if record.get("git_commit") != reused["git_commit"]:
+                problems.append(f"{r['id']}: reused, but its commit {str(record.get('git_commit'))[:10]} isn't the one recorded when it was "
+                                f"copied ({reused['git_commit'][:10]})")
+        elif record.get("git_commit") not in trained_commits(manifest):
             problems.append(f"{r['id']}: trained at commit {str(record.get('git_commit'))[:10]}, not the frozen {manifest['git_commit'][:10]}"
                             + (" nor one it was refrozen from" if manifest.get("code_history") else ""))
-        if record["configuration"].get("training_config") != frozen_config:
+        if config_differences(r["society"], record["configuration"].get("training_config") or {}, frozen_config, reused is not None):
             problems.append(f"{r['id']}: trained with a training config other than the frozen one")
         machines[r["id"]] = (record["machine"].get("architecture"), tuple(record["machine"].get("gpus") or ()))
         agents = sorted(glob.glob(os.path.join(run_folder, "checkpoint", "*_agents", r["society"], "agent_*", "")))
         if not agents:
             problems.append(f"{r['id']}: no agent checkpoints in checkpoint/")
         for agent in agents:
-            for network in ["q_model_variables.keras", "target_model_variables.keras"]:
+            for network in NETWORKS:
                 try:
                     loader(os.path.join(agent, network))
                 except Exception as error:
@@ -792,6 +1007,9 @@ def job_scripts(experiment, time_limit="24:00:00", cpus_per_task=1, account=None
     frozen = os.path.join(folder, FROZEN_EXPERIMENT)
     paths = []
     for society in experiment["societies"]:
+        if society in (experiment.get("reuse") or {}):
+            #its runs were copied in at freezing: nothing to train
+            continue
         lines = process_pool.slurm_header(f"{experiment['name']}_{society}", len(experiment["seeds"]), cpus_per_task, time_limit,
                                           mem_per_cpu, account, partition)
         lines += ["", f"# {society}'s training runs, seeds {experiment['seeds']}, as concurrent job steps. Submit from the experiment folder:",
@@ -827,12 +1045,18 @@ def _differences(a, b):
     return sorted({name for name in set(a) | set(b) if a.get(name) != b.get(name)})
 
 
-def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
+def preflight(experiment, scratch=None, episodes=None, log=print):
     """
     Before the real runs, in a scratch folder (not the experiment's): the training config is the one marked final; the first society
-    with the first seed, trained for a few episodes twice in separate processes, gives identical outputs; a run stopped partway and
-    continued gives the same outputs as one that wasn't; and how long a run and a job may take. Returns (problems, report lines)
+    trained here (not reused) with the first seed, trained for a few episodes twice in separate processes, gives identical outputs; a
+    run stopped partway and continued gives the same outputs as one that wasn't; and how long a run and a job may take. A Melting Pot
+    scenario isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10), so for one the outputs aren't compared: the run
+    is trained once, and the stopped one is checked to continue to the end. Returns (problems, report lines)
     """
+    melting_pot = _environment(experiment) in MELTING_POT
+    if episodes is None:
+        episodes = PREFLIGHT_EPISODES_MELTING_POT if melting_pot else PREFLIGHT_EPISODES
+    prefix = REPORT_PREFIX[_environment(experiment)]
     problems, lines = [], []
     config_path = _repo_path(experiment["training_config"])
     problem = tc.final_problem(config_path)
@@ -844,7 +1068,10 @@ def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
     os.makedirs(scratch, exist_ok=True)
     short = tc.load(config_path).with_values({"max_training_episodes": episodes})
     tc.save(short, os.path.join(scratch, FROZEN_CONFIG))
-    society, seed = experiment["societies"][0], experiment["seeds"][0]
+    trained_here = [s for s in experiment["societies"] if s not in (experiment.get("reuse") or {})]
+    if not trained_here:
+        raise FinalRunError("every society's runs are reused: there is nothing to preflight")
+    society, seed = trained_here[0], experiment["seeds"][0]
     template = [r for r in plan(experiment) if r["mode"] == "train" and r["society"] == society and r["seed"] == seed][0]["command"]
     #without --until-converged, so the run stops at its few episodes; checkpoints often, so a stop partway has one to continue from
     base = [part for part in template if part not in ["--until-converged"]]
@@ -856,17 +1083,21 @@ def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
         return [part.replace("{experiment}/train/" + f"{society}/seed_{seed}", "{experiment}/" + name) for part in base]
 
     timings = {}
-    for name in ["first", "second"]:
+    for name in ["first"] if melting_pot else ["first", "second"]:
         start = time.time()
         result = subprocess.run(expand(command(name), scratch), cwd=REPO, capture_output=True, text=True)
         timings[name] = time.time() - start
         if result.returncode != 0:
             problems.append(f"the {name} run failed: see {os.path.join(scratch, name, LOG_FILE)}")
-    same = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "second")))
-    lines.append(f"Determinism ({society}, seed {seed}, {episodes} episodes, two processes): " +
-                 ("identical outputs" if not same else f"{len(same)} files differ: {same}"))
-    if same:
-        problems.append(f"two runs with the same seed differ: {same}")
+    if melting_pot:
+        lines.append(f"Determinism ({society}, seed {seed}): not checked: {_environment(experiment)} isn't reproducible from its seed "
+                     "(B31, docs/fruit_market_design.md §2.10), so two runs' outputs differ whatever the code does")
+    else:
+        same = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "second")))
+        lines.append(f"Determinism ({society}, seed {seed}, {episodes} episodes, two processes): " +
+                     ("identical outputs" if not same else f"{len(same)} files differ: {same}"))
+        if same:
+            problems.append(f"two runs with the same seed differ: {same}")
     #stopped partway (SIGTERM once a checkpoint has been saved) and continued
     process = subprocess.Popen(expand(command("stopped"), scratch), cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     progress = os.path.join(scratch, "stopped", "checkpoint")
@@ -885,21 +1116,45 @@ def preflight(experiment, scratch=None, episodes=PREFLIGHT_EPISODES, log=print):
         problems.append(f"the run to stop partway ended {state} before it could be stopped: raise --preflight-episodes")
         lines.append(f"Stopping and continuing: not checked (the run ended {state} before it could be stopped)")
     else:
-        stopped_episode = _last_row(_report(os.path.join(scratch, "stopped")))
+        stopped_episode = _last_row(_report(os.path.join(scratch, "stopped"), prefix))
         continued = subprocess.run(expand(command("stopped"), scratch), cwd=REPO, capture_output=True, text=True)
         if continued.returncode != 0:
             #a crash, not a difference: compared, its outputs would only say "files differ"
             log_path = os.path.join(scratch, "stopped", LOG_FILE)
             problems.append(f"the continued run failed (exit code {continued.returncode}): see {log_path}")
             lines.append(f"Stopping and continuing: not checked (the continued run failed, exit code {continued.returncode}; {log_path})")
+        elif melting_pot:
+            #not comparable with the uninterrupted run (B31): it must reach the last episode, each episode reported once
+            report = _report(os.path.join(scratch, "stopped"), prefix)
+            import pandas as pd
+            reported = [] if report is None else list(pd.read_csv(report)["episode"])
+            whole = reported == list(range(1, episodes + 1))
+            lines.append(f"Stopping and continuing (stopped after episode {(stopped_episode or {}).get('episode')}, continued to "
+                         f"{episodes}): " + ("continued to the end, every episode reported once (outputs not compared: B31)" if whole
+                                             else f"its report has episodes {reported}, not 1 to {episodes}"))
+            if not whole:
+                problems.append(f"a stopped and continued run's report has episodes {reported}, not 1 to {episodes}")
         else:
             differ = _differences(_outputs(os.path.join(scratch, "first")), _outputs(os.path.join(scratch, "stopped")))
             lines.append(f"Stopping and continuing (stopped after episode {(stopped_episode or {}).get('episode')}, continued to "
                          f"{episodes}): " + ("the same outputs as the uninterrupted run" if not differ else f"{len(differ)} files differ: {differ}"))
             if differ:
                 problems.append(f"a stopped and continued run differs from an uninterrupted one: {differ}")
-    #time per agent-day, from the uninterrupted run's report
-    report = _report(os.path.join(scratch, "first"))
+    #time per agent-day, from the uninterrupted run's report; a Melting Pot scenario's per episode, as every episode is full length
+    report = _report(os.path.join(scratch, "first"), prefix)
+    if melting_pot and report is not None:
+        import pandas as pd
+        done = len(pd.read_csv(report))
+        if done:
+            per_episode = timings["first"] / done
+            cap_hours = per_episode * experiment["convergence_max_episodes"] / 3600
+            lines.append(f"Timing: {per_episode:.1f} s per episode on {machine()['hostname']} (one run alone, startup included, during "
+                         f"exploration), so a run reaching the cap of {experiment['convergence_max_episodes']} episodes would take up to "
+                         f"{cap_hours:.1f} h; runs sharing a machine are slower")
+            suggested = min(MAX_JOB_HOURS, max(1, int(cap_hours * 1.25) + 1))
+            lines.append(f"Job --time: {suggested:02d}:00:00 suggested" + (f"; a run may take over {MAX_JOB_HOURS} h, and then continues "
+                                                                        "when the job script is resubmitted" if cap_hours * 1.25 > MAX_JOB_HOURS else ""))
+        report = None
     agent_days = 0
     if report is not None:
         import pandas as pd
@@ -935,14 +1190,27 @@ def write_readme(experiment, manifest):
            frozen["composed_from"].items()) if "composed_from" in frozen else f"frozen copy of `{frozen['source']}`")
     sanction = (f"sanction {config.sanction}" + (f" ({', '.join(f'{s} {v:g}' for s, v in config.sanction_by_setup.items())})"
                                                  if config.sanction_by_setup else ""))
+    if _environment(experiment) in MELTING_POT:
+        scenario = (f"- Scenario: {train['scenario']}, the substrate's defaults ("
+                    + ", ".join(f"{key} {value}" for key, value in train.items() if key not in ["scenario", "society_mix"]) + ").")
+    else:
+        scenario = (f"- Scenario: {train['scenario']}, {train['num_agents']} agents, {train['days']} days, "
+                    f"{'seasons' if _yes(train['seasons']) else 'no seasons'}.")
+    reused = []
+    for society, source in (experiment.get("reuse") or {}).items():
+        records = [r for run_id, r in manifest.get("reused", {}).items() if run_id.startswith(f"train/{society}/")]
+        commits = sorted({r["git_commit"][:10] for r in records})
+        reused.append(f"- Reused, not trained here: {society}'s {len(records)} runs, copied at freezing from `{source}/seed_<s>/` (trained "
+                      f"at commit {', '.join(commits)}, before this experiment). Their training config may differ from the frozen one "
+                      "only in what their agents don't use" + (" (the sanction)" if society in UNUSED_BY else "") + ".")
     lines = [
         f"# {experiment['name']}", "",
         "Generated when the experiment was frozen (src/final_runs.py); see docs/final_training.md for the procedure.", "",
         "## What was trained", "",
         f"- Societies: {', '.join(experiment['societies'])} (homogeneous), each with training seeds {experiment['seeds']}: "
         f"{len(experiment['societies']) * len(experiment['seeds'])} training runs.",
-        f"- Scenario: {train['scenario']}, {train['num_agents']} agents, {train['days']} days, "
-        f"{'seasons' if _yes(train['seasons']) else 'no seasons'}.",
+        scenario,
+        *reused,
         f"- Training config: `{FROZEN_CONFIG}` ({how}, sha256 {frozen['sha256'][:16]}...): learning rate {config.learning_rate}, gamma {config.gamma}, epsilon "
         f"decay {config.epsilon_decay}, target update every {config.target_update_interval} steps, replay buffer "
         f"{config.max_experiences}, batch {config.batch_size}, {config.hidden_units} hidden units, {sanction}.",

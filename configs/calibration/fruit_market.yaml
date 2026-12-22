@@ -2,7 +2,7 @@
 environment: fruit_market
 name: fruit_market_calibration               # runs/fruit_market/fruit_market_calibration/
 training_config: configs/training/fruit_market_calibration.yaml   # the sweep's learning parameters (fruit_market_learning.yaml, A3:c01)
-# No selfish_runs / f1_candidate_runs: Fruit Market has no earlier runs to reuse, so the calibration trains its own.
+# No baseline_runs / f1_candidate_runs: Fruit Market has no earlier runs to reuse, so the calibration trains its own.
 training_seeds: [1, 2, 3, 4, 5]              # the final runs' seeds (configs/seeds.yaml: calibration shares final's)
 test_seed: 5000                              # the calibration's test seed
 episodes: 50                                 # N

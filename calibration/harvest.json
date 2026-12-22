@@ -79,7 +79,7 @@
   "paired_episodes": true
  },
  "societies": {
-  "selfish": {
+  "baseline": {
    "seeds": [
     1,
     2,
@@ -25006,11 +25006,11 @@
   "average": 14.603290615763349
  },
  "rollouts": {
-  "rollouts/selfish/seed_1": "cf0d9c3391eb2eccf0c1037335c56945c1078e5cfb986db24c669caad55f022a",
-  "rollouts/selfish/seed_2": "9b40fbdfbe35fb0b137beee2d5b27a9b0cb2d13578e56cef2e53c016a36fc255",
-  "rollouts/selfish/seed_3": "c12171e3a7f86f754714c5377290b79559b02fb02525663023bed622addd14a1",
-  "rollouts/selfish/seed_4": "ccbe964db3fb428da3895b2ba179fce99190301c3c1b7f23347171bc20af855e",
-  "rollouts/selfish/seed_5": "c5b5bf10fb5c9251b913fd9326465398460fb3a2a326b7e9872ef93ee3326708",
+  "rollouts/baseline/seed_1": "cf0d9c3391eb2eccf0c1037335c56945c1078e5cfb986db24c669caad55f022a",
+  "rollouts/baseline/seed_2": "9b40fbdfbe35fb0b137beee2d5b27a9b0cb2d13578e56cef2e53c016a36fc255",
+  "rollouts/baseline/seed_3": "c12171e3a7f86f754714c5377290b79559b02fb02525663023bed622addd14a1",
+  "rollouts/baseline/seed_4": "ccbe964db3fb428da3895b2ba179fce99190301c3c1b7f23347171bc20af855e",
+  "rollouts/baseline/seed_5": "c5b5bf10fb5c9251b913fd9326465398460fb3a2a326b7e9872ef93ee3326708",
   "rollouts/random_by_type": "c841a1529e5e71901d3904e8858d7e4b27ce880d7dee1c16702c131d276e2b7a",
   "rollouts/random_uniform": "e3a1fae1e418c35ea2706ff7d5fb6159e5a21c5670c877162d27ac6589a28a14",
   "rollouts/average_f1/seed_1": "cf881bc7f227fadba4c5c656a31931628e411326881b7946bcd0ded656cd2841",

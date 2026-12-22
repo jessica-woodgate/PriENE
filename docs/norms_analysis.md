@@ -947,7 +947,7 @@ It is still only association, and two things push it in the same direction regar
 
 *Phase: final test, on a subset of runs; analysed with Steps 4–7.*
 
-Each uncertain setting is checked with one alternative, changing one setting at a time. Run every society and training seed in **one test condition per environment** (the one closest to the paper's main scenario), on the final test seed, with 200 episodes per network. Harvest's condition is **colours without seasons** (decided 14 Dec 2026). Fruit Market's is chosen once its final training experiment exists.
+Each uncertain setting is checked with one alternative, changing one setting at a time. Run every society and training seed in **one test condition per environment** (the one closest to the paper's main scenario), on the final test seed, with 200 episodes per network. Harvest's condition is **colours without seasons** (decided 14 Dec 2026). Fruit Market's final experiment has one test condition (`fruit_market`, the substrate's defaults; `configs/experiments/fruit_market_final.yaml`), so its sensitivity runs use that one, once the experiment has been trained.
 
 | Setting | Main value | Alternative | Why it matters |
 | --- | --- | --- | --- |
@@ -1026,7 +1026,7 @@ The changes by file, in the order they should be made. Choosing the antecedent c
 
 **Sensitivity checks**
 
-- [ ] Choose the condition per environment; run the alternatives, one at a time, each as a norms config (Phase 6: Harvest's condition chosen, colours without seasons; its four norms configs and experiment files written, not run; Fruit Market waits for its final training experiment)
+- [ ] Choose the condition per environment; run the alternatives, one at a time, each as a norms config (Phase 6: Harvest's condition chosen, colours without seasons; its four norms configs and experiment files written, not run; Fruit Market's condition is its one test condition, and its runs wait for its final training experiment, written 21 Dec 2026, to be trained)
 - [x] Report which conclusions change (Phase 6: `src/data_analysis/norm_sensitivity.py`; not yet run on real runs)
 
 **Tests**
@@ -1239,7 +1239,7 @@ tests:                                 # the training experiment's test conditio
 | `harvest_norms_sensitivity_<setting>` | `final`, 4000 | 200 | one | one alternative each | no |
 
 - **Reproduction check.** After `harvest_norms_final`, compare its agent and episode reports with `harvest_final`'s, row for row. Leave out only the columns that describe norms: the agent report's `num_norms` and the episode report's `num_emerged_norms`. Any other difference means the norm code changed behaviour.
-- **Fruit Market** gets the same kind once its final training experiment exists. Its runs are launched today only through `run.py`, so `norms_test` is also the first runner for Fruit Market test runs.
+- **Fruit Market** gets the same kind once its final training experiment (`configs/experiments/fruit_market_final.yaml`, run by `src/final_runs.py` since 21 Dec 2026) has been trained. `norms_test` is harvest's only so far (`final_runs.ENVIRONMENT`, harvest's test conditions): it needs Fruit Market's conditions and flags as `final_runs` now has them.
 
 ## Open questions
 
@@ -1276,7 +1276,7 @@ Decided on 14 Dec 2026 (recorded in [Scope and settled decisions](#scope-and-set
 
 **Bugs and risks found** (none fixed; each is in the checklist):
 
-- A Fruit Market test run with a rule-based norms file crashes `multiseed_analysis.run_tables` with `TypeError` (`len(None)` in `_with_norms`): there is no Fruit Market analysis module. Found by reading the code; not triggered yet.
+- A Fruit Market test run with a rule-based norms file crashes `multiseed_analysis.run_tables` with `TypeError` (`len(None)` in `_with_norms`): there is no Fruit Market analysis module. Found by reading the code; not triggered yet. *(No longer applies, checked 21 Dec 2026: `src/data_analysis/environments/fruit_market.py` has `norm_metrics` and is in `ENVIRONMENTS`, and `_with_norms`, now in `src/data_analysis/shared/loading.py`, leaves a folder of no known environment without norm metrics.)*
 - `harvest.is_cooperative` counts `throw,dead agent` norms as cooperative.
 - `HARVEST_NORMS["is_ignored"]` depends on the label text `no berries`, which the new antecedent may not produce.
 - Behaviour bases never reach the cap in Harvest. So clipping never acts, fitness never affects emergence, and norms are never lost and regained (Step 2).

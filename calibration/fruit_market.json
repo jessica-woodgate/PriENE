@@ -83,7 +83,7 @@
   "paired_episodes": false
  },
  "societies": {
-  "selfish": {
+  "baseline": {
    "seeds": [
     1,
     2,
@@ -30559,11 +30559,11 @@
  "lambda": 1.0,
  "ratio_B_over_A": {},
  "rollouts": {
-  "rollouts/selfish/seed_1": "c770a29674fb9801114981ba6c6529472ba337eea74154022755c650cd9b03a2",
-  "rollouts/selfish/seed_2": "2d46a4fc32f90baa1ebe60f1e8d1ca2f7a10c792d4a80a0f12ece9e8e2cac22d",
-  "rollouts/selfish/seed_3": "22d8070e6ff6a53917c9a2a8be7cf4e71a6cd5bcdc67e02cdc3925c1d24d62b5",
-  "rollouts/selfish/seed_4": "ff2ad1e1e251e14e75d2205fbb275815e1814bcaa0a99b50a2d0dfc0e78eb1fd",
-  "rollouts/selfish/seed_5": "b529c434819af4e0cfabb5b0b52043a1431871e96ed443e5c46d6c8aec82c3df",
+  "rollouts/baseline/seed_1": "c770a29674fb9801114981ba6c6529472ba337eea74154022755c650cd9b03a2",
+  "rollouts/baseline/seed_2": "2d46a4fc32f90baa1ebe60f1e8d1ca2f7a10c792d4a80a0f12ece9e8e2cac22d",
+  "rollouts/baseline/seed_3": "22d8070e6ff6a53917c9a2a8be7cf4e71a6cd5bcdc67e02cdc3925c1d24d62b5",
+  "rollouts/baseline/seed_4": "ff2ad1e1e251e14e75d2205fbb275815e1814bcaa0a99b50a2d0dfc0e78eb1fd",
+  "rollouts/baseline/seed_5": "b529c434819af4e0cfabb5b0b52043a1431871e96ed443e5c46d6c8aec82c3df",
   "rollouts/random_by_type": "f3d76e1ba38eaedef70dc89aaab572f0a4c76108ce4dd38a591d94ce44131db1",
   "rollouts/random_uniform": "139d5493d09b3e999170bf855799d4642eeb1bfb44c3fec210dce9487fe7f549",
   "rollouts/egalitarian_A/seed_1": "029e093291afc7d4f15016254412103354a7bf97de74f44349b9ca1161df4e38",

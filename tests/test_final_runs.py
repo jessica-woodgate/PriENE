@@ -588,3 +588,243 @@ def test_verify_refuses_runs_that_dont_match_the_frozen_experiment(tmp_path, pro
             raise OSError("corrupt")
     assert fr.verify(experiment, repo=repo, loader=loader, log=lambda *a: None)
     assert "training_complete" not in fr.read_manifest(experiment)
+
+
+# --- Fruit Market (a Melting Pot scenario), and reused runs ---
+
+FRUIT_MARKET_TRAIN = {"scenario": "fruit_market", "steps": 1000, "players": 16, "grappling": True, "well_being": "need",
+                      "sanction_mode": "attributed", "observation": "global", "society_mix": "homogeneous"}
+FRUIT_MARKET_CONFIG = os.path.join(REPO, "configs", "training", "fruit_market_final.yaml")
+
+
+def fruit_market_file(tmp_path, **changes):
+    values = {"kind": "final_training", "name": "fruit_market_final_test", "output_root": str(tmp_path / "runs"),
+              "training_config": FRUIT_MARKET_CONFIG, "train": dict(FRUIT_MARKET_TRAIN), "societies": SOCIETIES, "seeds": [1, 2, 3, 4, 5],
+              "until_converged": True, "convergence_max_episodes": 2000, "checkpoint_every": 1, "num_threads": 1, "test_seed": 4000,
+              "test_episodes": 100, "norms": "y", "norms_module": "rule_based", "tests": [{"scenario": "fruit_market"}]}
+    values.update(changes)
+    path = tmp_path / "fruit_market_experiment.yaml"
+    path.write_text(yaml.safe_dump(values, sort_keys=False))
+    return str(path)
+
+
+def test_the_shipped_final_fruit_market_experiment_file_is_valid():
+    experiment = fr.load(os.path.join(REPO, "configs", "experiments", "fruit_market_final.yaml"))
+    assert experiment["environment"] == "fruit_market" and experiment["folder"].endswith(os.path.join("runs", "fruit_market", "fruit_market_final"))
+    runs = fr.plan(experiment)
+    assert len(runs) == 40 + 40
+    reused = [r for r in runs if "reused_from" in r]
+    assert [r["id"] for r in reused] == [f"train/baseline/seed_{s}" for s in range(1, 6)]
+    assert reused[0]["reused_from"] == "runs/fruit_market/fruit_market_calibration/train/baseline/seed_1"
+
+
+def test_a_fruit_market_experiment_trains_with_the_substrates_defaults_and_tests_with_the_checkpoints_config(tmp_path):
+    experiment = fr.load(fruit_market_file(tmp_path))
+    runs = fr.plan(experiment)
+    train = next(r for r in runs if r["id"] == "train/veto/seed_2")
+    command = " ".join(train["command"])
+    for part in ["--scenario fruit_market --steps 1000 --players 16 --grappling y --well-being need --sanction-mode attributed "
+                 "--observation global", "--training-config {experiment}/training_config.yaml", "--until-converged",
+                 "--convergence-max-episodes 2000", "--agent-type veto"]:
+        assert part in command
+    assert "--days" not in train["command"] and "--seasons" not in train["command"]
+    test = next(r for r in runs if r["id"] == "test/fruit_market/veto/train_seed_2")
+    assert test["trained"] == "train/veto/seed_2"
+    #the training config the checkpoint records (verified to be the frozen one), as the calibration's rollouts
+    assert "--training-config" not in test["command"] and "--render" not in test["command"]
+    assert " ".join(test["command"]).count("--scenario fruit_market --steps 1000") == 1
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"train": {**FRUIT_MARKET_TRAIN, "players": 8}}, "substrate's defaults"),
+    ({"train": {**FRUIT_MARKET_TRAIN, "grappling": False}}, "substrate's defaults"),
+    ({"tests": [{"scenario": "fruit_market"}, {"scenario": "basic", "seasons": "n"}]}, "one test condition"),
+    ({"name": "harvest_final_test"}, "fruit_market_<purpose>"),
+    ({"reuse": {"kantian": "runs/x"}}, "isn't one of the experiment's societies"),
+    ({"train": {**FRUIT_MARKET_TRAIN, "scenario": "seaside"}}, "scenario must be one of"),
+])
+def test_a_fruit_market_experiment_refuses_other_settings(tmp_path, changes, message):
+    with pytest.raises(fr.FinalRunError, match=message):
+        fr.load(fruit_market_file(tmp_path, **changes))
+
+
+def test_grappling_may_be_written_y(tmp_path):
+    assert fr.load(fruit_market_file(tmp_path, train={**FRUIT_MARKET_TRAIN, "grappling": "y"}))["environment"] == "fruit_market"
+
+
+def earlier_run(folder, seed, society="baseline", sanction=1.0, commit="a" * 40, **changes):
+    """A complete, converged Fruit Market training run, as the calibration's baseline society's, in folder/seed_<seed>"""
+    run_folder = os.path.join(folder, f"seed_{seed}")
+    fake_training(run_folder, "complete")
+    config = tc.load(FRUIT_MARKET_CONFIG).to_dict()
+    config.update({"sanction": sanction, **changes.pop("training_config", {})})
+    run_config = {"mode": "train", "scenario": {"name": "fruit_market", "fields": {"grappling": True, "well_being": "need",
+                                                                                   "sanction_mode": "attributed", "observation": "global"}},
+                  "society": {"mix": "homogeneous", "agent_types": society, "num_agents": changes.pop("players", 16)},
+                  "seeds": {"training": changes.pop("run_seed", seed)}, "episodes": {"days": 1000}}
+    configuration = {"training_config": config, "run_config": run_config, "until_converged": True, "convergence_max_episodes": 2000,
+                     **changes}
+    agent = os.path.join(run_folder, "checkpoint", "16_agents", society, "agent_0")
+    os.makedirs(agent)
+    for name in fr.NETWORKS:
+        fake_keras(os.path.join(agent, name))
+    with open(os.path.join(run_folder, "run.json"), "w") as file:
+        json.dump({"configuration": configuration, "git_commit": commit, "written": "2026-12-14T11:59:40",
+                   "machine": {"architecture": "arm64", "gpus": []}}, file)
+    return run_folder
+
+
+def reusing(tmp_path, **changes):
+    """A frozen Fruit Market experiment (baseline and veto) reusing baseline's runs from an earlier folder"""
+    source = str(tmp_path / "calibration" / "train" / "baseline")
+    for seed in range(1, 6):
+        earlier_run(source, seed)
+    repo = git_repo(tmp_path)
+    experiment = fr.load(fruit_market_file(tmp_path, societies=["baseline", "veto"], reuse={"baseline": source}, **changes))
+    return experiment, repo, source
+
+
+def test_freezing_copies_the_reused_runs_and_records_where_from(tmp_path):
+    experiment, repo, source = reusing(tmp_path)
+    manifest = fr.freeze(experiment, repo=repo, log=lambda *a: None)
+    folder = experiment["folder"]
+    assert set(manifest["reused"]) == {f"train/baseline/seed_{s}" for s in range(1, 6)}
+    assert manifest["reused"]["train/baseline/seed_3"] == {"source": os.path.join(source, "seed_3"), "git_commit": "a" * 40,
+                                                           "written": "2026-12-14T11:59:40"}
+    assert os.path.exists(os.path.join(folder, "train", "baseline", "seed_3", "checkpoint", "16_agents", "baseline", "agent_0",
+                                       "q_model_variables.keras"))
+    assert "Reused, not trained here: baseline's 5 runs" in open(os.path.join(folder, "README.md")).read()
+    #nothing to train for baseline: no job script, never launched, but tested
+    assert [os.path.basename(s) for s in fr.job_scripts(experiment)] == ["veto.sh"]
+    launched = []
+    outcomes = fr.run(experiment, phase="train", repo=repo, launch=lambda f, r, l: launched.append(r["id"]) or "complete",
+                      log=lambda *a: None)
+    assert launched == [f"train/veto/seed_{s}" for s in range(1, 6)]
+    assert outcomes["train/baseline/seed_1"] == "complete (reused)"
+    assert "(reused from" in open(fr.write_status(experiment)).read()
+
+
+@pytest.mark.parametrize("problem, message", [
+    ("seed", "at seed 7"),
+    ("players", "players 8"),
+    ("learning", "training config differs from the experiment's in \\['gamma'\\]"),
+    ("cap", "cap 10000"),
+    ("networks", "missing 2 networks"),
+    ("incomplete", "isn't complete"),
+    ("absent", "doesn't exist"),
+])
+def test_freezing_refuses_runs_to_reuse_that_dont_match_the_experiment(tmp_path, problem, message):
+    experiment, repo, source = reusing(tmp_path)
+    seed_2 = os.path.join(source, "seed_2")
+    if problem == "seed":
+        earlier_run(str(tmp_path / "other"), 2, run_seed=7)
+        os.replace(os.path.join(tmp_path, "other", "seed_2", "run.json"), os.path.join(seed_2, "run.json"))
+    elif problem in ["players", "learning", "cap"]:
+        changes = {"players": {"players": 8}, "learning": {"training_config": {"gamma": 0.5}},
+                   "cap": {"convergence_max_episodes": 10000}}[problem]
+        earlier_run(str(tmp_path / "other"), 2, **changes)
+        os.replace(os.path.join(tmp_path, "other", "seed_2", "run.json"), os.path.join(seed_2, "run.json"))
+    elif problem == "networks":
+        for name in fr.NETWORKS:
+            os.remove(os.path.join(seed_2, "checkpoint", "16_agents", "baseline", "agent_0", name))
+    elif problem == "incomplete":
+        os.remove(os.path.join(seed_2, "reports", "convergence_train_basic_x.json"))
+    elif problem == "absent":
+        import shutil
+        shutil.rmtree(seed_2)
+    with pytest.raises(fr.FinalRunError, match=message):
+        fr.freeze(experiment, repo=repo, log=lambda *a: None)
+    assert not os.path.exists(experiment["folder"])
+
+
+def test_only_baselines_reused_runs_may_differ_in_the_sanction(tmp_path):
+    source = str(tmp_path / "calibration" / "train" / "veto_fixed1")
+    for seed in range(1, 6):
+        earlier_run(source, seed, society="veto", sanction=1.0)
+    repo = git_repo(tmp_path)
+    experiment = fr.load(fruit_market_file(tmp_path, societies=["baseline", "veto"], reuse={"veto": source}))
+    with pytest.raises(fr.FinalRunError, match="\\['sanction'\\]"):
+        fr.freeze(experiment, repo=repo, log=lambda *a: None)
+
+
+def test_verify_accepts_reused_runs_at_their_own_commit_and_unused_sanction_only(tmp_path):
+    experiment, repo, source = reusing(tmp_path)
+    manifest = fr.freeze(experiment, repo=repo, log=lambda *a: None)
+    config = tc.load(os.path.join(experiment["folder"], "training_config.yaml")).to_dict()
+    assert config["sanction"] == 4.0
+    for run in [r for r in manifest["runs"] if r["mode"] == "train" and r["society"] == "veto"]:
+        fake_trained(experiment, run, manifest["git_commit"], config)
+    assert fr.verify(experiment, repo=repo, loader=lambda path: None, log=lambda *a: None) == []
+    assert set(fr.read_manifest(experiment)["checkpoint_checksums"]) == {f"train/{s}/seed_{n}" for s in ["baseline", "veto"]
+                                                                          for n in range(1, 6)}
+
+
+def test_verify_refuses_a_reused_run_changed_since_it_was_copied(tmp_path):
+    experiment, repo, source = reusing(tmp_path)
+    manifest = fr.freeze(experiment, repo=repo, log=lambda *a: None)
+    config = tc.load(os.path.join(experiment["folder"], "training_config.yaml")).to_dict()
+    for run in [r for r in manifest["runs"] if r["mode"] == "train" and r["society"] == "veto"]:
+        fake_trained(experiment, run, manifest["git_commit"], config)
+    record_path = os.path.join(experiment["folder"], "train", "baseline", "seed_1", "run.json")
+    record = json.load(open(record_path))
+    record["git_commit"] = "b" * 40
+    json.dump(record, open(record_path, "w"))
+    problems = fr.verify(experiment, repo=repo, loader=lambda path: None, log=lambda *a: None)
+    assert any("isn't the one recorded when it was copied" in p for p in problems)
+
+
+def test_the_fruit_market_preflight_skips_the_comparisons_b31_rules_out_and_checks_the_continuation(tmp_path, monkeypatch):
+    experiment = fr.load(fruit_market_file(tmp_path, societies=["baseline", "veto"], reuse={"baseline": str(tmp_path / "unused")}))
+    started = []
+
+    def folder_of(command):
+        return command[command.index("--run-folder") + 1]
+
+    def outputs(folder, episodes):
+        os.makedirs(os.path.join(folder, "reports"), exist_ok=True)
+        with open(os.path.join(folder, "reports", "fm_model_episode_reports_train_fruit_market_veto.csv"), "w") as file:
+            file.write("episode,end_step\n" + "".join(f"{e},1000\n" for e in episodes))
+
+    real_run = subprocess.run
+
+    def run(command, **kwargs):
+        if "--run-folder" not in command:
+            return real_run(command, **kwargs)
+        folder = folder_of(command)
+        started.append((os.path.basename(folder), command[command.index("--agent-type") + 1]))
+        outputs(folder, range(1, 11))
+        write_status(folder, "complete")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    real_popen = subprocess.Popen
+
+    def popen(command, *args, **kwargs):
+        return Popen(command) if "--run-folder" in command else real_popen(command, *args, **kwargs)
+
+    class Popen:
+        def __init__(self, command):
+            self.folder = folder_of(command)
+            outputs(self.folder, range(1, 6))
+            agent = os.path.join(self.folder, "checkpoint", "16_agents", "veto", "agent_0")
+            os.makedirs(agent)
+            with open(os.path.join(agent, "progress.json"), "w") as file:
+                json.dump({"episode": 5}, file)
+
+        def poll(self):
+            return None
+
+        def send_signal(self, signum):
+            write_status(self.folder, "stopped")
+
+        def wait(self):
+            return 3
+    monkeypatch.setattr(fr.subprocess, "run", run)
+    monkeypatch.setattr(fr.subprocess, "Popen", popen)
+    problems, lines = fr.preflight(experiment, scratch=str(tmp_path / "scratch"), log=lambda *a: None)
+    assert problems == []
+    #trained once (no second run to compare), the first society trained here (veto, not the reused baseline), ten episodes
+    assert started == [("first", "veto"), ("stopped", "veto")]
+    assert any(line.startswith("Determinism (veto, seed 1): not checked") and "B31" in line for line in lines)
+    assert any("continued to the end, every episode reported once" in line for line in lines)
+    assert any(line.startswith("Timing:") and "per episode" in line for line in lines)
+    assert tc.load(str(tmp_path / "scratch" / "training_config.yaml")).max_training_episodes == 10

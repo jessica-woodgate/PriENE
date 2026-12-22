@@ -51,7 +51,7 @@ def make(name, rng, seeds, episodes, steps, abs_r, G, S, abs_u, setups=SETUPS, n
 
 def worked(noise=0.0, anchor_S=35.0):
     rng = np.random.default_rng(0)
-    societies = {"selfish": make("selfish", rng, [1, 2, 3], 20, 800, 0.15, 60, -45, 0.6, noise=noise),
+    societies = {"baseline": make("baseline", rng, [1, 2, 3], 20, 800, 0.15, 60, -45, 0.6, noise=noise),
                  "random": make("random", rng, None, 20, 800, 0.3, 15, -45, 0.9, noise=noise),
                  "c_f1": make("c_f1", rng, [1, 2, 3], 20, 800, 0.2, 40, 10, 0.7, noise=noise),
                  "c_f10": make("c_f10", rng, [1, 2, 3], 20, 800, 0.2, 30, anchor_S, 0.8, noise=noise),
@@ -103,7 +103,7 @@ def test_a_noisy_gap_spanning_zero_is_flagged():
     assert b["anchor"] == "f10" and b["gap_ci"][0] < 0 < b["gap_ci"][1] and "gap_ci_includes_zero" in b["flags"]
 
 
-def test_a_selfish_society_no_better_than_random_is_flagged():
+def test_a_baseline_society_no_better_than_random_is_flagged():
     societies, candidates = worked()
     societies["random"].X[..., societies["random"].columns["G"]] = 70
     assert "nonpositive_numerator" in calibrate(societies, SETUPS, candidates, resamples=50)["B"]["per_setup"]["average"]["flags"]
@@ -111,7 +111,7 @@ def test_a_selfish_society_no_better_than_random_is_flagged():
 
 def test_a_setup_that_never_fires_is_flagged_for_rule_a():
     societies, candidates = worked()
-    s = societies["selfish"]
+    s = societies["baseline"]
     s.X[..., [s.columns[f"abs|utilitarian|{p}"] for p in ["u", "u_self", "u_others"]]] = 0
     entry = calibrate(societies, SETUPS, candidates, resamples=50)["A"]["per_setup"]["utilitarian"]
     assert entry["flags"] == ["never_fires"] and entry["f"] == np.inf
@@ -119,13 +119,13 @@ def test_a_setup_that_never_fires_is_flagged_for_rule_a():
 
 def test_without_candidates_only_rule_a_is_computed():
     societies, _ = worked()
-    results = calibrate({k: societies[k] for k in ["selfish", "random"]}, SETUPS, {}, resamples=50)
+    results = calibrate({k: societies[k] for k in ["baseline", "random"]}, SETUPS, {}, resamples=50)
     assert results["B"]["per_setup"] == {} and results["B"]["shared"] is None and results["A"]["shared"] is not None
 
 
 def test_others_only_uses_the_others_part():
     societies, candidates = worked()
-    s = societies["selfish"]
+    s = societies["baseline"]
     s.X[..., s.columns["abs|average|u_others"]] = 0.3 * 800
     results = calibrate(societies, SETUPS, candidates, resamples=50)
     assert results["A"]["others_only"]["average"]["f"] == pytest.approx(0.5)

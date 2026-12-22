@@ -1792,7 +1792,7 @@ Resubmitting a script continues its runs.
 
 - **If ref or c04 wins,** the learning file is `configs/training/harvest_isambard_S.yaml` all the same.
 - **Recalibrate with it.** The calibration's training config composes the new file in place of `harvest_isambard.yaml`. Rerun stage 1
-  (5 selfish societies), then stage 3 at f = 1 and 2, in a new calibration folder so that today's isn't overwritten.
+  (5 baseline societies), then stage 3 at f = 1 and 2, in a new calibration folder so that today's isn't overwritten.
 - **Fruit Market:** its stage 3 also uses learning parameters chosen on baseline societies. Look at its results when it finishes,
   before deciding on a step S there.
 

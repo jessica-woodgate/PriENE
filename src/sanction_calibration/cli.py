@@ -8,14 +8,27 @@ python run.py calibrate <spec> (docs/sanction_calibration.md §4): one environme
     python run.py calibrate configs/calibration/harvest.yaml --stage 1 --only <run>  one chain (what each job step runs)
     python run.py calibrate configs/calibration/harvest.yaml --compute [--lambda x]  write calibration/<environment>.json and print f
 """
+import os
+
 from . import compute as compute_module, launch, plan
 from .spec import load
+
+
+def renamed_folders(spec):
+    """A calibration folder from before the baseline society was renamed (22 Dec 2026) holds it as selfish/: the mv commands that rename
+    it (none if it doesn't), so that its runs aren't seen as missing and trained again"""
+    return [f"mv {os.path.join(spec.folder, kind, 'selfish')} {os.path.join(spec.folder, kind, 'baseline')}"
+            for kind in (plan.TRAIN, plan.ROLLOUTS) if os.path.isdir(os.path.join(spec.folder, kind, "selfish"))]
 
 
 def main(spec_path, stage=None, list_runs=False, status=False, compute=False, lam=None, workers=1, retry_failed=False, only=None,
          job_scripts=None):
     """job_scripts: None, or the Slurm options as a dict (time_limit, cpus_per_task, mem_per_cpu, account, partition, setup lines)"""
     spec = load(spec_path)
+    rename = renamed_folders(spec)
+    if rename:
+        raise SystemExit("This calibration's baseline society is still in selfish/ folders (its name before 22 Dec 2026); rename them "
+                         "first:\n  " + "\n  ".join(rename))
     if (only or job_scripts is not None) and stage is None:
         raise SystemExit("--only and --job-scripts need --stage")
     if job_scripts is not None:

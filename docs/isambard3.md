@@ -160,9 +160,16 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
 
    (Fruit Market has no rewards part: `learning` alone.) Set the spec's `training_config` to it.
 
-   `configs/calibration/harvest.yaml` reuses harvest_final's runs (`selfish_runs`, `f1_candidate_runs`), which were trained with
-   `configs/training/harvest_final.yaml`. Keep them only if the sweep's learning parameters are the same. Otherwise delete both keys,
-   so the calibration trains its own selfish and f_c = 1 societies.
+   A spec can reuse earlier runs trained with the same learning parameters (`baseline_runs`, `f1_candidate_runs`). Harvest's names
+   none: harvest_final's runs were trained with `configs/training/harvest_final.yaml`, whose learning parameters the sweep replaced, so
+   the calibration trains its own baseline and f_c = 1 societies.
+
+   Calibration folders from before 22 Dec 2026 hold the baseline society as `selfish/` (its old name). `run.py calibrate` refuses
+   such a folder and prints the commands that rename it; for the two calibrations already run here:
+
+       for c in runs/harvest/harvest_calibration runs/fruit_market/fruit_market_calibration; do
+         mv $c/train/selfish $c/train/baseline; mv $c/rollouts/selfish $c/rollouts/baseline
+       done
 
 2. **Commit the code, the spec and the config.** The calibration doesn't freeze a commit as the sweep and the final experiments do.
    The artefact records the commit it was computed at, so don't change the code between stages.
@@ -176,7 +183,7 @@ the commands). Each step is shown for harvest; Fruit Market's spec is `configs/c
        for script in jobs/stage1_*.sh; do sbatch "$script"; done
        cd -
 
-   - Harvest's stage 1 is rollouts only (under a minute each), so `--time 01:00:00` is enough. Fruit Market's trains its selfish
+   - Harvest's stage 1 is rollouts only (under a minute each), so `--time 01:00:00` is enough. Fruit Market's trains its baseline
      society first.
    - `--stage 1 --status` gives each run's state; each job's log is in the calibration's `jobs/logs/`.
    - A job that reaches its time limit saves a checkpoint and stops; resubmitting its script continues its runs and skips the complete
@@ -247,18 +254,14 @@ Harvest's societies are trained by a final experiment (`docs/final_training.md`)
 
        python run.py experiments configs/experiments/<file>.yaml --verify
 
-**Fruit Market** isn't supported by the experiment runners yet: they run harvest's scenarios only. Its societies are trained by
-`run.py` directly, one job per seed. For example, seed 1 (the run goes to
-`runs/fruit_market/fruit_market_final/train/fruit_market/seed_1/all/`):
-
-    mkdir -p jobs/logs
-    sbatch --nodes=1 --ntasks=1 --cpus-per-task=1 --mem-per-cpu=4G --time=24:00:00 --signal=B:USR1@600 \
-        --output=jobs/logs/%x_%j.out --job-name=fm_train_seed_1 \
-        --wrap "source configs/slurm/isambard3_setup.sh && exec python run.py train --scenario fruit_market --seed 1 \
-                --training-config configs/training/fruit_market_learning.yaml --num-threads 1 --purpose final \
-                --output-root runs/fruit_market --experiment fruit_market_final --yes"
-
-Submitting the same command again continues the run. Unlike the final experiment, nothing is frozen or verified.
+**Fruit Market** is trained by its own final experiment, `configs/experiments/fruit_market_final.yaml` (the final config, f = 4;
+`docs/final_training.md` §1 for what differs from harvest's), in the same steps. Freeze it on Isambard 3: its baseline runs are reused
+from the calibration's baseline society (`runs/fruit_market/fruit_market_calibration/train/baseline/`), which freezing checks and
+copies in, so that folder must be there (renamed from `selfish/`, §3 step 1). Then:
+- the preflight doesn't compare two runs (B31) and trains 10 episodes a run by default (about 15 minutes in all on a laptop, 31 s an episode);
+- `--job-scripts --time 24:00:00` writes no script for baseline, which isn't trained here, so submit the other seven;
+- runs that converge late need a second 24-hour job (13 of the calibration's stage-3 runs did, at up to 2,000 episodes): resubmit a
+  society's script while `--status` shows incomplete or stopped seeds.
 
 ## 5. Test the societies
 
@@ -275,11 +278,8 @@ After `--verify`, one job runs every test run of the experiment, many at a time:
 - Testing refuses any checkpoint changed since `--verify`.
 - `--status` shows the test runs' states by condition.
 
-**Fruit Market:** test each trained run with `run.py` directly, in the same way, e.g. for seed 1:
-
-    --wrap "source configs/slurm/isambard3_setup.sh && exec python run.py test --scenario fruit_market \
-            --checkpoint runs/fruit_market/fruit_market_final/train/fruit_market/seed_1/all --seed 1 --test-seed 4000 --num-threads 1 \
-            --purpose final --output-root runs/fruit_market --experiment fruit_market_final --yes"
+**Fruit Market:** the same job, with `configs/experiments/fruit_market_final.yaml`. It has 40 test runs (one condition, 100 episodes
+each at test seed 4000, rule-based norms written), so `--cpus-per-task=40 --max-workers 40` runs them all at once.
 
 ## 6. Analyse the results
 

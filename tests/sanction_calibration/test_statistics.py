@@ -63,7 +63,7 @@ def test_a_saved_rollout_loads_as_its_table(tmp_path):
 
 def _society(rng, seeds=3, episodes=4):
     rollouts = [statistics.rows(synthetic(rng, episodes)) for _ in range(seeds)]
-    return statistics.society("selfish", rollouts, list(range(1, seeds + 1))), rollouts
+    return statistics.society("baseline", rollouts, list(range(1, seeds + 1))), rollouts
 
 
 def test_means_aggregate_agents_then_episodes_then_seeds():
@@ -96,9 +96,9 @@ def test_one_seed_has_no_seed_interval_and_rollouts_must_match():
     random_society = statistics.society("random", [statistics.rows(synthetic(rng))])
     assert statistics.summary(random_society, "G")["ci_seeds"] is None
     with pytest.raises(ValueError, match="number of episodes"):
-        statistics.society("selfish", [statistics.rows(synthetic(rng, 4)), statistics.rows(synthetic(rng, 5))])
+        statistics.society("baseline", [statistics.rows(synthetic(rng, 4)), statistics.rows(synthetic(rng, 5))])
     with pytest.raises(ValueError, match="columns"):
-        statistics.society("selfish", [statistics.rows(synthetic(rng)), statistics.rows(synthetic(rng, setups=("average",)))])
+        statistics.society("baseline", [statistics.rows(synthetic(rng)), statistics.rows(synthetic(rng, setups=("average",)))])
 
 
 def test_the_report_has_every_setup_part_harmful_count_and_psi():

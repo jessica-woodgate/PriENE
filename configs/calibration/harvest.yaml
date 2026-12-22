@@ -2,7 +2,7 @@
 environment: harvest
 name: harvest_calibration                    # runs/harvest/harvest_calibration/
 training_config: configs/training/harvest_calibration.yaml   # the sweep's learning parameters (harvest_isambard.yaml) with harvest's rewards
-# No selfish_runs / f1_candidate_runs: harvest_final's runs used other learning parameters, so the calibration trains its own.
+# No baseline_runs / f1_candidate_runs: harvest_final's runs used other learning parameters, so the calibration trains its own.
 training_seeds: [1, 2, 3, 4, 5]              # the final runs' seeds (configs/seeds.yaml: calibration shares final's)
 test_seed: 5000                              # the calibration's test seed
 episodes: 50                                 # N
