@@ -1,0 +1,20 @@
+# Harvest's sanction calibration redone with step S's learning parameters (docs/learning_sweep.md §16.6). Run on Isambard 3 only, to
+# validate the Mac's results: python run.py calibrate configs/calibration/harvest_S.yaml
+# As harvest.yaml, but for its name, training config and artefact, so the first calibration's runs and artefact are kept.
+environment: harvest
+name: harvest_calibration_S                  # runs/harvest/harvest_calibration_S/
+training_config: configs/training/harvest_calibration_S.yaml   # step S's learning parameters with harvest's rewards
+artefact: calibration/harvest_S.json         # not the default calibration/harvest.json, which the first calibration wrote
+# No baseline_runs / f1_candidate_runs: harvest_final's runs were trained on the Mac, so this calibration trains its own on Isambard 3.
+training_seeds: [1, 2, 3, 4, 5]              # the final runs' seeds (configs/seeds.yaml: calibration shares final's)
+test_seed: 5000                              # the calibration's test seed
+episodes: 50                                 # N
+epsilon: 0.0                                 # the trained societies act greedily
+random_actions: by_type                      # the random society Rule B uses; the uniform one is rolled out too, for sensitivity
+candidates: [1, 3, 10]                       # f_c, plus the sanction-only society (stage 2, not needed with Rule A alone)
+reference_setup: average                     # the shared scope's setup
+rules: [A]                                   # stage 3 trains with Rule A only (sanction_calibration.md §10.2)
+fixed_sanctions: [1, 2]                      # and every setup at hand-set f = 1 (as harvest_final) and 2 beside it, as {setup}_fixed1 etc.
+lambda: 1.0
+bootstrap: {resamples: 10000, seed: 5001}
+denominator_epsilon: 1.0e-9                  # only so Rule B's division is defined (a smaller gap is flagged)

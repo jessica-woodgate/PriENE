@@ -1,0 +1,6 @@
+# The training config of harvest's recalibration on Isambard 3 (configs/calibration/harvest_S.yaml): step S's learning parameters
+# (docs/learning_sweep.md §16; S:ref, the same values as harvest_final's) with harvest's rewards.
+compose:
+  learning: configs/training/harvest_isambard_S.yaml
+  rewards: configs/training/rewards/suggested_s1_penalty10.yaml
+  sanction: configs/training/sanctions/harvest.yaml   # 1.0, as harvest_final's; the calibration sets each candidate's f
