@@ -1,0 +1,5 @@
+# Sensitivity check: a behaviour is held only after two uses (docs/norms_analysis.md, Sensitivity checks), so a one-off action in a
+# rare state can't become a norm. Every other setting is the main config's.
+# Only uses after the burn-in count, so this is "used at least twice after day 3".
+extends: ../harvest_final_v3.yaml
+min_uses: 2
