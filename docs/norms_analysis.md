@@ -2172,4 +2172,10 @@ python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilo
 
 The configs, runs and artefacts of the third feature are kept, unchanged, under their old names.
 
+**Checked, 23 Dec 2026.**
+
+- Every agent and episode report of the 320 final runs is identical to `harvest_norms_final`'s (`.../analysis/reproduction_vs_harvest_norms_final/`), and so is every action-based per-seed metric, M1–M5 included. No behaviour was clipped.
+- Against `harvest_final`, every episode report is identical, but 311 of 320 agent reports differ, in `total_days_left_to_live` only (`harvest_norms_final`'s differ in the same way). That is commit `53d353b1`, made after `harvest_final` ran: the running total used to miss some thrown berries. Nothing acts on that column, and the analysis sums `days_left_to_live` itself. So `norms_reproduction` exits with 1 for these experiments and their sensitivity runs.
+- Sensitivity conclusions that change, of 36: `decay_099` 0, `no_clipping` 0, `two_uses` 9, `quartiles` 10, `two_agents` 15 (`.../analysis/norm_sensitivity/summary.md`).
+
 **The paper's figures** are made by `src/data_analysis/norm_paper_outputs.py`, from the norm analysis alone. The norm tree has one level per feature of the artefact the analysis was given, with the artefact's labels in the artefact's order, then the action. A label or action it doesn't know is an error. What is printed for each label is Harvest's (`NORM_DISPLAY` in `src/data_analysis/environments/harvest.py`).
