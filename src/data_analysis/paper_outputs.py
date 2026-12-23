@@ -38,7 +38,7 @@ from src.data_analysis.environments import LOWER_IS_BETTER
 from src.data_analysis.multiseed_analysis import EPISODE_FOLDER, analysis_folder
 from src.data_analysis.shared.loading import experiment_folder
 from src.data_analysis.shared.provenance import checksums, provenance
-from src.data_analysis.shared.societies import AGGREGATIONS, PRIENE, PRINCIPLES
+from src.data_analysis.shared.societies import AGGREGATIONS, PRIENE, PRINCIPLES, SHORT_NAMES
 from src.data_analysis.shared.statistics import ALL_CONDITIONS, ALPHA, across_conditions, holm
 from src.data_analysis.shared.step_metrics import M6
 
@@ -68,8 +68,8 @@ PAPER_NAMES = {M6: "M5 (robustness)", **{f"{stem}_{variable}": f"{short} ({word}
 #the variance analysis's effects (statistics.across_conditions), in the table's order: (effect, its heading)
 ANOVA_EFFECTS = [("society", "Society"), ("condition", "Scenario"), ("society:condition", r"Society $\times$ scenario"),
                  ("aggregation:condition", r"Aggregation $\times$ scenario")]
-SHORT = {"optimist": "opt.", "veto": "veto", "average": "avg.", "majoritarian": "maj.", PRIENE: PRIENE, "baseline": "self-int.",
-         "utilitarian": "util.", "egalitarian": "egal.", "maximin": "maximin"}
+#these tables are narrower than the norms' figures
+SHORT = {**SHORT_NAMES, "optimist": "opt.", "average": "avg.", "majoritarian": "maj."}
 PRIENE_AND_PRINCIPLES = [PRIENE] + PRINCIPLES
 #Okabe-Ito blue at two lightnesses (best, not significantly different from it): readable with any colour-vision deficiency and in greyscale
 FIGURE_COLOURS = [r"\definecolor{bestfill}{RGB}{0,114,178}", r"\definecolor{tiedfill}{RGB}{176,212,236}", r"\definecolor{boxedge}{RGB}{38,50,64}"]
