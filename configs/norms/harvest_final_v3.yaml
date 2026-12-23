@@ -1,0 +1,17 @@
+# The rule-based norms' settings for Harvest's final norm runs (harvest_norms_final_v3) and the main values the sensitivity alternatives
+# change one at a time (configs/norms/harvest_sensitivity_v3/). docs/norms_analysis.md, Steps 1-3 and Sensitivity checks;
+# src/norms_config.py describes every key.
+#
+# The antecedent is exactly what the search on the pilot accepted: own berries, and own well-being against the neediest other's (pinned
+# 23 Dec 2026). harvest_final.yaml, which harvest_norms_final used, also has distance to the nearest berry, added by hand; every other
+# setting is the same.
+antecedent: runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json   # relative to the repository
+antecedent_sha256: e44f49bd85a886f7bafe4d39997d4f2b7e49e7c62f655f94f531bbbd267474f9
+decay_rate: 0.95            # λ (Step 2)
+n_max_behaviours: 100       # the behaviour base's cap
+clipping_frequency: 10
+min_uses: 1                 # a behaviour is held once used, after the burn-in
+min_agents_for_norm: 3      # Step 3
+norm_burn_in_days: 3        # the first norm can emerge on day 4 (Step 3)
+hold_window: 14             # a behaviour is actively held for 14 steps from each use (Step 2)
+recipient_label: false      # one throw label

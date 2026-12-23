@@ -186,23 +186,3 @@ def search(counts, smoothing=SMOOTHING, max_exhaustive=MAX_EXHAUSTIVE, max_featu
         step(len(chosen) + 1, "added one at a time",
              {(*chosen, name): fidelity(counts, (*chosen, name), smoothing) for name in names if name not in chosen})
     return {"chosen": list(chosen), "scores": scores, "empty": empty, "steps": steps, "trials": trials}
-
-
-def extend(counts, result, names, smoothing=SMOOTHING, log=None):
-    """
-    A search's result with names added to its chosen features, in order: features chosen by hand, not by the search (docs/norms_analysis.md,
-    The third feature). Each is a step of its own (how: "added by hand"; beaten: the held-out seeds for which it beats the features before
-    it), so nothing reads it as the search's. A feature the search chose already is left where it is
-    """
-    chosen, scores, steps = list(result["chosen"]), result["scores"], list(result["steps"])
-    for name in names:
-        if name in chosen:
-            continue
-        chosen = chosen + [name]
-        new = fidelity(counts, chosen, smoothing)
-        steps.append({"size": len(chosen), "how": "added by hand", "features": chosen, "scores": new,
-                      "beaten": int(np.sum(new < scores - TOLERANCE)), "accepted": True, "tied": [chosen]})
-        if log:
-            log(f"  added by hand: {', '.join(chosen)} {np.mean(new):.4f} (better for {steps[-1]['beaten']} of {len(new)} seeds)")
-        scores = new
-    return {**result, "chosen": chosen, "scores": scores, "steps": steps}

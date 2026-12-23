@@ -297,6 +297,7 @@ individual-principle societies to compare it with. The other analyses are comman
 |---|---|
 | `paper_outputs` | the paper's LaTeX tables and figures, from the analysis's results (harvest_final) |
 | `norm_analysis` | the emerged norms, described (any environment; `docs/norms_analysis.md`), in `analysis/analysis_norms/` |
+| `norm_paper_outputs` | the paper's norm figures and table, from the norm analysis's results, in `analysis/analysis_norms/latex/paper/` |
 | `norm_sensitivity`, `norms_reproduction` | the norm experiments' sensitivity and reproduction checks |
 | `aggregation_voting` | a check on PriENE's choice by other voting methods |
 | `analysis_null_simulation` (no experiment) | how often each kind of test finds a difference that isn't there |

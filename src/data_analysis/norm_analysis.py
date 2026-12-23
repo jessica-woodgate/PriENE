@@ -2,8 +2,8 @@
 The norm analysis of an experiment in any environment (docs/norms_analysis.md, Steps 4-7): which norms its societies' test runs develop,
 how fast, what they say, and how they go with the outcomes. Described, never tested.
 
-    python -m src.data_analysis.norm_analysis runs/harvest/harvest_norms_final \\
-        --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
+    python -m src.data_analysis.norm_analysis runs/harvest/harvest_norms_final_v3 \\
+        --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json
 
 writes into <experiment folder>/analysis/analysis_norms/:
     episodes.csv -- every test episode's norm metrics, outcomes and episode report columns

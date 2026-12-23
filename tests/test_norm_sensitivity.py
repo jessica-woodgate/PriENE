@@ -34,23 +34,35 @@ NORMS = os.path.join(REPO, "configs", "norms")
 EXPERIMENTS = os.path.join(REPO, "configs", "experiments")
 ALTERNATIVES = {"decay_099": {"decay_rate"}, "quartiles": {"antecedent", "antecedent_sha256"}, "no_clipping": {"n_max_behaviours"},
                 "two_uses": {"min_uses"}}
+#the names' endings: the first configs' (an antecedent with a feature added by hand), and the search-only antecedent's
+VERSIONS = ["", "_v3"]
+#the two-agent minimum was added with the search-only antecedent
+CHECKS = [(version, name, own) for version in VERSIONS
+          for name, own in sorted({**ALTERNATIVES, **({"two_agents": {"min_agents_for_norm"}} if version == "_v3" else {})}.items())]
 
 
 # ── the switches: one setting each ───────────────────────────────
 
-@pytest.mark.parametrize("name, own", sorted(ALTERNATIVES.items()))
-def test_each_alternative_changes_only_its_own_setting(name, own):
-    main = norms_config.settings(os.path.join(NORMS, "harvest_final.yaml"))
-    alternative = norms_config.settings(os.path.join(NORMS, "harvest_sensitivity", f"{name}.yaml"))
+def test_the_final_config_differs_from_the_first_only_in_its_antecedent_which_is_the_searchs():
+    first, final = (norms_config.settings(os.path.join(NORMS, f"harvest_final{version}.yaml")) for version in VERSIONS)
+    assert {key for key in set(first) | set(final) if first.get(key) != final.get(key)} == {"antecedent", "antecedent_sha256"}
+    assert final["antecedent"] == "runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json"
+
+
+@pytest.mark.parametrize("version, name, own", CHECKS)
+def test_each_alternative_changes_only_its_own_setting(version, name, own):
+    main = norms_config.settings(os.path.join(NORMS, f"harvest_final{version}.yaml"))
+    alternative = norms_config.settings(os.path.join(NORMS, f"harvest_sensitivity{version}", f"{name}.yaml"))
     changed = {key for key in set(main) | set(alternative) if main.get(key) != alternative.get(key)}
     assert changed and changed <= own, changed
     #every setting of a full config, so the alternative is a whole config, not a partial one
     assert NormsConfig(**alternative) != NormsConfig(**main)
 
 
-def test_the_alternatives_values_are_the_plans():
-    load = lambda name: NormsConfig(**norms_config.settings(os.path.join(NORMS, "harvest_sensitivity", f"{name}.yaml")))
-    main = NormsConfig(**norms_config.settings(os.path.join(NORMS, "harvest_final.yaml")))
+@pytest.mark.parametrize("version", VERSIONS)
+def test_the_alternatives_values_are_the_plans(version):
+    load = lambda name: NormsConfig(**norms_config.settings(os.path.join(NORMS, f"harvest_sensitivity{version}", f"{name}.yaml")))
+    main = NormsConfig(**norms_config.settings(os.path.join(NORMS, f"harvest_final{version}.yaml")))
     assert (main.decay_rate, main.n_max_behaviours, main.min_uses, main.min_agents_for_norm) == (0.95, 100, 1, 3)
     assert load("decay_099").decay_rate == 0.99
     #a Harvest base holds at most one behaviour per step of a 200-step episode, so a cap of 200 never clips
@@ -93,15 +105,16 @@ def _experiment(name):
         return yaml.safe_load(file)
 
 
-def test_the_sensitivity_experiments_run_every_network_in_one_condition_once_per_alternative():
-    final, harvest_final = _experiment("harvest_norms_final"), _experiment("harvest_final")
+@pytest.mark.parametrize("version", VERSIONS)
+def test_the_sensitivity_experiments_run_every_network_in_one_condition_once_per_alternative(version):
+    final, harvest_final = _experiment(f"harvest_norms_final{version}"), _experiment("harvest_final")
     assert final["kind"] == nt.KIND and set(final) == nt.KEYS
     assert (final["purpose"], final["test_seed"], final["test_episodes"]) == ("final", 4000, 500)
-    assert final["tests"] == harvest_final["tests"] and final["norms_config"] == "configs/norms/harvest_final.yaml"
-    for name in ALTERNATIVES:
-        alternative = _experiment(f"harvest_norms_sensitivity_{name}")
-        assert alternative["name"] == f"harvest_norms_sensitivity_{name}"
-        assert alternative["norms_config"] == f"configs/norms/harvest_sensitivity/{name}.yaml"
+    assert final["tests"] == harvest_final["tests"] and final["norms_config"] == f"configs/norms/harvest_final{version}.yaml"
+    for name in [name for checked, name, _ in CHECKS if checked == version]:
+        alternative = _experiment(f"harvest_norms_sensitivity_{name}{version}")
+        assert alternative["name"] == f"harvest_norms_sensitivity_{name}{version}"
+        assert alternative["norms_config"] == f"configs/norms/harvest_sensitivity{version}/{name}.yaml"
         assert os.path.exists(os.path.join(REPO, alternative["norms_config"]))
         #only the name, the norms config, the episodes and the one condition differ from the final runs
         differ = {key for key in nt.KEYS if alternative[key] != final[key]}

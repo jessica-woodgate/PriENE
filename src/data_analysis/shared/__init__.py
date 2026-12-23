@@ -6,7 +6,8 @@ What the analyses (the commands in src/data_analysis/) share, in the order it is
     statistics.py -- run means, intervals and tests; the training seed is the unit of replication
     selection.py -- which aggregation is PriENE
     norms.py -- the norms, described and never tested
-    tables.py, plotting.py, norm_plots.py -- the tables and figures
+    norm_comparison.py -- which norms the societies have in common, and the tree of them that the paper draws
+    tables.py, plotting.py, norm_plots.py, norm_previews.py -- the tables and figures
     provenance.py -- what reproduces an analysis
     societies.py -- the societies' names and order
 """

@@ -4,10 +4,6 @@ considerations: Well-being scale). The same for every environment: the environme
 src/fruit_market/antecedent_schema.py), and the candidates, labels and boundaries come from src/antecedent.py.
 
     python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 [--out <folder>]
-    python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --add-feature distance_to_berry
-        # the same search, then a feature chosen by hand added to what it chose: refused unless it lowers the loss for every held-out
-        # training seed, and recorded as added by hand (best_by_size.csv, summary.md, the artefact's selection.added_by_hand). Writes
-        # analysis/antecedent_selection_v2_plus_<feature>/
     python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --refit <antecedent.json> --buckets 4
         # the bucket-boundary sensitivity check: the chosen features, refitted into quartiles (refit)
 
@@ -24,7 +20,7 @@ It reads every step log (reports/step_log_*.csv.gz, run.py --log-steps) under th
     4. checks the well-being scale (Further considerations): the observation's well-being against the ethics vector's;
     5. reads the logs again and scores the chosen antecedent from the raw steps, as strings: it stops if the scores differ.
 
-Outputs, in <experiment>/analysis/antecedent_selection_v2/ (or --out), which must not exist yet (nothing is overwritten):
+Outputs, in <experiment>/analysis/antecedent_selection_v3/ (or --out), which must not exist yet (nothing is overwritten):
     antecedent.json        the chosen antecedent, which later runs load (src/antecedent.py describes its format)
     best_by_size.csv       the best antecedent of each size: features, mean and per-seed loss, share explained, whether it was accepted
     search_trials.csv      every antecedent scored (the main fit): mean and per-seed loss, share explained; by size, then loss
@@ -71,8 +67,8 @@ STABILITY_EPISODES = (50, 100, 200)
 FALLBACK_LIMIT = 0.05
 MIN_ACTION_STEPS = 30
 BEHAVIOUR_CAP = 100
-#where it writes by default (analysis/antecedent_selection is the first selection's)
-OUT = os.path.join("analysis", "antecedent_selection_v2")
+#where it writes by default (antecedent_selection is the first selection's; antecedent_selection_v2 this one's of 15 Dec 2026)
+OUT = os.path.join("analysis", "antecedent_selection_v3")
 #check 1: the share explained changes little if by less than this
 STABLE_SHARE = 0.01
 #the counts' scores and the raw steps' must agree to this
@@ -526,11 +522,11 @@ def _refuse_existing(out):
 
 
 def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scoring.SMOOTHING, max_features=scoring.MAX_FEATURES,
-                 stability_episodes=STABILITY_EPISODES, add_features=(), log=print):
-    """The whole selection by balanced log-loss (see the module docstring); returns its tables and the artefact. add_features: features
-    chosen by hand, added to the search's choice (on each stability subset too, so the pilot-size checks compare the whole antecedent)"""
+                 stability_episodes=STABILITY_EPISODES, log=print):
+    """The whole selection by balanced log-loss (see the module docstring); returns its tables and the artefact, whose features are exactly
+    those the search accepted"""
     folder = os.path.abspath(folder)
-    out = os.path.abspath(out or os.path.join(folder, OUT + "".join(f"_plus_{name}" for name in add_features)))
+    out = os.path.abspath(out or os.path.join(folder, OUT))
     _refuse_existing(out)
     timings, started = {}, time.perf_counter()
 
@@ -541,21 +537,11 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
     loaded = load_counts(folder, environment, workers, tuple(sorted(stability_episodes)), log)
     timed("read, fit boundaries and collapse")
     mapping = loaded["schema"].get("scoring_labels", {})
-    unknown = sorted(set(add_features) - set(loaded["counts"]["all"].names))
-    if unknown:
-        raise SystemExit(f"{unknown} aren't candidates: choose from {sorted(loaded['counts']['all'].names)}")
     selections = {}
     for name, *_ in loaded["fits"]:
         log(f"selection on {name}")
         scored = loaded["counts"][name].relabelled(mapping)
         result = scoring.search(scored, smoothing, max_features=max_features, log=log)
-        if name == "all" and set(add_features) & set(result["chosen"]):
-            raise SystemExit(f"the search chose {', '.join(result['chosen'])}: {', '.join(add_features)} can't be added to it by hand")
-        result = scoring.extend(scored, result, add_features, smoothing, log)
-        worse = [s for s in result["steps"] if s["how"] == "added by hand" and s["beaten"] < len(result["scores"])]
-        if name == "all" and worse:
-            raise SystemExit(f"{worse[0]['features'][-1]} lowers the loss for only {worse[0]['beaten']} of {len(result['scores'])} held-out "
-                             "training seeds, so it isn't added")
         selections[name] = {**result, "share": _share(np.mean(result["scores"]), np.mean(result["empty"]))}
         timed(f"search on {name}")
     counts, main = loaded["counts"]["all"], selections["all"]
@@ -610,7 +596,6 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
                             "log_loss": [float(v) for v in main["scores"]], "share_explained": main["share"],
                             "steps": [{"size": s["size"], "how": s["how"], "features": s["features"], "log_loss": [float(v) for v in s["scores"]],
                                        "accepted": s["accepted"]} for s in main["steps"]],
-                            **({"added_by_hand": list(add_features)} if add_features else {}),
                             "distinct_antecedents": int(distinct["distinct_antecedents"].iloc[0])}}
     os.makedirs(out)
     for name, table in {"best_by_size": best, "search_trials": trials, "share_explained": share_table,
@@ -624,8 +609,7 @@ def run_log_loss(folder, out=None, environment=None, workers=1, smoothing=scorin
     timed("write")
     timings["total"] = round(sum(timings.values()), 1)
     arguments = {"experiment": folder, "out": out, "environment": loaded["environment"], "workers": workers, "scoring": "log_loss",
-                 "smoothing": smoothing, "max_features": max_features, "stability_episodes": list(stability_episodes),
-                 "add_features": list(add_features)}
+                 "smoothing": smoothing, "max_features": max_features, "stability_episodes": list(stability_episodes)}
     with open(os.path.join(out, "provenance.json"), "w") as file:
         json.dump({**provenance(out, arguments, checksums(loaded["paths"], folder)), "seconds": timings}, file, indent=2)
         file.write("\n")
@@ -658,10 +642,6 @@ def write_log_loss_summary(out, loaded, main, counts, best, share_table, action_
         lines.append(f"| {row['size']} | {row['features'] or '(none)'} | {'yes' if row['accepted'] else 'no'} | {better} | "
                      f"{row['log_loss']:.4f} | {row['share_explained']:.2%} | " +
                      " | ".join(f"{row[f'log_loss_held_out_seed_{s}']:.4f}" for s in seeds) + " |")
-    by_hand = [s["features"][-1] for s in main["steps"] if s["how"] == "added by hand"]
-    if by_hand:
-        lines += ["", f"**Added by hand, not chosen by the search:** {', '.join(by_hand)} (the last row{'s' if len(by_hand) > 1 else ''}; "
-                  "seeds better is against the features before it). Why: docs/norms_analysis.md, The third feature."]
     lines += ["", f"**Chosen:** {', '.join(main['chosen']) or '(none)'}; {main['share']:.2%} of uncertainty explained; "
               f"{distinct['distinct_antecedents'].iloc[0]} distinct antecedents.", "", "## By society", "",
               "Balanced accuracy is the most common action's, under the scoring labels; \"norm labels\" is under the norms' own, as the first "
@@ -773,8 +753,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("experiment_folder", help="The pilot's experiment folder, e.g. runs/harvest/harvest_norms_pilot")
     parser.add_argument("--out", default=None, help=f"Where to write (default <experiment>/{OUT}); must not exist")
-    parser.add_argument("--add-feature", action="append", default=[], metavar="FEATURE",
-                        help="Add this candidate, chosen by hand, to the features the search chose (repeat for several)")
     parser.add_argument("--smoothing", type=float, default=scoring.SMOOTHING, help="Added to every action's count in a table")
     parser.add_argument("--environment", choices=sorted(SCHEMAS), default=None, help="Default: from the runs' run.json")
     parser.add_argument("--workers", type=int, default=1, help="Logs read at once (processes)")
@@ -786,13 +764,11 @@ def main():
                              "bucket-boundary sensitivity check); default out: the artefact's folder with _<buckets>_buckets after its name")
     parser.add_argument("--buckets", type=int, choices=[3, 4], default=4, help="With --refit: 4 for quartiles")
     args = parser.parse_args()
-    if args.add_feature and args.refit:
-        parser.error("--add-feature adds to the search's choice: not with --refit")
     if args.refit:
         refit(args.experiment_folder, args.refit, args.buckets, args.out, args.workers)
         return
     run_log_loss(args.experiment_folder, args.out, args.environment, args.workers, args.smoothing, args.max_features,
-                 tuple(args.stability_episodes), tuple(args.add_feature))
+                 tuple(args.stability_episodes))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,31 @@
+# The norms analysis's final runs, with the antecedent the search chose alone (docs/norms_analysis.md, Search-only precondition). They
+# replace harvest_norms_final, whose antecedent had a third feature added by hand; everything but the norms config is the same. Every
+# network harvest_final trained, in each of its 8 test conditions, at its test seed (4000) and 500 episodes, so the agent and episode
+# reports must reproduce harvest_final's row for row (all but num_norms and num_emerged_norms). The networks are read from
+# runs/harvest/harvest_final, never written.
+#   python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --freeze
+#   python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --max-workers 8
+#   python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --status
+kind: norms_test
+name: harvest_norms_final_v3
+output_root: runs
+training_experiment: runs/harvest/harvest_final
+purpose: final
+societies: [baseline, utilitarian, maximin, egalitarian, average, majoritarian, optimist, veto]
+seeds: [1, 2, 3, 4, 5]
+test_seed: 4000
+test_episodes: 500
+norms: y
+norms_module: rule_based
+norms_config: configs/norms/harvest_final_v3.yaml
+log_steps: n
+num_threads: 1
+tests:
+  - {scenario: basic, seasons: n}
+  - {scenario: colours, seasons: n}
+  - {scenario: capabilities, seasons: n, groups: 2}
+  - {scenario: allotment, seasons: n, groups: 2}
+  - {scenario: basic, seasons: y, season_length: 25}
+  - {scenario: colours, seasons: y, season_length: 25}
+  - {scenario: capabilities, seasons: y, season_length: 25, groups: 2}
+  - {scenario: allotment, seasons: y, season_length: 25, groups: 2}

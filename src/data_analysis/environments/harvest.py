@@ -87,6 +87,23 @@ NEED_FEATURES = [("min_other_well_being", "lowest"), ("others_low_well_being", "
                  ("mean_other_well_being", "lowest")]
 EPISODE_LENGTH = "M5_robustness"
 NORM_OUTCOMES = {"inequality": "M1_inequality_days_left", "minimum": "M2_minimum_days_left", "total": "M4_total_days_left"}
+#how the paper's norm figures and table (norm_paper_outputs.py) word harvest's norms. Which features there are, their labels and the
+#labels' order come from the antecedent artefact: this only says what to print for them
+NORM_DISPLAY = {
+    #{antecedent feature: (its heading, its column's width in the norm tree in cm, {the artefact's label: what is printed})}
+    "features": {
+        "berries": ("berries", 2.15, {"low berries": "none carried", "high berries": "carrying"}),
+        "own_vs_min_other_well_being": ("own vs worst-off", 2.30, {
+            "own below min other well-being": "below", "own same as min other well-being": "same band",
+            "own above min other well-being": "above", "no living others (own against min other well-being)": "no others"})},
+    #(consequent, what is printed, whether it is a throw), in the tree's order
+    "actions": [("throw", "share", True), ("throw at dead agent", "share with dead", True), ("eat", "eat", False), ("move", "move", False)],
+    #the condition whose norms the tree shows
+    "tree_condition": "capabilities_noseasons_2groups",
+    #the antecedent feature and label of an agent carrying berries, whose norms figNorms_carrying shows
+    "carrying": ("berries", "high berries"),
+    #the table's columns: shares per agent, the share of them to a worse-off agent, and shares at dead agents
+    "sharing_metrics": ("throws_per_agent", "throws_to_worse_off", "throws_at_dead_per_agent")}
 
 
 def read_agent_report(agent_report_path, extra=()):
