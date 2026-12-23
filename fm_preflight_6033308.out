@@ -1,0 +1,7 @@
+Training config configs/training/fruit_market_final.yaml: marked final, unedited
+Determinism (utilitarian, seed 1): not checked: fruit_market isn't reproducible from its seed (B31, docs/fruit_market_design.md §2.10), so two runs' outputs differ whatever the code does
+Stopping and continuing (stopped after episode 5, continued to 10): continued to the end, every episode reported once (outputs not compared: B31)
+Timing: 89.0 s per episode on x3003c0s27b3n0 (one run alone, startup included, during exploration), so a run reaching the cap of 2000 episodes would take up to 49.4 h; runs sharing a machine are slower
+Job --time: 24:00:00 suggested; a run may take over 24 h, and then continues when the job script is resubmitted
+Preflight outputs: /lfs1i3/home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_final_preflight/20261222-131253
+Preflight passed

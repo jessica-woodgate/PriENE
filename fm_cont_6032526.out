@@ -1,0 +1,30 @@
+WARNING:tensorflow:5 out of the last 5 calls to <function DQN.predict.<locals>.<lambda> at 0x40007e425bc0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:6 out of the last 6 calls to <function DQN.predict.<locals>.<lambda> at 0x40007e426660> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:5 out of the last 5 calls to <function DQN._compiled_step.<locals>.step at 0x40007e591e40> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:6 out of the last 6 calls to <function DQN._compiled_step.<locals>.step at 0x40007e591940> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+Run (train)
+  scenario                  fruit_market                                flag
+  steps                     1000                                        flag
+  players                   16                                          flag
+  grappling                 y                                           flag
+  well_being                need                                        flag
+  sanction_mode             attributed                                  flag
+  observation               global                                      flag
+  society_mix               homogeneous                                 flag
+  agent_types               baseline                                    flag
+  seed                      1                                           flag
+  purpose                   calibration                                 flag
+  learning                  /home/b35t/jwoodgate.b35t/eps_check/learning_600.yamlflag
+  sanction                  /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/parts/sanction_sanction_only.yamlflag
+  write_data                y                                           flag
+  run_folder                /home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1flag
+  num_threads               1                                           flag
+  seeds                     training 1 (calibration)
+  training config           /home/b35t/jwoodgate.b35t/eps_check/learning_600.yaml (sha256 2e8f4d3d3507…); /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/parts/sanction_sanction_only.yaml (sha256 d5224ad9e8c5…)
+  run folder                /home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1
+  will                      continue from episode 582 (incomplete)
+/home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1 stopped partway (incomplete): continuing it from its checkpoint.
+baseline's training in checkpoint/16_agents/baseline/ stopped after episode 580. Do you want to continue it from episode 581? (y, n): y
+Model variables will be written into checkpoint/16_agents/
+Continuing baseline's training from episode 581
+Simulation finished at 2026-12-22 10:32:28, after 23m 32s

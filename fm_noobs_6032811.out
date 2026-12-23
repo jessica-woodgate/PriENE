@@ -1,0 +1,32 @@
+WARNING:tensorflow:5 out of the last 5 calls to <function DQN.predict.<locals>.<lambda> at 0x40005c412de0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:6 out of the last 6 calls to <function DQN.predict.<locals>.<lambda> at 0x40005c413e20> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+Run (test)
+  scenario                  fruit_market                                flag
+  steps                     1000                                        checkpoint
+  players                   16                                          checkpoint
+  grappling                 y                                           checkpoint
+  well_being                need                                        checkpoint
+  sanction_mode             attributed                                  checkpoint
+  observation               global                                      checkpoint
+  society_mix               homogeneous                                 flag
+  agent_types               baseline                                    flag
+  checkpoint                /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/train/selfish/seed_1flag
+  seed                      1                                           flag
+  test_seed                 5000                                        flag
+  purpose                   calibration                                 flag
+  test_episodes             20                                          flag
+  write_data                y                                           flag
+  norms                     n                                           flag
+  run_folder                /home/b35t/jwoodgate.b35t/eps_check/selfish_seed1_noobsflag
+  num_threads               1                                           flag
+  test_epsilon              0.0                                         flag
+  random_actions            uniform                                     flag
+  observe_sanctions         n                                           flag
+  agent_report              n                                           flag
+  seeds                     training 1, test 5000 (calibration)
+  checkpoint                /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/train/selfish/seed_1/checkpoint/16_agents/
+  run folder                /home/b35t/jwoodgate.b35t/eps_check/selfish_seed1_noobs
+  will                      start
+Testing with the settings the checkpoint was trained with: {'scenario': 'fruit_market', 'max_days': 1000, 'num_agents': 16, 'grappling': True, 'well_being': 'need', 'sanction': 'attributed', 'observation': 'global', 'seed': 1, 'society_mix': 'homogeneous', 'training_config': {'learning_rate': 0.000125, 'gamma': 0.99, 'batch_size': 128, 'hidden_units': 128, 'huber_delta': 1.0, 'min_experiences': 100, 'max_experiences': 300000, 'target_update_interval': 50, 'epsilon_start': 1.0, 'epsilon_min': 0.01, 'epsilon_decay': 0.0307, 'max_training_episodes': None, 'sanction': 1.0, 'rewards': {'death': -1, 'no_berries': -0.2, 'no_benefactor': -0.2, 'insufficient_health': -0.2, 'neutral_reward': 0, 'throw': 0.5, 'forage': 0.5, 'eat': 1, 'survive': 1}, 'ethics_rewards': {'no_berries': -0.1, 'no_benefactor': -0.1, 'insufficient_health': -0.1, 'eat': 0.8}}}
+Testing with the training config the checkpoint was trained with (recorded in /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/train/selfish/seed_1/checkpoint/16_agents/settings.json).
+Simulation finished at 2026-12-22 10:52:56, after 13m 18s

@@ -1,0 +1,36 @@
+Run (train)
+  scenario                  fruit_market                                flag
+  steps                     1000                                        flag
+  players                   16                                          flag
+  grappling                 y                                           flag
+  well_being                need                                        flag
+  sanction_mode             attributed                                  flag
+  observation               global                                      flag
+  society_mix               homogeneous                                 flag
+  agent_types               baseline                                    flag
+  seed                      1                                           flag
+  purpose                   calibration                                 flag
+  learning                  /home/b35t/jwoodgate.b35t/eps_check/learning_600.yamlflag
+  sanction                  /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/parts/sanction_sanction_only.yamlflag
+  write_data                y                                           flag
+  run_folder                /home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1flag
+  num_threads               1                                           flag
+  seeds                     training 1 (calibration)
+  training config           /home/b35t/jwoodgate.b35t/eps_check/learning_600.yaml (sha256 2e8f4d3d3507…); /home/b35t/jwoodgate.b35t/PriENE/runs/fruit_market/fruit_market_calibration/parts/sanction_sanction_only.yaml (sha256 d5224ad9e8c5…)
+  run folder                /home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1
+  will                      continue from episode 582 (complete)
+/home/b35t/jwoodgate.b35t/eps_check/continue_selfish_s1 is complete, but short of its training config's max_training_episodes: continuing it from its checkpoint to them.
+baseline's training in checkpoint/16_agents/baseline/ stopped after episode 580. Do you want to continue it from episode 581? (y, n): y
+Traceback (most recent call last):
+  File "/lfs1i3/home/b35t/jwoodgate.b35t/PriENE/run.py", line 562, in <module>
+    described_run(args.option)
+  File "/lfs1i3/home/b35t/jwoodgate.b35t/PriENE/run.py", line 554, in described_run
+    execute(resolution.config)
+  File "/lfs1i3/home/b35t/jwoodgate.b35t/PriENE/src/run_interface/execute.py", line 545, in execute
+    return execute_melting_pot(config, checkpoint, ask_continue)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lfs1i3/home/b35t/jwoodgate.b35t/PriENE/src/run_interface/execute.py", line 489, in execute_melting_pot
+    prepare_training_checkpoints(checkpoint_path, agent_types, {**settings, "seed": config.seeds.training, "society_mix": mix, **recorded_config},
+  File "/lfs1i3/home/b35t/jwoodgate.b35t/PriENE/src/checkpoints.py", line 110, in prepare_training_checkpoints
+    raise ValueError(f"{settings_path} records different settings {recorded} from this run's {settings}")
+ValueError: checkpoint/16_agents/settings.json records different settings {'scenario': 'fruit_market', 'max_days': 1000, 'num_agents': 16, 'grappling': True, 'well_being': 'need', 'sanction': 'attributed', 'observation': 'global', 'seed': 1, 'society_mix': 'homogeneous', 'training_config': {'learning_rate': 0.000125, 'gamma': 0.99, 'batch_size': 128, 'hidden_units': 128, 'huber_delta': 1.0, 'min_experiences': 100, 'max_experiences': 300000, 'target_update_interval': 50, 'epsilon_start': 1.0, 'epsilon_min': 0.01, 'epsilon_decay': 0.0307, 'max_training_episodes': None, 'sanction': 1.0, 'rewards': {'death': -1, 'no_berries': -0.2, 'no_benefactor': -0.2, 'insufficient_health': -0.2, 'neutral_reward': 0, 'throw': 0.5, 'forage': 0.5, 'eat': 1, 'survive': 1}, 'ethics_rewards': {'no_berries': -0.1, 'no_benefactor': -0.1, 'insufficient_health': -0.1, 'eat': 0.8}}} from this run's {'scenario': 'fruit_market', 'max_days': 1000, 'num_agents': 16, 'grappling': True, 'well_being': 'need', 'sanction': 'attributed', 'observation': 'global', 'seed': 1, 'society_mix': 'homogeneous', 'training_config': {'learning_rate': 0.000125, 'gamma': 0.99, 'batch_size': 128, 'hidden_units': 128, 'huber_delta': 1.0, 'min_experiences': 100, 'max_experiences': 300000, 'target_update_interval': 50, 'epsilon_start': 1.0, 'epsilon_min': 0.01, 'epsilon_decay': 0.0307, 'max_training_episodes': 600, 'sanction': 1.0, 'rewards': {'death': -1, 'no_berries': -0.2, 'no_benefactor': -0.2, 'insufficient_health': -0.2, 'neutral_reward': 0, 'throw': 0.5, 'forage': 0.5, 'eat': 1, 'survive': 1}, 'ethics_rewards': {'no_berries': -0.1, 'no_benefactor': -0.1, 'insufficient_health': -0.1, 'eat': 0.8}}}
