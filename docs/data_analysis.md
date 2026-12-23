@@ -440,51 +440,56 @@ order:
        #   or on Isambard: --job-scripts --time 01:00:00 --setup FILE, then from the experiment folder: sbatch jobs/<society>.sh
        python run.py experiments configs/experiments/harvest_norms_pilot.yaml --status
 
-2. **Antecedent selection** (Step 1). The first command also adds a third feature by hand (The third feature, in the norms plan).
-   The second refits the chosen features into quartiles, for the bucket-boundary sensitivity check.
+2. **Antecedent selection** (Step 1). The antecedent is exactly the features the search accepts. The second command refits them into
+   quartiles, for the bucket-boundary sensitivity check.
 
-       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --add-feature distance_to_berry
+       python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8
        python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilot --workers 8 --buckets 4 \
-           --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
+           --refit runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json
 
    Read `summary.md` and `pilot_checks.csv` first. If `behaviour_base_sizes.csv` shows no base over 100, the no-clipping check
    changes nothing, and the plan says to skip it. Then put each artefact's SHA-256 (`shasum -a 256 <antecedent.json>`) into
-   `antecedent_sha256`: the main one in `configs/norms/harvest_final.yaml`, the quartile one in
-   `configs/norms/harvest_sensitivity/quartiles.yaml`. Commit both. `norms_test` refuses an artefact that isn't pinned this way.
+   `antecedent_sha256`: the main one in `configs/norms/harvest_final_v3.yaml`, the quartile one in
+   `configs/norms/harvest_sensitivity_v3/quartiles.yaml`. Commit both. `norms_test` refuses an artefact that isn't pinned this way.
 
 3. **Final test runs.** 320 runs: test seed 4000, 500 episodes. Freeze only once the norm code is final (it is since 15 December 2026)
-   and both artefacts are pinned.
+   and both artefacts are pinned. (`harvest_norms_final` and the sensitivity experiments without `_v3` are the superseded runs, whose
+   antecedent had a third feature added by hand: The third feature, in the norms plan.)
 
-       python run.py experiments configs/experiments/harvest_norms_final.yaml --freeze
-       python run.py experiments configs/experiments/harvest_norms_final.yaml --max-workers 8   # or --job-scripts on Isambard
-       python run.py experiments configs/experiments/harvest_norms_final.yaml --status
+       python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --freeze
+       python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --max-workers 8   # or --job-scripts on Isambard
+       python run.py experiments configs/experiments/harvest_norms_final_v3.yaml --status
 
    Then check that the agent and episode reports reproduce `harvest_final`'s row for row, apart from `num_norms` and
    `num_emerged_norms` (Running the experiments in the norms plan). The check writes `analysis/reproduction/` and exits with 1 if
    any run differs. It takes about 80 s with 8 workers for 320 runs.
 
-       python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_final --workers 8
+       python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_final_v3 --workers 8
 
 4. **Sensitivity runs.** 40 runs each: colours without seasons, test seed 4000, 200 episodes. Use the commit the final runs were
    frozen at.
 
-       for s in decay_099 quartiles no_clipping two_uses; do
-           python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --freeze
-           python run.py experiments configs/experiments/harvest_norms_sensitivity_$s.yaml --max-workers 8
-           python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_sensitivity_$s --workers 8
+       for s in decay_099 quartiles no_clipping two_uses two_agents; do
+           python run.py experiments configs/experiments/harvest_norms_sensitivity_${s}_v3.yaml --freeze
+           python run.py experiments configs/experiments/harvest_norms_sensitivity_${s}_v3.yaml --max-workers 8
+           python -m src.data_analysis.norms_reproduction runs/harvest/harvest_norms_sensitivity_${s}_v3 --workers 8
        done
 
    The sensitivity runs reproduce `harvest_final`'s first 200 colours episodes. The check reports these as `identical (first 200)`.
 
 5. **Analysis.** The norms are described in `analysis/analysis_norms/` (Steps 4–7; results made before 16 Dec 2026 are in
    `analysis/analysis_shared/`, and the same). The comparison writes `analysis/norm_sensitivity/`: which conclusions change under which
-   alternative.
+   alternative. The last command makes the paper's norm figures and table from the norm analysis, in
+   `analysis/analysis_norms/latex/paper/`. Their antecedent features and labels come from the artefact; how they are worded is
+   Harvest's (`NORM_DISPLAY` in `src/data_analysis/environments/harvest.py`).
 
-       python -m src.data_analysis.norm_analysis runs/harvest/harvest_norms_final \
-           --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v2_plus_distance_to_berry/antecedent.json
-       python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final \
-           runs/harvest/harvest_norms_sensitivity_decay_099 runs/harvest/harvest_norms_sensitivity_quartiles \
-           runs/harvest/harvest_norms_sensitivity_no_clipping runs/harvest/harvest_norms_sensitivity_two_uses
+       python -m src.data_analysis.norm_analysis runs/harvest/harvest_norms_final_v3 \
+           --antecedent runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json
+       python -m src.data_analysis.norm_sensitivity runs/harvest/harvest_norms_final_v3 \
+           runs/harvest/harvest_norms_sensitivity_decay_099_v3 runs/harvest/harvest_norms_sensitivity_quartiles_v3 \
+           runs/harvest/harvest_norms_sensitivity_no_clipping_v3 runs/harvest/harvest_norms_sensitivity_two_uses_v3 \
+           runs/harvest/harvest_norms_sensitivity_two_agents_v3
+       python -m src.data_analysis.norm_paper_outputs runs/harvest/harvest_norms_final_v3
 
    `norm_analysis` is given the experiment's folder: it reads experiment files only of the `final_training` kind, not
    `norms_test`, so it can't list the planned runs that are missing. Check `--status` before analysing. The comparison uses the main

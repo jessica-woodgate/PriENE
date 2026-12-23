@@ -955,6 +955,7 @@ Each uncertain setting is checked with one alternative, changing one setting at 
 | Bucket boundaries | tertiles | quartiles | Boundaries decide which situations share a string (Step 1B). |
 | Clipping | `n_max_behaviours` = 100 | no clipping (`n_max_behaviours` ≥ 200) | Clipping may remove behaviours, cooperative ones first, before they spread. Skip it in Harvest if the pilot logs confirm that bases stay under 100 ([Step 2](#the-cap-is-never-reached-in-harvest)): it would change nothing. |
 | Holding a behaviour | used at least once after day 3 | used at least twice after day 3 | One-off actions in rare states can become norms. |
+| Living agents a norm needs | 3 | 2 | Once fewer are alive, no norm can emerge, so societies whose agents die sooner have less time to develop one. With 2, a norm is two agents doing the same thing. Added 23 Dec 2026, after the results with 3 had been seen. |
 
 Each alternative is a norms config file (see [Running the experiments](#running-the-experiments)), not a code change. The quartiles alternative needs a second antecedent artefact, fitted on the same pilot logs.
 
@@ -2084,6 +2085,10 @@ The files are listed in the script's docstring.
 
 ### The third feature (15 December 2026)
 
+> **Superseded 23 Dec 2026** by [Search-only precondition](#search-only-precondition-23-december-2026). The final precondition is what the
+> search selects, `berries` and `own_vs_min_other_well_being`, with no feature added by hand. `--add-feature` no longer exists. This section
+> is kept as the record of what `harvest_norms_final` and its sensitivity runs used.
+
 **Decided 15 Dec 2026, after seeing the pilot results: `distance_to_berry` is added by hand to the pair the search chose.** The paper must say so: the search's rule, fixed beforehand, gives the pair.
 
 - **Why a third.** Three triples beat the pair for every held-out seed, two of them the pair with one more feature. The search never considered them, because it tests only the triple with the lowest mean.
@@ -2146,3 +2151,25 @@ python -m src.data_analysis.antecedent_selection runs/harvest/harvest_norms_pilo
 - The reference hashes (`tests/reference_data/hashes.json`) were regenerated on the Mac. Beforehand, the only report columns that differed from the saved outputs were norm columns.
 
 **Pinned (15 December 2026):** both artefacts, in `configs/norms/harvest_final.yaml` and `harvest_sensitivity/quartiles.yaml`. The sensitivity runs are still to do. Fruit Market's trade metrics wait with its final runs.
+
+### Search-only precondition (23 December 2026)
+
+**Decided 23 Dec 2026: the paper uses only what the method selects.** The final precondition is the search's selection, `berries` and `own_vs_min_other_well_being`. No feature is added by hand, which replaces [The third feature](#the-third-feature-15-december-2026). The norms module only describes behaviour, so the agents' actions, and every metric computed from them, are the same as before.
+
+- **Code.** `--add-feature` and everything that used it are removed: an artefact's features are exactly those of the largest size the search accepted (a test checks this). `--refit` and `--buckets` are unchanged, and so is the cap on the number of features, which the search does not reach: it stops at size 3.
+- **Selection.** Run again on the same pilot. The main artefact is the same file as `antecedent_selection_v2`'s, and the quartile one differs only in the path it says it was refitted from.
+
+| What | Path |
+| --- | --- |
+| Main artefact (tertiles) | `runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3/antecedent.json`, SHA-256 `e44f49bd85a886f7bafe4d39997d4f2b7e49e7c62f655f94f531bbbd267474f9` |
+| Quartile artefact | `runs/harvest/harvest_norms_pilot/analysis/antecedent_selection_v3_4_buckets/antecedent.json`, SHA-256 `7b7c031105f8c178568021a3a085e1d00b9c1eb22aa6eb9d3425e90211888f46` |
+| Norms configs | `configs/norms/harvest_final_v3.yaml`, `configs/norms/harvest_sensitivity_v3/` |
+| Final runs | `runs/harvest/harvest_norms_final_v3` |
+| Sensitivity runs | `runs/harvest/harvest_norms_sensitivity_<decay_099, quartiles, no_clipping, two_uses, two_agents>_v3` |
+| Norm analysis | `runs/harvest/harvest_norms_final_v3/analysis/analysis_norms/` |
+| Sensitivity and reproduction checks | `runs/harvest/harvest_norms_final_v3/analysis/norm_sensitivity/`, `.../analysis/reproduction/` |
+| The paper's figures and table | `runs/harvest/harvest_norms_final_v3/analysis/analysis_norms/latex/paper/` |
+
+The configs, runs and artefacts of the third feature are kept, unchanged, under their old names.
+
+**The paper's figures** are made by `src/data_analysis/norm_paper_outputs.py`, from the norm analysis alone. The norm tree has one level per feature of the artefact the analysis was given, with the artefact's labels in the artefact's order, then the action. A label or action it doesn't know is an error. What is printed for each label is Harvest's (`NORM_DISPLAY` in `src/data_analysis/environments/harvest.py`).

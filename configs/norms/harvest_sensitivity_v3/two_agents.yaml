@@ -1,0 +1,5 @@
+# Sensitivity check: a norm can emerge while two agents are alive (docs/norms_analysis.md, Sensitivity checks). Every other setting is the
+# main config's, which needs three: with two alive, the 90% threshold is reached by two agents doing the same thing. Added 23 Dec 2026,
+# after the results with three had been seen.
+extends: ../harvest_final_v3.yaml
+min_agents_for_norm: 2
